@@ -1,0 +1,16 @@
+import { expect, test } from 'vitest';
+import { schedule } from '../../src/game/schedule';
+
+test('남은 턴은 지금 턴을 포함해 센다', () => {
+  expect(schedule({ semester: 0, phase: 'turn1' }).turnsLeft).toBe(16);
+  expect(schedule({ semester: 0, phase: 'turn2' }).turnsLeft).toBe(15);
+  expect(schedule({ semester: 7, phase: 'turn2' }).turnsLeft).toBe(1);
+});
+
+test('이번 학기의 남은 단계와 앞으로의 일정', () => {
+  const s = schedule({ semester: 3, phase: 'turn2' });
+  expect(s.remaining).toBe('행동 턴 2 → 기말고사 → 성적 → 방학');
+  expect(s.semesters.map((x) => x.status)).toEqual(['done', 'done', 'done', 'now', 'later', 'later', 'later', 'later']);
+  expect(s.upcoming).toHaveLength(4);
+  expect(schedule({ semester: 7, phase: 'turn1' }).upcoming).toEqual(['4-2 끝: 최종 시험']);
+});

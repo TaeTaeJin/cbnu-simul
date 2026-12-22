@@ -18,16 +18,22 @@ export function blob(g: G, color: string, x: number, y: number, r: number): void
   }
 }
 
-function tree(g: G, x: number, y: number, s: number, t: number): void {
+function tree(g: G, x: number, y: number, s: number): void {
   px(g, '#5b3326', x - 6 * s, y - 60 * s, 12 * s, 60 * s);
   px(g, '#7a4a36', x - 6 * s, y - 60 * s, 4 * s, 60 * s);
-  const sway = Math.sin(t * 0.9 + x) * 2;
   const dark = [[0, -86, 34], [-30, -70, 26], [30, -68, 26], [-12, -104, 24], [16, -102, 22]];
   const mid = [[0, -90, 28], [-30, -74, 20], [28, -73, 20], [-12, -108, 18], [14, -106, 16]];
-  dark.forEach(([a, b, r], i) => blob(g, '#d9738c', x + a * s + sway * (i > 2 ? 1.5 : 1), y + b * s + 4, r * s));
-  mid.forEach(([a, b, r], i) => blob(g, '#f29db0', x + a * s - 2 + sway * (i > 2 ? 1.5 : 1), y + b * s, r * s));
-  [[-10, -100, 10], [-34, -80, 8], [22, -80, 8]].forEach(([a, b, r]) => blob(g, '#ffd0d8', x + a * s - 2 + sway, y + b * s, r * s));
+  dark.forEach(([a, b, r], i) => blob(g, '#d9738c', x + a * s, y + b * s + 4, r * s));
+  mid.forEach(([a, b, r], i) => blob(g, '#f29db0', x + a * s - 2, y + b * s, r * s));
+  [[-10, -100, 10], [-34, -80, 8], [22, -80, 8]].forEach(([a, b, r]) => blob(g, '#ffd0d8', x + a * s - 2, y + b * s, r * s));
 }
+
+let gender: 'm' | 'f' = 'm';
+/** 캐릭터 그림만 바꾼다(D74). 화면 전환 때 상태의 성별을 넣는다. */
+export const setHeroGender = (value: 'm' | 'f'): void => {
+  gender = value;
+};
+export const heroGender = (): 'm' | 'f' => gender;
 
 export function drawHero(g: G, x: number, y: number, t: number, down: boolean, sit: 0 | 1 | 2 = 0): void {
   const b = Math.sin(t * 2.4) > 0 ? 0 : 2;
@@ -45,6 +51,12 @@ export function drawHero(g: G, x: number, y: number, t: number, down: boolean, s
   px(g, '#f3c3a2', x - 10, y - 10 + b, 24, 20);
   px(g, '#2f1a24', x - 12, y - 16 + b, 28, 10);
   px(g, '#2f1a24', x - 12, y - 10 + b, 6, 12);
+  if (gender === 'f') { // 긴 머리, 머리핀, 치마
+    px(g, '#2f1a24', x - 14, y - 10 + b, 6, 26);
+    px(g, '#2f1a24', x + 14, y - 10 + b, 4, 22);
+    px(g, '#ffd94f', x + 8, y - 14 + b, 6, 4);
+    if (sit !== 2) px(g, '#54162a', x - 14, y + 28, 32, 8);
+  }
   px(g, eye, x - 2, y - 2 + b, 4, down ? 8 : 4);
   px(g, eye, x + 8, y - 2 + b, 4, down ? 8 : 4);
   if (!sit) px(g, '#4a6fa5', x - 20, y + 12 + b, 8, 18);
@@ -52,7 +64,6 @@ export function drawHero(g: G, x: number, y: number, t: number, down: boolean, s
 
 /** 640×360 캠퍼스. t는 초. */
 export function drawCampus(g: G, t: number): void {
-  const cam = Math.sin(t * 0.12) * 20;
   ['#6fb7d9', '#86c6e0', '#a3d5e4', '#c4e3e4', '#e6ecdf', '#f7e3d6'].forEach((c, i) => px(g, c, 0, i * 36, 640, 38));
   for (let i = 0; i < 5; i++) {
     const x = ((i * 170 + t * 4 * (1 + (i % 2))) % 840) - 100;
@@ -60,10 +71,10 @@ export function drawCampus(g: G, t: number): void {
     [[0, 0, 14], [18, -6, 18], [40, 0, 14]].forEach(([a, b, r]) => blob(g, '#fff7f0', x + a, y + b, r));
     px(g, '#dfe9ea', x - 12, y + 6, 64, 6);
   }
-  for (let i = 0; i < 14; i++) blob(g, '#7fae9a', i * 56 - 30 - cam * 0.4, 214, 44);
-  for (let i = 0; i < 16; i++) blob(g, '#5f957f', i * 50 - 20 - cam * 0.6, 232, 34);
+  for (let i = 0; i < 14; i++) blob(g, '#7fae9a', i * 56 - 30, 214, 44);
+  for (let i = 0; i < 16; i++) blob(g, '#5f957f', i * 50 - 20, 232, 34);
 
-  const bx = 170 - cam;
+  const bx = 170;
   px(g, '#8a3b35', bx, 96, 300, 150);
   px(g, '#a64b41', bx, 96, 292, 146);
   for (let j = 0; j < 9; j++) px(g, '#963f38', bx, 110 + j * 16, 292, 2);
@@ -95,10 +106,10 @@ export function drawCampus(g: G, t: number): void {
   px(g, '#d9c3a5', 0, 280, 640, 44);
   px(g, '#ecdcc2', 0, 280, 640, 4);
   px(g, '#b99f80', 0, 322, 640, 4);
-  for (let i = 0; i < 20; i++) px(g, '#c7ae8d', i * 36 - (cam % 36), 284 + (i % 3) * 12, 14, 2);
+  for (let i = 0; i < 20; i++) px(g, '#c7ae8d', i * 36, 284 + (i % 3) * 12, 14, 2);
 
-  tree(g, 90 - cam * 1.1, 276, 1, t);
-  tree(g, 560 - cam * 1.1, 272, 0.9, t);
+  tree(g, 90, 276, 1);
+  tree(g, 560, 272, 0.9);
 
   // 바람 속도 18 + 8*(0.6 sin .31t + 0.4 sin(.83t+1))를 적분한 이동 거리. 속도에 t를 곱하면 점점 빨라진다.
   const wind = t * 18 - 8 * ((Math.cos(t * 0.31) * 0.6) / 0.31 + (Math.cos(t * 0.83 + 1) * 0.4) / 0.83);

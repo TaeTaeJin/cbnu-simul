@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { newGame } from '../../core';
+import { newGame, reduce } from '../../core';
 import { START } from '../../data/balance';
 import { addCampus } from '../campus';
 import { label, menu, panel } from '../menu';
@@ -28,8 +28,17 @@ export class Create extends Phaser.Scene {
       label(this, 586, y, String(value));
     });
     menu(this, [
-      { text: '입학하기', run: () => act(this, state, { type: 'next' }) },
-      { text: '다시 뽑기', run: () => show(this, newGame(randomSeed())) },
-    ], 248, 320, 156, 28, 2);
+      { text: '입학하기', help: '이 능력치와 성향으로 시작합니다.', run: () => act(this, state, { type: 'next' }) },
+      {
+        text: '다시 뽑기',
+        help: '능력치와 성향을 새로 뽑습니다.',
+        run: () => show(this, reduce(newGame(randomSeed()), { type: 'setGender', gender: state.gender }).state),
+      },
+      ...(['m', 'f'] as const).map((gender) => ({
+        text: `${state.gender === gender ? '✓ ' : ''}${gender === 'm' ? '남자' : '여자'}`,
+        help: '캐릭터 그림만 바뀝니다. 능력치와 규칙은 같습니다.',
+        run: () => act(this, state, { type: 'setGender', gender }),
+      })),
+    ], 190, 320, 105, 28, 4);
   }
 }

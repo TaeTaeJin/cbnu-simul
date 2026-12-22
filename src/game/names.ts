@@ -1,4 +1,4 @@
-import type { AbilityId, ClubId, ExpId, JobId, Place, WorkId } from '../core/types';
+import type { AbilityId, ClubId, ExpId, JobId, Place, VacationId, WorkId } from '../core/types';
 
 export const ABILITY: Record<AbilityId, string> = {
   ps: '문제 해결', log: '논리적 사고', lrn: '학습 능력', com: '소통', soc: '사회성', cre: '창의성', foc: '집중력', sta: '체력',
@@ -21,3 +21,7 @@ export const semesterName = (semester: number): string => `${Math.floor(semester
 /** 긴 과목명은 가운데를 줄인다. 끝을 남겨야 (C++)와 (JAVA)가 구별된다. */
 export const shortName = (name: string, max = 11): string =>
   name.length > max ? `${name.slice(0, max - 7)}…${name.slice(-6)}` : name;
+
+export const VACATION_NAME: Record<VacationId, string> = {
+  project: '개인 프로젝트', books: '전공 서적 읽기', rest: '푹 쉬기', work: '아르바이트', bootcamp: '부트캠프',
+};

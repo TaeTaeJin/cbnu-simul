@@ -36,11 +36,12 @@ export class Register extends Phaser.Scene {
       const taken = state.courses.some((p) => p.course === course);
       return [{
         text: `${taken ? '✓ ' : ''}${c.name}\n${info(c)}`,
+        help: `${c.name}: ${taken ? '수강에서 뺍니다.' : '수강에 넣습니다.'}\n전공선택 ${c.credits}학점 · ${info(c)}`,
         enabled: actions.some((a) => a.type === 'toggleElective' && a.course === course),
         run: () => act(this, state, { type: 'toggleElective', course }),
       }];
     });
-    items.push({ text: '신청 완료', enabled: done, run: () => act(this, state, { type: 'next' }) });
+    items.push({ text: '신청 완료', help: '수강신청을 끝내고 학기를 시작합니다.', enabled: done, run: () => act(this, state, { type: 'next' }) });
     menu(this, items, 8, 150, 310, 48, 2);
   }
 }

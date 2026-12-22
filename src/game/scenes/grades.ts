@@ -14,7 +14,7 @@ export class Grades extends Phaser.Scene {
     super('grades');
   }
 
-  create({ state }: SceneData): void {
+  create({ state, message, banner }: SceneData): void {
     addCampus(this, state.menhera, 60, 250);
     const last = state.semester >= LAST_SEMESTER;
     panel(this, 120, 12, 400, 296);
@@ -28,9 +28,11 @@ export class Grades extends Phaser.Scene {
         label(this, 440, y, score === null ? '-' : score.toFixed(1)).setOrigin(1, 0);
         label(this, 504, y, score === null ? 'P' : letterGrade(score)).setOrigin(1, 0);
       });
-    if (last) label(this, 320, 286, '여기까지 M2입니다. 3학년은 준비 중입니다.', '#ffc4cf').setOrigin(0.5);
+    label(this, 136, 240, banner ?? '', '#ffd94f', 12, 368);
+    label(this, 136, 256, message ?? '', '#ffc4cf', 12, 368);
+    if (last) label(this, 320, 296, '여기까지 M2입니다. 3학년은 준비 중입니다.', '#ffc4cf').setOrigin(0.5);
     menu(this, [last
-      ? { text: '타이틀로', run: () => this.scene.start('title', { confirm: false }) }
-      : { text: '방학으로', run: () => act(this, state, { type: 'next' }) }], 250, 320, 140, 28);
+      ? { text: '타이틀로', help: '타이틀 화면으로 갑니다.', run: () => this.scene.start('title', { confirm: false }) }
+      : { text: '방학으로', help: '방학으로 넘어갑니다.', run: () => act(this, state, { type: 'next' }) }], 250, 320, 140, 28);
   }
 }

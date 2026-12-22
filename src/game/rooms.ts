@@ -1,6 +1,6 @@
 // docs/report/index.html의 room()·dorm()·cafe()·lecture()를 옮긴 그림. 2px 격자 (D39, D67).
 // 아래 메뉴(y 248~)와 오른쪽 능력치 창(x 424~)에 가리지 않게 일부 위치를 옮겼다.
-import { blob, drawCampus, drawHero, noise, px, type G } from './art';
+import { blob, drawCampus, drawHero, heroGender, noise, px, type G } from './art';
 import type { Scenery } from './scenery';
 
 const pick = (colors: string[], n: number): string => colors[Math.floor(noise(n) * colors.length)];
@@ -140,6 +140,7 @@ function dorm(g: G, t: number, down: boolean, mode: 'code' | 'ai' | 'sleepai' | 
     px(g, '#f3c3a2', 44, 196, 26, 20);
     px(g, '#2f1a24', 42, 190, 28, 10);
     px(g, '#2f1a24', 58, 206, 6, 2);
+    if (heroGender() === 'f') px(g, '#2f1a24', 34, 192, 12, 26); // 베개에 흩어진 긴 머리
     for (let i = 0; i < 3; i++) {
       const u = (t * 0.5 + i / 3) % 1;
       text(g, 'z', 84 + u * 40 + Math.sin(u * 6) * 4, 190 - u * 70, '#cfd4ff', i === 1 ? 22 : 11, 'left');
@@ -239,8 +240,8 @@ export function drawScenery(g: G, t: number, place: Scenery, down: boolean, hero
     g.fillStyle = 'rgba(16,14,56,.42)';
     g.fillRect(0, 0, 640, 360);
     glow(g, '255,214,120', 400, 212, 130 + 4 * Math.sin(t * 2));
-    px(g, '#1a1638', 16, 40, 92, 30);
-    text(g, '새벽 2:47', 62, 59, '#ff8f8f');
+    px(g, '#1a1638', 16, 112, 92, 30);
+    text(g, '새벽 2:47', 62, 131, '#ff8f8f');
   }
 }
 

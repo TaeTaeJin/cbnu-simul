@@ -12,6 +12,7 @@ test('새 게임부터 2-2 성적까지 모든 phase에 화면이 있다', () =>
     const actions = availableActions(state);
     const pick: Action = actions.find((a) => a.type === 'next')
       ?? actions.find((a) => a.type === 'toggleElective' && !state.courses.some((p) => p.course === a.course))
+      ?? actions.find((a) => a.type === 'vacation')
       ?? actions.find((a) => a.type === 'assignment')!;
     state = reduce(state, pick).state;
     seen.add(route(state.phase));
