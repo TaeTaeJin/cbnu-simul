@@ -233,18 +233,20 @@ export class Battle extends Phaser.Scene {
     const tone = TONE[toneOf(boss)];
     const reason = { cleared: tone.cleared, turns: tone.timeUp, down: tone.down, blank: toneOf(boss) === 'exam' ? '백지를 냈다. 이 과목은 F, 다음에 재수강한다.' : `${tone.quit}. 다음을 기약한다.` }[r.reason];
     const grad = round !== undefined && state.finalRun?.lab != null;
+    // 면접에서 멘탈이 바닥나면 합계와 상관없이 불합격이다
+    const downed = grad && round === 'interview' && r.reason === 'down';
     const title = r.practice ? PRACTICE.name : event || round || toneOf(boss) === 'talk' ? name : `${r.exam === 'midterm' ? '중간' : '기말'}고사`;
     label(this, 434, 76, `${semesterName(state.semester)} ${title} 결과`, ink, 16).setOrigin(0.5);
     label(this, 434, 96, r.practice ? '연습이라 성적에 남지 않습니다' : round ? '최종 전형' : event ? '대외활동 심사' : toneOf(boss) === 'talk' ? '발표 평가' : name, ink).setOrigin(0.5);
     label(this, 434, 136, `${r.score.toFixed(1)}점`, '#d8404a', 44).setOrigin(0.5);
-    label(this, 434, 174, r.practice ? '이제 진짜 기말고사 결과를 봅니다.' : grad ? '전형을 마쳤다. 합격은 합산으로 정한다.' : round ? (r.passed ? '전형을 통과했다!' : '이번 전형은 여기까지.') : event && r.reason === 'blank' ? '기권했다. 이번 활동은 실패.' : reason, ink).setOrigin(0.5);
+    label(this, 434, 174, r.practice ? '이제 진짜 기말고사 결과를 봅니다.' : grad ? (downed ? '면접에서 멘탈이 바닥나 불합격.' : '전형을 마쳤다. 합격은 합산으로 정한다.') : round ? (r.passed ? '전형을 통과했다!' : '이번 전형은 여기까지.') : event && r.reason === 'blank' ? '기권했다. 이번 활동은 실패.' : reason, ink).setOrigin(0.5);
     if (r.momentum) label(this, 434, 212, `기세: 같은 시험의 다른 과목 ${r.momentum > 0 ? '+' : ''}${r.momentum}점`, r.momentum > 0 ? '#2f7fd6' : '#a8233f').setOrigin(0.5);
-    if (grad && state.ending) { // 면접까지 마쳤으면 합산을 보여 준다
+    if (grad && state.ending && !downed) { // 면접까지 마쳤으면 합산을 보여 준다
       const [oral, interview] = state.finalRun!.scores;
       const part = (v: number) => (v * GRAD.part).toFixed(1);
       label(this, 434, 208, `서류 + 구술 ${part(oral)} + 면접 ${part(interview)}${state.labContact ? ` + 컨택 ${GRAD.contact}` : ''}\n합계 ${gradTotal(state).toFixed(1)} / ${GRAD.pass} · ${state.ending === 'grad' ? '합격' : '불합격'}`, '#2f7fd6').setOrigin(0.5, 0).setAlign('center');
     }
-    if (r.checked) label(this, 434, grad && state.ending ? 248 : 232, `검산: 마지막 조각으로 +${r.checked}점`, '#2f7fd6').setOrigin(0.5);
+    if (r.checked) label(this, 434, grad && state.ending ? 252 : 232, `검산: 마지막 조각으로 +${r.checked}점`, '#2f7fd6').setOrigin(0.5);
     if (!r.practice) {
       label(this, 434, 192, `멘탈 ${Math.round(r.mental)} → ${Math.round(state.mental)}`, ink).setOrigin(0.5);
       label(this, 434, 258, `보스전에서 잃은 멘탈은 ${Math.round(BATTLE.mentalLoss * 100)}%만 실제로 줄어듭니다.`, ink).setOrigin(0.5).setVisible(!(grad && state.ending));

@@ -14,6 +14,7 @@ test('새 게임부터 엔딩까지 모든 phase에 화면이 있다', () => {
       ?? actions.find((a) => a.type === 'pickMethod' || a.type === 'setCareer' || a.type === 'chooseTrack')
       ?? actions.find((a) => a.type === 'toggleElective' && !state.courses.some((p) => p.course === a.course))
       ?? actions.find((a) => a.type === 'vacation')
+      ?? actions.find((a) => a.type === 'event')
       ?? actions.find((a) => a.type === 'assignment')
       ?? actions.find((a) => a.type === 'dodge')
       ?? actions.find((a) => a.type === 'declineSpecial' || a.type === 'applyJob' || a.type === 'applyGrad')

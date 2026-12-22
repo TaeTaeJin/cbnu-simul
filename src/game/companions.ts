@@ -23,9 +23,16 @@ const RIDER = { name: '태평', lines: ['아, 그거 오늘까지였어? 내일 
 const pick = (seed: number, semester: number, slot: number, count: number): number =>
   (Math.imul((seed ^ Math.imul(semester + 1, 0x9e3779b1) ^ Math.imul(slot + 1, 0x85ebca6b)) >>> 0, 0x2545f491) >>> 16) % count;
 
-/** slot은 과목 index나 지금까지의 턴 수 */
-export function companionOf(state: GameState, slot: number): number {
-  return pick(state.seed, state.semester, slot, COMPANIONS.length);
+/** 팀 과목의 동료. 과목마다 정해져 있어 화면에 나온 사람과 meetings()가 센 사람이 같다 */
+export const courseCompanion = (seed: number, course: number): number =>
+  pick(seed, COURSES[course].semester, course, COMPANIONS.length);
+
+/** 과목이 없는 만남(친구의 제안, 대외활동)의 자리. 행동해도 그 턴 동안 바뀌지 않는다 */
+export const turnSlot = ({ phase }: GameState): number => 100 + (phase === 'turn1' ? 0 : phase === 'turn2' ? 1 : 2);
+
+/** course가 있으면 그 과목의 동료, 없으면 이번 턴의 동료 */
+export function companionOf(state: GameState, course: number | null = null): number {
+  return course === null ? pick(state.seed, state.semester, turnSlot(state), COMPANIONS.length) : courseCompanion(state.seed, course);
 }
 
 /** 지난 학기의 팀 과목에서 함께한 횟수. 기록 순서로 학기를 알 수 없어 과목의 개설 학기를 쓴다 */
@@ -33,19 +40,19 @@ export function meetings(seed: number, history: CourseRecord[]): number[] {
   const count = COMPANIONS.map(() => 0);
   for (const { course } of history) {
     const c = COURSES[course];
-    if (c.team) count[pick(seed, c.semester, course, COMPANIONS.length)]++;
+    if (c.team) count[courseCompanion(seed, course)]++;
   }
   return count;
 }
 
-export function buddyLine(state: GameState, slot: number): { name: string; line: string } {
-  const who = companionOf(state, slot);
+export function buddyLine(state: GameState, course: number | null): { name: string; line: string } {
+  const who = companionOf(state, course);
   const { name, first, again, senior } = COMPANIONS[who];
   const met = meetings(state.seed, state.history)[who];
   return { name, line: state.semester >= 4 && met ? senior : met ? again : first };
 }
 
-export function riderLine(state: GameState, slot: number): { name: string; line: string } {
+export function riderLine(state: GameState, slot: number = turnSlot(state)): { name: string; line: string } {
   return { name: RIDER.name, line: RIDER.lines[pick(state.seed, state.semester, slot, RIDER.lines.length)] };
 }
 

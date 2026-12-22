@@ -43,14 +43,14 @@ export const questionBarrage: Pattern = {
 
 /** 13 캡스톤Ⅱ 시연: 오류 창이 떨어져 멈춘 뒤 터진다. 터지는 자리에서 비켜 선다. */
 export const errorFall: Pattern = {
-  period: 0.62,
+  period: 1.45,
   spawn: (c) => {
     const dir = dirOf(c, c.beat);
     const lane = c.beat % 2 ? clampLane(laneOf(dir, c.pencil, c.box)) : c.random() * 1.6 - 0.8;
     const box = entry(dir, lane, c.box, c.speed, 'ERR');
     const depth = Math.abs(DIR[dir].x) * c.box.w + Math.abs(DIR[dir].y) * c.box.h;
     const after = (depth * (0.3 + c.random() * 0.45) + 10) / c.speed;
-    const count = 4;
+    const count = 3;
     return [{
       ...box, red: true,
       stop: { after, hold: 0.6 },
@@ -61,7 +61,7 @@ export const errorFall: Pattern = {
 
 /** 14 졸업작품전시회: 관람객 줄이 일렁이며 지나간다. 빈자리가 부드럽게 옮겨 가므로 따라간다. */
 export const audienceWaves: Pattern = {
-  period: 0.45,
+  period: 1.33,
   spawn: (c) => {
     const dir = dirOf(c, c.wave);
     const span = spanOf(dir, c.box);
@@ -76,7 +76,7 @@ export const audienceWaves: Pattern = {
 
 /** 해커톤: 마감이 다가올수록 코드가 더 많이 쏟아진다. */
 export const hackathonRush: Pattern = {
-  period: 0.12,
+  period: 0.15,
   spawn: (c) => {
     const count = 1 + Math.floor(c.t / 2.4);
     return Array.from({ length: count }, (_, i) => {
@@ -90,14 +90,14 @@ export const hackathonRush: Pattern = {
 
 /** 공모전: 심사위원의 점수판이 연필을 둘러싸고 잠깐 섰다가 조여 온다. 열린 쪽으로 나간다. */
 export const contestBoard: Pattern = {
-  period: 1.05,
+  period: 1.7,
   spawn: (c) => {
-    const radius = 68;
+    const radius = 72;
     const open = c.random() * Math.PI * 2;
-    const speed = c.speed * 0.6;
-    const count = 18;
+    const speed = c.speed * 0.5;
+    const count = 14;
     return Array.from({ length: count }, (_, i) => (i * Math.PI * 2) / count)
-      .filter((a) => Math.abs(Math.atan2(Math.sin(a - open), Math.cos(a - open))) > 0.85)
+      .filter((a) => Math.abs(Math.atan2(Math.sin(a - open), Math.cos(a - open))) > 1.4)
       .map((a): Bullet => ({
         x: c.pencil.x + Math.cos(a) * radius,
         y: c.pencil.y + Math.sin(a) * radius,

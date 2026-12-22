@@ -57,6 +57,7 @@ export function finalScreen(scene: Phaser.Scene, data: SceneData): void {
     const top = header(scene, data, '대학원 지원', [
       `서류 ${doc.score}점 / 40 · 전공 성적 백분율 ${percentile(state)} · 연구 ${Math.round(state.exp.research)}`,
       `서류·전공구술·면접의 합${state.labContact ? `(+학부연구생 컨택 ${GRAD.contact})` : ''}이 ${GRAD.pass}점이면 합격. 연구실을 고르세요.`,
+      '면접에서 멘탈이 바닥나면 합계와 상관없이 불합격입니다.',
     ]);
     const items = (Object.keys(LABS) as LabId[]).map((lab): MenuItem => {
       const { name, tags } = LABS[lab];
@@ -124,6 +125,7 @@ export function finalScreen(scene: Phaser.Scene, data: SceneData): void {
   });
   const y = top + 24 + rounds.length * 18;
   label(scene, 160, y, `준비도 ${Math.round(roundReadiness(state, id))} · 멘탈 ${Math.round(state.mental)}`);
+  if (run.lab) label(scene, 160, y + 36, '면접에서 멘탈이 바닥나면 합계와 상관없이 불합격', '#ffb3b3');
   label(scene, 160, y + 18, run.lab
     ? `서류 ${gradDocument(state).score} + 두 전형×${GRAD.part}${state.labContact ? ` + 컨택 ${GRAD.contact}` : ''} ≥ ${GRAD.pass} 합격`
     : '전형 사이에 멘탈을 조금 되찾습니다.', '#ffc4cf');

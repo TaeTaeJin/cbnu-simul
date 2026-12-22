@@ -29,7 +29,7 @@ export const TONE = {
   exam: { paper: '답안지', ask: '문제를 어떻게 풀까?', quit: '백지 제출', quitAsk: '정말 백지를 낼까요?', timeUp: '시험 시간이 끝났다.', down: '멘탈이 바닥나 답안을 멈췄다.', cleared: '문제를 모두 풀었다!' },
   talk: { paper: '노트', ask: '어떻게 발표할까?', quit: '발표 포기', quitAsk: '정말 발표를 포기할까요?', timeUp: '발표 시간이 끝났다.', down: '멘탈이 바닥나 발표를 멈췄다.', cleared: '질문에 모두 답했다!' },
   contest: { paper: '작업 노트', ask: '어떻게 승부할까?', quit: '기권', quitAsk: '정말 기권할까요?', timeUp: '대회 시간이 끝났다.', down: '멘탈이 바닥나 작업을 멈췄다.', cleared: '완벽하게 해냈다!' },
-  interview: { paper: '면접 노트', ask: '어떻게 답할까?', quit: '면접 포기', quitAsk: '정말 면접을 포기할까요?', timeUp: '면접 시간이 끝났다.', down: '멘탈이 바닥나 말을 잇지 못했다.', cleared: '모든 질문에 답했다!' },
+  interview: { paper: '노트', ask: '어떻게 답할까?', quit: '면접 포기', quitAsk: '정말 면접을 포기할까요?', timeUp: '면접 시간이 끝났다.', down: '멘탈이 바닥나 말을 잇지 못했다.', cleared: '모든 질문에 답했다!' },
 };
 
 export function toneOf({ course, event, round }: { course: string; event?: string; round?: string }): keyof typeof TONE {

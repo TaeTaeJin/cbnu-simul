@@ -15,7 +15,7 @@ function wall(c: PatternContext, dir: Dir, speed: number, glyph: string, open: (
 
 /** 7 운영체제: 벽이 들어와 가운데쯤에서 붙들고 선다. 다음 벽이 다른 쪽에서 오므로 빠져나갈 순서를 본다. */
 export const deadlockWalls: Pattern = {
-  period: 0.85,
+  period: 1.6,
   spawn: (c) => {
     const dir = dirOf(c, c.beat);
     const span = spanOf(dir, c.box);
@@ -24,7 +24,7 @@ export const deadlockWalls: Pattern = {
     const depth = Math.abs(DIR[dir].x) * c.box.w + Math.abs(DIR[dir].y) * c.box.h;
     const speed = c.speed * 0.8;
     const travel = depth * (0.35 + c.random() * 0.3) + 10;
-    return wall(c, dir, speed, '▮', (px) => Math.abs(px - gap) < 26)
+    return wall(c, dir, speed, '▮', (px) => Math.abs(px - gap) < 40)
       .map((b) => ({ ...b, stop: { after: travel / speed, hold: 0.55 } }));
   },
 };
@@ -33,7 +33,7 @@ const FORK = 0.5; // 탐색 트리의 가지가 벌어지는 각(rad)
 
 /** 8a 인공지능: 뿌리 하나가 둘로, 다시 넷으로 갈라진다. 갈라지기 전에 가지 사이를 고른다. */
 export const searchTree: Pattern = {
-  period: 0.56,
+  period: 1.6,
   spawn: (c) => {
     const dir = dirOf(c, c.beat);
     // 갈라진 뒤 곧게 가는 손주는 뿌리에서 옆으로 SIDE만큼 비켜 간다. 그 손주가 연필을 지나게 겨눈다
@@ -47,7 +47,7 @@ export const searchTree: Pattern = {
 
 /** 8b 시스템분석및설계: 화살이 멈칫한 뒤 연필 쪽으로 꺾는다(요구사항 변경). */
 export const changingArrows: Pattern = {
-  period: 0.22,
+  period: 0.49,
   spawn: (c) => {
     const dir = dirOf(c, c.beat);
     const bullet = entry(dir, c.random() * 1.8 - 0.9, c.box, c.speed * 0.85, '➤');
@@ -69,7 +69,7 @@ export const gradientWaves: Pattern = {
       c.memory.gap = clampLane(laneOf(dir, c.pencil, c.box) + (c.random() < 0.5 ? -0.45 : 0.45), 0.7);
     } else c.memory.gap += (c.memory.goal - c.memory.gap) * 0.55;
     const gap = c.memory.gap * span;
-    return wall(c, dir, c.speed * 0.85, '●', (px) => Math.abs(px - gap) < 33).map((b): Bullet => {
+    return wall(c, dir, c.speed * 0.85, '●', (px) => Math.abs(px - gap) < 40).map((b): Bullet => {
       // 골에서 멀수록 뒤에서 와 V자가 된다
       const off = Math.abs((b.x - c.box.w / 2) * -DIR[dir].y + (b.y - c.box.h / 2) * DIR[dir].x - gap);
       const back = Math.min(40, off * 0.35);

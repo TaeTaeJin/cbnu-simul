@@ -13,6 +13,7 @@ import { COURSES } from '../../data/courses';
 import { blocked } from '../blocked';
 import { addCampus } from '../campus';
 import { COMPANIONS, companionOf } from '../companions';
+import { eventCard } from '../eventCard';
 import { CLIP, drawClip } from '../clips';
 import { POINT } from '../cursor';
 import { effectsOn, toggleEffects } from '../effects';
@@ -56,6 +57,10 @@ export class Campus extends Phaser.Scene {
     const { state, sub = '' } = data;
     const place = sub.startsWith('study:') ? placeScenery(sub.slice(6) as Place) : data.place;
     addCampus(this, state.menhera, 200, 196, place);
+    if (state.event) { // 카드를 고를 때까지 다른 행동은 없다(D131)
+      this.status(data);
+      return eventCard(this, data);
+    }
     const todo = this.todo(state);
     const areas = [...this.status(data), ...todo, ...this.sheet(data, 56 + todo.length * 15)];
 
@@ -213,7 +218,7 @@ export class Campus extends Phaser.Scene {
       const offered = team
         ? jobs((job) => ({ type: 'acceptOffer', job }), ACTION_HELP.offerJob)
         : majors.map((course) => button(shortName(COURSES[course].name), ACTION_HELP.groupStudy(COURSES[course].name), { type: 'acceptOffer', course }));
-      const friend = COMPANIONS[companionOf(state, state.log.length)].name;
+      const friend = COMPANIONS[companionOf(state)].name;
       return {
         title: team
           ? `★ ${friend}: "같이 팀 프로젝트 하자!"  AP-${COST.offerTeam}, 좋은 동료 확정. 직군을 고르면 수락.`

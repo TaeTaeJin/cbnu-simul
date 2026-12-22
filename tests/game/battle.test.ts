@@ -106,7 +106,7 @@ describe('탄막 엔진', () => {
         step(d, { x: Math.sin(d.t * 3), y: 0 });
         note();
       }
-      expect(seen.size).toBeGreaterThan(3);
+      expect(seen.size, pattern).toBeGreaterThan(3);
       for (const [shot, at] of seen) {
         expect(shot.at - at, `${pattern} ${shot.at}`).toBeGreaterThanOrEqual(Math.min(PREVIEW, shot.at) - DT - 1e-9);
       }

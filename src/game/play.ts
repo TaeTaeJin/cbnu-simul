@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { reduce } from '../core';
+import { reduce, assignmentCourse } from '../core';
 import type { Action, GameEvent, GameState } from '../core/types';
 import { ACTIVITIES } from '../data/activities';
 import { BUDDY, FREE_RIDER, SHOP } from '../data/balance';
@@ -8,6 +8,7 @@ import { SIZES } from '../data/final';
 import { recordEnding } from './dexStore';
 import { buddyLine, riderLine } from './companions';
 import { label } from './menu';
+import { eventBanner } from './eventCard';
 import { setFace, setHeroGender, setSeason } from './art';
 import { clipOf, faceOf, reactionOf, seasonOf, type Clip } from './look';
 import { VACATION_NAME } from './names';
@@ -72,10 +73,11 @@ export function show(scene: Phaser.Scene, state: GameState, extra: Omit<SceneDat
 
 /** state와 action은 동료를 고르는 데 쓴다(D129) */
 export function banner(events: GameEvent[], state: GameState, action: Action): string | undefined {
-  const slot = 'course' in action && typeof action.course === 'number' ? action.course : state.log.length;
+  // 과제면 그 과목의 동료. 친구의 제안은 화면에 나온 이번 턴의 동료
+  const course = action.type === 'assignment' ? assignmentCourse(state) : null;
   const lines = events.flatMap((e) => {
     if (e.type === 'buddy') {
-      const { name, line } = buddyLine(state, slot);
+      const { name, line } = buddyLine(state, course);
       return [`★ ${name}: "${line}"`, `★ 좋은 동료를 만났다! 부담 ${Math.round((1 - BUDDY.costRate) * 100)}% 감소, 성장 +${Math.round((BUDDY.growthRate - 1) * 100)}%`];
     }
     if (e.type === 'award') {
@@ -85,12 +87,13 @@ export function banner(events: GameEvent[], state: GameState, action: Action): s
       const retaken = e.courses.map((c) => COURSES[c].name).join(', ');
       return [`★ 계절학기: ${[retaken && `재수강 ${retaken}`, e.credits ? `교양 ${e.credits}학점` : ''].filter(Boolean).join(' · ')}`];
     }
+    if (e.type === 'eventResult') return [eventBanner(e.event, e.choice, e.success, state)];
     if (e.type === 'retry') return [`★ ${SIZES[e.size].name}(으)로 낮춰 한 번 더 지원합니다`];
     if (e.type === 'momentum') {
       return [`★ 보스전의 기세: 같은 시험의 다른 과목 ${e.bonus > 0 ? '+' : ''}${e.bonus}점`];
     }
     if (e.type === 'freeRider') {
-      const { name, line } = riderLine(state, slot);
+      const { name, line } = riderLine(state, course ?? undefined);
       return [`${name}: "${line}"`, `무임승차 팀원을 만났다… 피로+${FREE_RIDER.fatigue}, 성장 -${Math.round((1 - FREE_RIDER.growth) * 100)}%`];
     }
     if (e.type === 'activityEnd') return [`${RESULT_MARK} ${ACTIVITIES[e.activity].name} ${e.success ? '성공!' : '실패'} (${Math.round(e.score)}점)`];
