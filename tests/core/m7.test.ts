@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { atRisk, newGame, reduce, seenThrough } from '../../src/core';
+import { assignmentCourse, atRisk, newGame, reduce, seenThrough } from '../../src/core';
 import { next } from '../../src/core/rng';
 import { MATCHUP, SEEN } from '../../src/data/balance';
 import { BOSSES } from '../../src/data/bosses';
@@ -81,7 +81,7 @@ describe('간파 (D135)', () => {
 
 test('이대로면 F가 될 과목은 중간 점수가 나온 뒤에 알려 준다 (D138)', () => {
   const row = { prep: 0, assignment: null, final: null, blank: false, retake: false };
-  const s: GameState = { ...newGame(1), semester: 2, phase: 'turn2', courses: [
+  const s: GameState = { ...newGame(1), semester: 2, phase: 'turn2', assignmentDone: 'direct', courses: [
     { ...row, course: 10, readiness: 40, midterm: 35 },
     { ...row, course: 11, readiness: 70, midterm: 60 },
     { ...row, course: 12, readiness: 45, midterm: 45, assignment: 90 }, // 과제 덕에 54
@@ -89,4 +89,19 @@ test('이대로면 F가 될 과목은 중간 점수가 나온 뒤에 알려 준�
   ] };
   expect(atRisk(s)).toEqual([10]); // 11번은 안 낸 과제를 낸 과목의 평균으로 친다
   expect(atRisk({ ...s, phase: 'turn1' })).toEqual([]);
+});
+
+test('이번 턴의 과제를 안 냈으면 0점으로 치고, 내면 경고가 사라진다 (D80, D138)', () => {
+  const row = { prep: 0, final: null, blank: false, retake: false };
+  const start = newGame(1);
+  const base: GameState = { ...start, semester: 2, phase: 'turn2', ap: 6, courses: [] };
+  // 이번 턴의 과제가 붙는 과목을 먼저 알아낸다
+  const probe = { ...base, courses: COURSES.map((_, i) => i).filter((i) => COURSES[i].semester === 2)
+    .map((i) => ({ ...row, course: i, readiness: 45, midterm: 45, assignment: null })) };
+  const due = assignmentCourse(probe)!;
+  const s: GameState = { ...base, courses: [{ ...row, course: due, readiness: 55, midterm: 55, assignment: null }] };
+  expect(atRisk(s)).toEqual([due]); // 0.75×55 = 41.25
+  const done = reduce(s, { type: 'assignment', mode: 'direct' }).state;
+  expect(done.courses[0].assignment).not.toBeNull();
+  expect(atRisk(done)).toEqual([]);
 });

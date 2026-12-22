@@ -35,7 +35,7 @@ export class Register extends Phaser.Scene {
     const rule = !done ? `전선 ${ELECTIVES.min}과목 이상 (지금 ${picked})`
       : state.semester <= 3 ? `전선은 ${ELECTIVES.max}과목, ${ELECTIVES.maxCredits}학점까지` : `${ELECTIVES.maxCredits}학점까지`;
     label(this, 624, 36, rule, '#ffc4cf').setOrigin(1, 0);
-    label(this, 180, 26, creditLine(state), '#ffc4cf');
+    label(this, 180, 26, creditLine(state, true), '#ffc4cf');
     const fixed = state.courses.filter((p) => p.retake || !choosable(COURSES[p.course]));
     fixed.forEach((p, i) => {
       const c = COURSES[p.course];

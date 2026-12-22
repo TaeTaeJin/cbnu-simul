@@ -4,7 +4,7 @@ import { activityBlock, activityNeeds, availableActions, bossOutlook, creditPlan
 import type { ActivityId, CareerId, GameState, TrackId } from '../core/types';
 import { ACTIVITIES, type ActivityDef } from '../data/activities';
 import { METHODS } from '../data/methods';
-import { ROUND_TIPS } from './help';
+import { GRAD_TIPS, ROUND_TIPS } from './help';
 import { label, menu, panel, type MenuItem } from './menu';
 import { ABILITY, CAREER, CLUB, EXP, TRACK, semesterName } from './names';
 import { act, type SceneData } from './play';
@@ -55,11 +55,12 @@ function header(scene: Phaser.Scene, data: SceneData, lines: string[]): number {
   return bottom + 3;
 }
 
-export function creditLine(state: GameState): string {
+/** brief는 한 줄 자리가 좁은 화면(방학, 수강신청)의 짧은 꼴 */
+export function creditLine(state: GameState, brief = false): string {
   const { earned, remaining, perSemester, semestersLeft } = creditPlan(state);
   if (!remaining) return `이수 ${earned}학점, 졸업 학점을 채웠습니다.`;
   const left = semestersLeft === 1 ? '마지막 한 학기' : `남은 ${semestersLeft}학기, 학기당 ${perSemester}`;
-  return `졸업까지 ${remaining}학점 (${left}) · 계절학기로도 채웁니다`;
+  return `졸업까지 ${remaining}학점 (${left})${brief ? '' : ' · 계절학기로도 채웁니다'}`;
 }
 
 /** 하나를 골라야 다음으로 가는 화면 */
@@ -86,7 +87,7 @@ export function semesterStart(scene: Phaser.Scene, data: SceneData): void {
   }
   const careers = (Object.keys(CAREER) as CareerId[]).filter((career) => actions.some((a) => a.type === 'setCareer' && a.career === career));
   if (state.semester === 6 && state.career === null) {
-    return choose(scene, data, `진로를 선언하세요. 4-2 첫 턴까지 바꿀 수 있습니다.\n${ROUND_TIPS}`, careers.map((career) => ({
+    return choose(scene, data, `진로를 선언하세요. 4-2 첫 턴까지 바꿀 수 있습니다.\n${ROUND_TIPS}\n${GRAD_TIPS}`, careers.map((career) => ({
       text: `${CAREER[career]}\n${CAREER_HELP[career]}`, help: CAREER_HELP[career], run: run({ type: 'setCareer', career }),
     })));
   }

@@ -180,7 +180,7 @@ export class Battle extends Phaser.Scene {
           const seen = seenThrough(state, style);
           const mark = [match ? match[0] : '', seen ? '간파' : ''].filter(Boolean).join(' ');
           return {
-            text: style === 'solve' && bonus ? `${names.solve}: 약 ${amount} 피해\n${mark ? `${mark} ` : ''}${bonus}` : `${names[style]}\n약 ${amount} 피해${seen ? ` ${mark}` : match ? ` ${match}` : ''}`, // 버튼은 두 줄까지
+            text: style === 'solve' && bonus ? `${names.solve}: 약 ${amount}\n${mark ? `${mark} ` : ''}${bonus}` : `${names[style]}\n약 ${amount} 피해${seen ? ` ${mark}` : match ? ` ${match}` : ''}`, // 버튼은 두 줄까지
             help: [styleHelp(style), seen ? `간파: 직전과 같은 방식이라 피해 ${percent(SEEN.damage)}` : '', style === boss.favors ? `▲ 이 문제에 잘 먹힙니다. 피해 ${percent(MATCHUP.favored[style] / STYLES[style].damage)}`
               : style === boss.resists ? `▼ 이 문제에는 안 먹힙니다. 피해 ${percent(MATCHUP.resisted)}` : ''].filter(Boolean).join('\n'),
             run: () => this.command({ type: 'battle', command: style }),

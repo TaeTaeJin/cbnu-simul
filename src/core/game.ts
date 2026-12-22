@@ -1202,12 +1202,15 @@ const courseTotal = (prep: number, assignment: number, midterm: number, final: n
 
 /**
  * 이대로면 F가 될 수강 과목의 COURSES index (D138). 중간 점수가 나온 뒤의 행동 턴부터 답한다.
- * 기말과 평소 점수는 지금 준비도, 아직 낸 과제가 없으면 과제도 지금 준비도로 어림한다.
+ * 기말과 평소 점수는 지금 준비도로 어림한다. 이번 턴의 과제를 아직 안 냈으면 이대로 턴을 마친 것으로 치고(D80),
+ * 그래도 낸 과제가 하나도 없는 과목은 준비도로 어림한다.
  */
 export function atRisk(s: GameState): number[] {
   if (s.phase !== 'turn2') return [];
-  const average = assignmentAverage(s);
-  return s.courses.filter((p) => {
+  const after = { ...s, courses: s.courses.map((p) => ({ ...p })) };
+  missAssignment(after, []);
+  const average = assignmentAverage(after);
+  return after.courses.filter((p) => {
     if (p.readiness === null || p.midterm === null) return false;
     const total = courseTotal(p.readiness, p.assignment ?? average ?? p.readiness, p.midterm, p.readiness);
     return gradePoint(p.blank ? Math.min(total, BATTLE.blankCap) : total) === 0;

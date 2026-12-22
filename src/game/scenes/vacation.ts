@@ -39,7 +39,7 @@ export class Vacation extends Phaser.Scene {
     panel(this, 100, 6, 440, 108).setFillStyle(0x2c0a16, 1);
     label(this, 320, 24, `${season}방학`, '#ffd94f', 24).setOrigin(0.5);
     label(this, 320, 48, `${semesterName(state.semester)} 학기가 끝났습니다. ${left}장 더 고르세요.  보유 머니 ${state.money}`).setOrigin(0.5);
-    label(this, 320, 66, `${winter ? `겨울 공통 ${effects(WINTER_BONUS)} · ` : ''}${creditLine(state)}`, '#ffc4cf', 12, 432).setOrigin(0.5);
+    label(this, 320, 66, `${winter ? `겨울 공통 ${effects(WINTER_BONUS)} · ` : ''}${creditLine(state, true)}`, '#ffc4cf', 12, 432).setOrigin(0.5);
     label(this, 320, 84, banner ?? '', '#ffd94f', 12, 424).setOrigin(0.5);
     label(this, 320, 102, message ?? '', '#ffc4cf', 12, 424).setOrigin(0.5);
 

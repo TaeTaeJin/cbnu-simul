@@ -161,10 +161,13 @@ export function createDodge(spec: DodgeSpec): Dodge {
   return d;
 }
 
-/** 곧 나올 발사를 만든다. 겨냥하는 탄은 만든 때(PREVIEW초 앞)의 연필 위치를 쓴다. 물결이 바뀌면 예고 시간만큼 쉰다. */
+/** 곧 나올 발사를 만든다. 겨냥하는 탄은 만든 때의 연필 위치를 쓴다. 물결이 바뀌면 예고 시간만큼 쉰다. */
 function prepare(d: Dodge): void {
   const { spec } = d;
-  while (d.cursor && d.cursor.at <= d.t + PREVIEW) {
+  // 미리 보기가 없으면 한 발사 간격만큼만 앞선다(길어도 PREVIEW). 간격이 짧은 겨냥 탄이 옛 위치를 노리지 않게
+  const period = PATTERNS[spec.pattern].period / spec.bulletRate;
+  const due = (at: number) => at <= d.t + PREVIEW;
+  while (d.cursor && (spec.preview ? due(d.cursor.at) : !d.pending.length && (period <= PREVIEW || due(d.cursor.at)))) {
     const { at, wave, beat } = d.cursor;
     if (at >= spec.durationMs / 1000 - TAIL) {
       d.cursor = null;
@@ -176,7 +179,7 @@ function prepare(d: Dodge): void {
       calm: spec.calm === true,
     });
     d.pending.push({ at, bullets });
-    const next = at + PATTERNS[spec.pattern].period / spec.bulletRate;
+    const next = at + period;
     // 물결이 끝나면 바로 다음 물결의 첫 발사로 옮긴다. 그래야 그 발사도 PREVIEW초 앞에서 만든다
     d.cursor = next >= (wave + 1) * WAVE && wave < 2
       ? { at: (wave + 1) * WAVE + WARN, wave: wave + 1, beat: 0 }

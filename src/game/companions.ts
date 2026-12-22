@@ -1,5 +1,5 @@
 // 이름 있는 가상의 동료(D129). 난수를 쓰지 않고 저장에 남는 값으로 정해, 같은 저장이면 같은 사람이 나온다.
-import { choiceLog } from '../core';
+import { assignmentCourse, choiceLog } from '../core';
 import type { ClubId, GameState } from '../core/types';
 import { COURSES } from '../data/courses';
 
@@ -48,11 +48,24 @@ export function meetings(state: GameState): number[] {
   return count;
 }
 
+/** 소개를 이미 본 사람: 지난 팀 과목, 받아들인 제안, 이번 학기 첫 턴의 팀 과제. 그 밖의 만남은 상태로 알 수 없다 */
+function seen(state: GameState, who: number): boolean {
+  if (meetings(state)[who]) return true;
+  const done = state.phase === 'turn2' && choiceLog(state).some((e) => e.semester === state.semester && e.slot === 'turn1'
+    && e.choices.some((c) => c.type === 'assignment'));
+  const course = done ? assignmentCourse({ ...state, phase: 'turn1' }) : null;
+  return course !== null && COURSES[course].team === true && courseCompanion(state.seed, course) === who;
+}
+
+/** 처음 나오는 사람이면 한 줄 소개, 아니면 '' */
+export const introOf = (state: GameState, who: number): string => (seen(state, who) ? '' : COMPANIONS[who].intro);
+
+/** 소개는 확실한 만남에만 붙인다: 팀 과목의 과제와 친구의 제안(제안 화면에서). course가 없으면 소개 없음 */
 export function buddyLine(state: GameState, course: number | null): { name: string; line: string; intro: string } {
   const who = companionOf(state, course);
-  const { name, intro, first, again, senior } = COMPANIONS[who];
-  const met = meetings(state)[who];
-  return { name, line: state.semester >= 4 && met ? senior : met ? again : first, intro: met ? '' : intro };
+  const { name, first, again, senior } = COMPANIONS[who];
+  const met = seen(state, who);
+  return { name, line: state.semester >= 4 && met ? senior : met ? again : first, intro: course === null ? '' : introOf(state, who) };
 }
 
 const CLUB_TALK = ['오늘 뒤풀이 갈 거지?', '이번 발표는 같이 준비하자.', '신입 왔대. 인사하러 가자.', '간식 사 왔어. 먹고 해.'];

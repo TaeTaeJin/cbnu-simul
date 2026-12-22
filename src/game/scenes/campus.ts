@@ -11,8 +11,8 @@ import { ACTIVITIES } from '../../data/activities';
 import { COURSES } from '../../data/courses';
 import { blocked } from '../blocked';
 import { addCampus } from '../campus';
-import { COMPANIONS, companionOf } from '../companions';
-import { ROUND_TIPS, SHOP_SHORT } from '../help';
+import { COMPANIONS, companionOf, introOf } from '../companions';
+import { GRAD_TIPS, ROUND_TIPS, SHOP_SHORT } from '../help';
 import { eventCard } from '../eventCard';
 import { CLIP, drawClip } from '../clips';
 import { POINT } from '../cursor';
@@ -218,7 +218,9 @@ export class Campus extends Phaser.Scene {
       const offered = team
         ? jobs((job) => ({ type: 'acceptOffer', job }), ACTION_HELP.offerJob)
         : majors.map((course) => button(shortName(COURSES[course].name), ACTION_HELP.groupStudy(COURSES[course].name), { type: 'acceptOffer', course }));
-      const friend = COMPANIONS[companionOf(state)].name;
+      const who = companionOf(state);
+      const intro = introOf(state, who);
+      const friend = `${COMPANIONS[who].name}${intro ? `(${intro})` : ''}`;
       return {
         title: team
           ? `★ ${friend}: "같이 팀 프로젝트 하자!"  AP-${COST.offerTeam}, 좋은 동료 확정. 직군을 고르면 수락.`
@@ -257,7 +259,7 @@ export class Campus extends Phaser.Scene {
           `멘탈이 ${GAUGE.menhera} 이하면 스트레스 과부하, 피로는 ${GAUGE.fatigue.join('·')}부터 효율이 떨어집니다.`,
           '설명의 수치는 기본값이며 피로와 성향에 따라 달라집니다.',
           '숫자키·방향키+Enter 고르기 · i 수치 설명 · Tab 일정 · C 능력치 · F 전체 화면 · Esc 뒤로',
-          ...(state.semester >= 4 ? [ROUND_TIPS] : []),
+          ...(state.semester < 4 ? [] : state.career === 'grad' ? [GRAD_TIPS] : state.career === 'job' ? [ROUND_TIPS] : [ROUND_TIPS, GRAD_TIPS]),
         ].join('\n'),
         items: [{
           text: '보스전 안내',
@@ -368,9 +370,12 @@ export class Campus extends Phaser.Scene {
     });
   }
 
+  /** 떠오르는 수치(왼쪽)와 동작 화면(가운데 위)을 피해 오른쪽 아래에 띄운다. */
   private flash(text: string): void {
-    const box = this.add.rectangle(210, 138, 400, 52, 0xffd94f).setStrokeStyle(3, 0xfff3b8);
-    const words = label(this, 210, 138, text, '#32101c', 12, 388).setOrigin(0.5).setAlign('center');
+    const words = label(this, 424, 0, text, '#32101c', 12, 384).setOrigin(0.5).setAlign('center').setDepth(11);
+    const height = Math.max(40, words.height + 10);
+    words.setY(236 - height / 2);
+    const box = this.add.rectangle(424, words.y, 400, height, 0xffd94f).setStrokeStyle(3, 0xfff3b8).setDepth(10);
     this.tweens.add({ targets: [box, words], alpha: 0, delay: 2600, duration: 500 });
   }
 
@@ -456,9 +461,11 @@ export class Campus extends Phaser.Scene {
   private sheet(data: SceneData, todoBottom: number): ValueArea[] {
     const { state } = data;
     const majors = state.courses.filter((p) => p.readiness !== null);
-    const coursesTop = 48;
-    const pitch = majors.length > 5 ? 12 : 14; // 3학년부터는 과목이 늘어 좁힌다
-    const gridTop = coursesTop + majors.length * pitch + 2;
+    const coursesTop = 54;
+    const pitch = 15; // 12px 글자가 겹치지 않는 간격
+    // 과목이 많은 학기에 능력치를 펴면 둘 다는 안내 상자 위에 못 담아 과목 목록을 접는다
+    const listed = sheetOpen && majors.length > 5 ? [] : majors;
+    const gridTop = coursesTop + listed.length * pitch + 2;
     const height = (sheetOpen ? gridTop + 4 * 13 + 2 + 4 * 13 : gridTop - 2) - 32 + 2;
     panel(this, 424, 32, 208, height);
     const areas: ValueArea[] = [];
@@ -474,13 +481,13 @@ export class Campus extends Phaser.Scene {
     onKey(this, (e) => {
       if (e.code === 'KeyC' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggle();
     });
-    majors.forEach((p, i) => {
+    listed.forEach((p, i) => {
       const y = coursesTop + i * pitch;
       label(this, 432, y, shortName(COURSES[p.course].name), '#ffd94f');
       const sheet = state.cheatsheets.includes(p.course) ? '족 ' : '';
       label(this, 624, y, `${sheet}${Math.round(p.readiness!)}`, '#ffd94f').setOrigin(1, 0);
       const note = sheet ? `족 = 족보(기출 모음) 보유: 시험 준비도 +${CHEATSHEET.bonus}` : VALUE_HELP.readiness.split('\n')[1];
-      areas.push({ x: 428, y, w: 200, h: 13, help: `${COURSES[p.course].name}\n${note}\n${softNote(state.semester)}` });
+      areas.push({ x: 428, y, w: 200, h: pitch, help: `${COURSES[p.course].name}\n${note}\n${softNote(state.semester)}` });
     });
     if (!sheetOpen) return areas;
     // 직군 태그는 할 일 아래에 따로 둔다(D105). 성향 직군은 ★

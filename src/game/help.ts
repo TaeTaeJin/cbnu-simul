@@ -160,3 +160,4 @@ export const SHOP_SHORT: Record<ShopItemId, string> = {
 
 /** 최종 전형마다 무엇이 준비도를 올리는지(D138) */
 export const ROUND_TIPS = `전형 준비: ${JOB_ROUNDS.map((r) => `${ROUND_NAMES[r.round]}은 ${r.exps.map((e) => EXP[e]).join('·')}`).join(' / ')}`;
+export const GRAD_TIPS = `대학원 준비: ${ROUND_NAMES.oral}은 연구실 분야 과목 성적 / ${ROUND_NAMES.interview}은 전체 성적`;
