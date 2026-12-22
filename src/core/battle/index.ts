@@ -1,7 +1,7 @@
 // 보스전 (D63~D66, D82~D86). 진행 중에는 battle만 바꾸고, 멘탈·소지품·족보·state.rng는 끝날 때 한 번에 반영한다.
 // 그래서 진입 시점의 저장으로 같은 보스전을 다시 만들 수 있다.
 import { ASSIGNMENT, BATTLE, CHEATSHEET, SHOP } from '../../data/balance';
-import { BOSSES, PLAN, SPECIALS } from '../../data/bosses';
+import { BOSSES, PLAN, PRACTICE, SPECIALS } from '../../data/bosses';
 import { COURSES } from '../../data/courses';
 import { next } from '../rng';
 import { changeMental } from '../stats';
@@ -23,6 +23,7 @@ export const bossFor = (course: number, exam: ExamId): number =>
 export function createBattle(s: GameState, assigned: number | null): Battle | null {
   if (s.phase !== 'midterm' && s.phase !== 'final') return null;
   const exam = s.phase;
+  if (s.semester === 0) return exam === 'final' && !s.mockDone ? practiceBattle(s) : null;
   const p = s.courses.find((x) => x[exam] === null && x.readiness !== null && bossFor(x.course, exam) >= 0);
   if (!p) return null;
   const boss = bossFor(p.course, exam);
@@ -49,14 +50,31 @@ export function createBattle(s: GameState, assigned: number | null): Battle | nu
     special: null,
     earplugs: 0,
     used: [],
+    practice: false,
+  };
+}
+
+/** 1-1 기말 직전의 연습(D101). 상태는 읽기만 한다. */
+function practiceBattle(s: GameState): Battle | null {
+  const p = s.courses.find((x) => COURSES[x.course].id === PRACTICE.course);
+  if (!p) return null;
+  return {
+    boss: PRACTICE.boss, course: p.course, exam: 'final', turn: 1, step: 'command',
+    bossHp: BATTLE.bossHp, hp: 100, startHp: 100, readiness: round(p.readiness!), cheatsheet: false,
+    rng: next((s.rng ^ 0x5eed) >>> 0)[1], seed: 0, directions: 1, shards: 0, boost: 1, planUsed: false,
+    special: null, earplugs: 0, used: [], practice: true,
   };
 }
 
 export function battleActions(s: GameState): Action[] {
   const b = s.battle!;
-  if (b.step === 'dodge') return [{ type: 'dodge', hits: 0, shards: 0 }];
+  const skip: Action[] = b.practice ? [{ type: 'skipPractice' }] : [];
+  if (b.step === 'dodge') return [{ type: 'dodge', hits: 0, shards: 0 }, ...skip];
   const special = SPECIALS[BOSSES[b.boss].special];
   const plan = !b.planUsed && !(special.replay && b.turn === 1);
+  if (b.practice) {
+    return [{ type: 'battle', command: 'solve' }, ...(plan ? [{ type: 'battle', command: 'plan' } as const] : []), ...skip];
+  }
   const items = s.items.filter((item): item is BattleItemId => item !== 'book' && !b.used.includes(item));
   return [
     { type: 'battle', command: 'solve' },
@@ -73,8 +91,8 @@ export const validDodge = (hits: number, shards: number) =>
   Number.isInteger(hits) && hits >= 0 && hits <= maxHits()
   && Number.isInteger(shards) && shards >= 0 && shards <= BATTLE.shard.max;
 
-const hitDamage = (b: Battle) =>
-  round(BOSSES[b.boss].damage * (b.earplugs > 0 ? SHOP.earplugs.damage! : 1));
+const hitDamage = (b: Battle) => // 모의시험의 피격은 표시만 한다
+  b.practice ? 0 : round(BOSSES[b.boss].damage * (b.earplugs > 0 ? SHOP.earplugs.damage! : 1));
 
 export function dodgeSpec(s: GameState): DodgeSpec | null {
   const b = s.battle;
@@ -87,7 +105,8 @@ export function dodgeSpec(s: GameState): DodgeSpec | null {
     seed: b.seed,
     boxWidth: round(Math.min(BATTLE.box.maxWidth, (BATTLE.box.width + b.readiness * BATTLE.box.widthPer) * box)),
     boxHeight: round(Math.min(BATTLE.box.maxHeight, (BATTLE.box.height + b.readiness * BATTLE.box.heightPer) * box)),
-    bulletSpeed: round(boss.speed * (BATTLE.speed.base - b.readiness * BATTLE.speed.per) * (effect?.bulletSpeed ?? 1)),
+    bulletSpeed: round((b.practice ? PRACTICE.speed : boss.speed * (BATTLE.speed.base - b.readiness * BATTLE.speed.per))
+      * (effect?.bulletSpeed ?? 1)),
     bulletRate: effect?.bulletRate ?? 1,
     directions: b.directions as DodgeSpec['directions'],
     preview: effect?.preview === true,
@@ -149,7 +168,7 @@ export function battleDodge(s: GameState, hits: number, shards: number, events: 
   b.earplugs = Math.max(0, b.earplugs - 1);
   b.special = null; // 회피 효과는 이번 회피까지
   if (b.hp <= 0) return finish(s, 'down', events);
-  if (b.turn >= BATTLE.turns) {
+  if (b.turn >= (b.practice ? PRACTICE.turns : BATTLE.turns)) {
     // 마지막 회피의 조각은 다음 풀이가 없어 검산으로 친다(D82)
     b.bossHp = round(Math.max(0, b.bossHp - shards * BATTLE.shard.check));
     return finish(s, b.bossHp <= 0 ? 'cleared' : 'turns', events);
@@ -167,9 +186,17 @@ export function useItem(s: GameState, item: BattleItemId) {
   if (def.readiness) b.readiness = Math.min(100, b.readiness + def.readiness);
 }
 
+export function endPractice(s: GameState, skipped: boolean, events: GameEvent[]) {
+  const score = skipped ? 0 : round(BATTLE.bossHp - s.battle!.bossHp);
+  s.battle = null;
+  s.mockDone = true;
+  events.push({ type: 'practiceEnd', score, skipped });
+}
+
 /** 점수를 기록하고 멘탈·소지품·족보를 반영한다. */
 function finish(s: GameState, reason: BattleEndReason, events: GameEvent[]) {
   const b = s.battle!;
+  if (b.practice) return endPractice(s, false, events);
   const p = s.courses.find((x) => x.course === b.course)!;
   const score = reason === 'blank' ? 0 : round(BATTLE.bossHp - b.bossHp);
   p[b.exam] = score;

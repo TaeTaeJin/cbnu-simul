@@ -164,9 +164,9 @@ function cafe(g: G, t: number, down: boolean): void {
     px(g, '#ffe08a', x - 14 + b, 94, 30, 12);
     glow(g, '255,240,180', x, 106, 80);
   }
-  px(g, '#54382c', 110, 122, 200, 56);
-  text(g, '오늘의 커피', 210, 142, '#ffe9c8');
-  text(g, '아메리카노 3머니', 210, 164, '#fff');
+  px(g, '#54382c', 240, 122, 96, 56); // 글씨는 왼쪽 할 일 창(~236)에 가리지 않는 곳에
+  text(g, '오늘의 커피', 288, 142, '#ffe9c8');
+  text(g, '아메리카노', 288, 160, '#fff');
   px(g, '#8a5a40', 300, 190, 340, 110);
   px(g, '#a87050', 300, 184, 340, 10);
   for (let i = 0; i < 8; i++) px(g, '#7a4e38', 316 + i * 42, 204, 2, 90);
@@ -197,10 +197,10 @@ function lecture(g: G, t: number, down: boolean): void {
   px(g, '#2f5548', 40, 84, 370, 100);
   px(g, '#c9a77a', 34, 78, 382, 6);
   px(g, '#c9a77a', 34, 184, 382, 8);
-  text(g, '과제: 배열과 포인터', 225, 112, '#eaf5ea', 22);
+  text(g, '과제: 배열과 포인터', 326, 112, '#eaf5ea', 16);
   const n = Math.floor(t * 8) % 60;
   ['int *p = arr;', 'p[2] == *(p + 2)'].forEach((line, i) => {
-    text(g, line.slice(0, Math.max(0, n - i * 14)), 140, 142 + i * 24, '#ffe9a8', 11, 'left');
+    text(g, line.slice(0, Math.max(0, n - i * 14)), 262, 142 + i * 24, '#ffe9a8', 11, 'left');
   });
   px(g, '#b98a62', 0, 250, 640, 160);
   for (let j = 0; j < 2; j++) {

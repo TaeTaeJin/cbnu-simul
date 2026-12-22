@@ -8,6 +8,7 @@ export const placeScenery = (place: Place): Scenery => (place === 'clubRoom' ? '
 export function sceneryOf(action: Action): Scenery {
   switch (action.type) {
     case 'focusStudy': return placeScenery(action.place);
+    case 'review': return 'lib';
     case 'studyAll': return action.place === 'library' ? 'night' : 'club';
     case 'devStudy':
     case 'project': return 'code';

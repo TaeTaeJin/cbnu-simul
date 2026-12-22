@@ -52,7 +52,7 @@ export function banner(events: GameEvent[]): string | undefined {
 /** 행동을 코어에 보내고, 저장할 때면 저장한다. 보스전 도중에는 저장하지 않는다(D83). */
 export function take(state: GameState, action: Action): ReturnType<typeof reduce> {
   const result = reduce(state, action);
-  if (result.events.some((e) => e.type === 'phase' || e.type === 'battleEnd')) showSaveStatus(saveGame(result.state));
+  if (result.events.some((e) => e.type === 'phase' || e.type === 'battleEnd' || e.type === 'practiceEnd')) showSaveStatus(saveGame(result.state));
   return result;
 }
 

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { newGame } from '../../core';
 import { addCampus } from '../campus';
 import { label, menu, panel, type MenuItem } from '../menu';
+import { effectsOn, toggleEffects } from '../effects';
 import { dress, show } from '../play';
 import { loadSave } from '../store';
 import { toggleFullscreen } from '../../platform/fullscreen';
@@ -41,6 +42,11 @@ export class Title extends Phaser.Scene {
           ...(state ? [{ text: '이어하기', help: '저장한 곳부터 이어서 합니다.', run: () => show(this, state) }] : []),
           { text: '새 게임', help: '1학년 1학기부터 새로 시작합니다.', run: state || notice ? () => this.scene.restart({ confirm: true }) : start },
           { text: '전체 화면 (F)', help: '전체 화면을 켜고 끕니다.', run: toggleFullscreen },
+          {
+            text: effectsOn() ? '효과 끄기' : '효과 켜기',
+            help: '배경, 캐릭터, 작은 효과의 움직임을 끄고 켭니다.',
+            run: () => { toggleEffects(); this.scene.restart({ confirm: false }); },
+          },
         ];
     menu(this, items, 320 - (items.length * 144 - 4) / 2, 304, 140, 28, items.length, false, 268);
     this.add.rectangle(320, 348, 420, 18, 0x2c0a16, 0.9);

@@ -20,6 +20,7 @@ export type LogSlot = 'turn1' | 'turn2' | 'vacation';
 export type Choice =
   | { type: 'focusStudy'; course: number; place: Place }
   | { type: 'studyAll'; place: Place }
+  | { type: 'review'; course: number }
   | { type: 'devStudy' | 'project' | 'teamProject'; job: JobId }
   | { type: 'clubActivity'; club: ClubId }
   | { type: 'exercise' | 'leisure' | 'rest' | 'caffeine' }
@@ -64,6 +65,7 @@ export interface Battle {
   special: SpecialId | null; // 이번 회피에 걸린 전략 효과
   earplugs: number; // 귀마개가 남은 적 턴 수
   used: BattleItemId[]; // 이번 보스전에서 쓴 소지품. 끝날 때 없어진다
+  practice: boolean; // 1-1 모의시험(D101). 1턴, 피해 없음, 아무것도 남지 않는다
 }
 
 /** 화면이 탄막을 실행할 조건(D83) */
@@ -130,6 +132,7 @@ export interface GameState {
   items: ItemId[];
   bought: { meal: boolean; lecture: boolean }; // 이번 턴에 산 것
   battle: Battle | null;
+  mockDone: boolean; // 모의시험을 끝냈거나 건너뛰었다(D101)
   history: CourseRecord[];
 }
 
@@ -139,6 +142,7 @@ export type Action =
   | { type: 'next' } // 현재 phase를 끝낸다
   | { type: 'focusStudy'; course: number; place: Place }
   | { type: 'studyAll'; place: Place }
+  | { type: 'review'; course: number } // 짧은 복습(D107)
   | { type: 'devStudy'; job: JobId }
   | { type: 'project'; job: JobId }
   | { type: 'teamProject'; job: JobId }
@@ -154,6 +158,7 @@ export type Action =
   | { type: 'battle'; command: BattleCommand }
   | { type: 'battleItem'; item: BattleItemId }
   | { type: 'dodge'; hits: number; shards: number }
+  | { type: 'skipPractice' } // 모의시험 건너뛰기
   | { type: 'acceptOffer'; job: JobId } // 팀 프로젝트 제안
   | { type: 'acceptOffer'; course: number } // 그룹 스터디 제안
   | { type: 'declineOffer' }
@@ -173,4 +178,5 @@ export type GameEvent =
   | { type: 'attack'; command: 'solve' | 'plan'; damage: number }
   | { type: 'damaged'; amount: number }
   | { type: 'battleEnd'; course: number; exam: ExamId; score: number; reason: BattleEndReason } // 저장 시점
+  | { type: 'practiceEnd'; score: number; skipped: boolean } // 저장 시점. 성적에는 남지 않는다
   | { type: 'missedAssignment'; course: number }; // 과제를 안 내서 0점 (D80)

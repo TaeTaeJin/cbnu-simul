@@ -28,7 +28,8 @@ const REACTION: Record<Clip, Face> = {
 export function clipOf(action: Action): Clip | undefined {
   switch (action.type) {
     case 'focusStudy':
-    case 'studyAll': return 'study';
+    case 'studyAll':
+    case 'review': return 'study';
     case 'devStudy':
     case 'project': return 'code';
     case 'teamProject':

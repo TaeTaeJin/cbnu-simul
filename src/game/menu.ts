@@ -13,7 +13,7 @@ export function label(scene: Phaser.Scene, x: number, y: number, text: string, c
 }
 
 export const panel = (scene: Phaser.Scene, x: number, y: number, w: number, h: number) =>
-  scene.add.rectangle(x, y, w, h, 0x2c0a16, 0.92).setOrigin(0);
+  scene.add.rectangle(x, y, w, h, 0x2c0a16).setOrigin(0); // 뒤의 간판 글씨가 비치지 않게 불투명
 
 /** 방향키로 옮긴 뒤의 번호. 격자 밖으로는 나가지 않는다. */
 export function moveFocus(index: number, key: string, count: number, cols: number): number {
@@ -27,6 +27,7 @@ export interface MenuItem {
   help: string; // 마우스를 올리거나 방향키로 고르면 뜨는 설명(D72)
   icon?: IconName;
   enabled?: boolean;
+  why?: string; // 꺼진 이유. 설명 상자에 함께 적는다(D106)
   run: () => void;
 }
 
@@ -73,6 +74,8 @@ export function menu(
   const leftOf = (col: number) => x + Array.from({ length: col }, (_, c) => widthOf(c) + gap).reduce((a, b) => a + b, 0);
   const born = performance.now();
   const usable = (i: number) => items[i] !== undefined && items[i].enabled !== false;
+  // 꺼진 버튼은 설명의 첫 줄과 이유를 두 줄로 보여 준다
+  const helpOf = ({ enabled, why, help }: MenuItem) => (enabled === false && why ? `${help.split('\n')[0]}\n✕ ${why}` : help);
   const kept = keepFocus && remembered.scene === scene.scene.key && usable(remembered.focus);
   let focus = kept ? remembered.focus : Math.max(0, items.findIndex((_, i) => usable(i)));
   if (remembered.scene !== scene.scene.key) Object.assign(remembered, { scene: scene.scene.key, focus });
@@ -92,14 +95,14 @@ export function menu(
     const picture = item.icon ? icon(scene, left + 4, top + h / 2 - 6, item.icon) : undefined;
     const marks = colorSigns(scene, text);
     if (item.enabled === false) {
-      marks.forEach((mark) => mark.setAlpha(0.65));
+      marks.forEach((mark) => mark.setAlpha(0.8));
       box.setAlpha(0.4);
-      text.setAlpha(0.65);
+      text.setColor('#d9bcc4');
       picture?.setAlpha(0.4);
     }
     box.on('pointerover', () => {
       select(i);
-      tip.show(item.help);
+      tip.show(helpOf(item));
     });
     box.on('pointerout', tip.hide);
     box.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
@@ -130,7 +133,7 @@ export function menu(
     } else {
       if (!e.key.startsWith('Arrow')) return;
       select(moveFocus(focus, e.key, items.length, cols));
-      tip.show(items[focus].help);
+      tip.show(helpOf(items[focus]));
     }
   });
 }

@@ -22,11 +22,13 @@ interface Kind {
 const study = (place: Place): Kind => ({ targets: COURSES.length, make: (course) => ({ type: 'focusStudy', course, place }) });
 const job = (type: 'devStudy' | 'project' | 'teamProject'): Kind =>
   ({ targets: JOB_IDS.length, make: (i) => ({ type, job: JOB_IDS[i] }) });
+const review: Kind = { targets: COURSES.length, make: (course) => ({ type: 'review', course }) };
 const plain = (type: 'exercise' | 'leisure' | 'rest' | 'caffeine'): Kind => ({ make: () => ({ type }) });
 
 const KINDS: Record<string, Kind> = {
   f: study('library'),
   F: study('clubRoom'),
+  q: review,
   a: { make: () => ({ type: 'studyAll', place: 'library' }) },
   A: { make: () => ({ type: 'studyAll', place: 'clubRoom' }) },
   d: job('devStudy'),
@@ -55,6 +57,7 @@ function encode(s: GameState, a: Action): string | null {
   switch (a.type) {
     case 'focusStudy': return (a.place === 'library' ? 'f' : 'F') + DIGITS[a.course];
     case 'studyAll': return a.place === 'library' ? 'a' : 'A';
+    case 'review': return 'q' + DIGITS[a.course];
     case 'devStudy': return at('d', JOB_IDS, a.job);
     case 'project': return at('p', JOB_IDS, a.job);
     case 'teamProject': return at('t', JOB_IDS, a.job);

@@ -160,12 +160,13 @@ test('이수 학점은 F를 빼고 같은 과목은 한 번 센다 (D98)', () =>
   expect(GRADUATION_CREDITS).toBe(130);
 });
 
-test('저장 버전 3 → 4: 기록과 고른 카드 없이 이어진다. 방학 후보 3장은 그대로', () => {
+test('저장 버전 3 → 5: 기록과 고른 카드 없이 이어진다. 방학 후보 3장은 그대로', () => {
   // 버전 3은 vp와 lg가 없다
   const s = vacation(0, ['work', 'rest', 'books']);
   const data = JSON.parse(atob(encodeSave(s).split('.')[2].replace(/-/g, '+').replace(/_/g, '/')));
   delete data.vp;
   delete data.lg;
+  delete data.md;
   const body = btoa(JSON.stringify(data)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const loaded = load(`3.${checksum(`cbnu-simul3.${body}`)}.${body}`);
   expect(loaded).toEqual(s);

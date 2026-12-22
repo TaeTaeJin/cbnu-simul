@@ -1,4 +1,4 @@
-// 보스전 조작 안내. 첫 보스전 전과 도움말에서 같은 글을 보여 준다.
+// 보스전 조작 안내. 첫 보스전 전에는 세 줄만, 나머지는 그 상황에서나 도움말에서 보여 준다.
 import { BATTLE } from '../../data/balance';
 
 export const BOSS_GUIDE = [
@@ -11,3 +11,11 @@ export const BOSS_GUIDE = [
   '7. 마지막 회피의 조각은 보스 HP를 바로 깎습니다.',
   `8. ${BATTLE.turns}턴 안에 깎은 HP가 시험 점수입니다.`,
 ];
+
+export const BOSS_START = [
+  '1. 풀이를 고르면 보스 HP가 깎이고, 이어서 방향키/WASD로 탄을 피합니다.',
+  '2. 연필의 흰 점만 맞습니다. 시험에서는 맞으면 멘탈이 깎입니다.',
+  `3. 파란 정답 조각은 다음 풀이를 강화합니다. 시험은 ${BATTLE.turns}턴이고 깎은 HP가 점수입니다.`,
+];
+
+export const DODGE_HINT = '빨간 화살표 쪽에서 탄이 옵니다';

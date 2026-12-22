@@ -135,6 +135,7 @@ export function drawPencil(g: G, x: number, y: number, t: number): void {
     px(g, '#d99a1c', x + 4 + i * 2, y - 4 - i * 2, 2, 2);
   }
   px(g, '#ef8fa0', x + 10, y - 14, 4, 4);
+  px(g, '#2c0a16', x - 6, y - 6, 12, 12); // 밝은 바탕에서 보이게 진한 테두리
   px(g, '#fff', x - 4, y - 4, 8, 8); // 판정 위치(D65)
   px(g, Math.sin(t * 10) > 0 ? '#d8404a' : '#2b2320', x - 2, y - 2, 4, 4);
 }
@@ -157,6 +158,10 @@ function drawBullet(g: G, b: Bullet, x: number, y: number): void {
     blob(g, '#7aa05a', x, y, 6);
     px(g, '#fffdf3', x - 2, y - 2, 4, 4);
   } else {
+    if (b.glyph.length > 1) { // 글자 탄이 겹쳐도 읽히게 불투명한 조각을 깐다
+      px(g, '#3a2b28', x - 14, y - 8, 28, 16);
+      px(g, '#fffdf3', x - 12, y - 6, 24, 12);
+    }
     g.font = `${b.glyph.length > 1 ? 11 : 22}px Galmuri11, sans-serif`;
     g.textAlign = 'center';
     g.fillStyle = color;

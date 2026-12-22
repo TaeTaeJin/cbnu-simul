@@ -1,7 +1,8 @@
 // docs/03-balance.md의 수치
 import type { ClubId, ClubSlot, ExpId, AbilityId, ShopItemId, VacationId, WorkId } from '../core/types';
 
-export const START = { mental: 70, money: 30, ai: 10, abilityMin: 3, abilityMax: 7 };
+/** abilitySum: 성향 보너스 전 능력치 8개의 합. 배분만 무작위다 (D107) */
+export const START = { mental: 70, money: 30, ai: 10, abilityMin: 3, abilityMax: 7, abilitySum: 40 };
 
 export const TRAIT_BONUS = {
   fe: ['cre', 'com'],
@@ -24,7 +25,7 @@ export const MOOD_STAGES = [
 export const TURN = { allowance: 20, living: 10, unpaidFatigue: 10, fatigueRecovery: 10 };
 
 export const COST = {
-  focusStudy: 2, studyAll: 5, devStudy: 2, project: 3, teamProject: 3, clubActivity: 2,
+  focusStudy: 2, studyAll: 4, review: 1, devStudy: 2, project: 3, teamProject: 3, clubActivity: 2,
   exercise: 2, work: 2, leisure: 2, rest: 2, offerTeam: 2, offerStudy: 1,
 };
 export const CAFFEINE = { money: 3, ap: 2, fatigue: 15 };
@@ -76,7 +77,8 @@ export const ELECTIVES = { min: 2, max: 4, maxCredits: 21 };
  */
 export const EFFECT = {
   focusStudy: { main: 25, other: 5, ability: 1, ai: 1, fatigue: 5 }, // main·other는 준비도, ability는 확정
-  studyAll: { readiness: 20, ai: 1, fatigue: 12 },
+  studyAll: { readiness: 20, ai: 1, fatigue: 10 },
+  review: { readiness: 10, fatigue: 3 }, // 장소 효과와 능력치 없음(D107)
   devStudy: { coding: 4, infra: 3, ai: 1, tag: 4, readiness: 5, chance: { lrn: 0.3 }, fatigue: 5 }, // infra는 be·devops·sys·emb만
   project: { project: 7, coding: 3, infra: 3, tag: 6, readiness: 5, chance: { ps: 0.5, cre: 0.3 }, fatigue: 10 },
   teamProject: {
@@ -106,8 +108,13 @@ export const ASSIGNMENT = {
   delegate: { ap: 0, fatigue: 0, ai: 4, exam: 15 },
 } as const;
 
-/** 1-1 전공 시작 준비도 가산 (D78) */
-export const FIRST_SEMESTER_BONUS = 15;
+/**
+ * 학기별(index 0 = 1-1) 준비도 조정 (D78, D103). 없는 학기는 가산 0, 문턱 없음이다.
+ * start: 시작 준비도 가산. soft: 준비도가 from을 넘은 뒤로는 오르는 양이 rate배가 된다.
+ */
+export const READINESS: { start: number[]; soft: { from: number; rate: number }[] } = {
+  start: [25, 0], soft: [{ from: 80, rate: 0.2 }, { from: 75, rate: 0.4 }],
+};
 
 export interface VacationEffect {
   project?: number;

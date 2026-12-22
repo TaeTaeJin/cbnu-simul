@@ -40,7 +40,7 @@ export class Vacation extends Phaser.Scene {
       const { cost, needsCoding } = VACATION[card];
       const change = effects(VACATION[card][winter ? 'winter' : 'summer']);
       const block = vacationBlock(state, card);
-      const why = block === 'picked' ? ' (골랐음)' : block === 'money' ? ' (금전 부족)' : block === 'coding' ? ` (코딩 ${needsCoding} 필요)` : '';
+      const why = block === 'picked' ? ' (골랐음)' : block === 'money' ? ' (머니 부족)' : block === 'coding' ? ` (코딩 ${needsCoding} 필요)` : '';
       return {
         text: `${VACATION_NAME[card]}${cost ? `  머니-${cost}` : ''}${why}\n${change}`,
         help: `${season}방학 동안 ${VACATION_NAME[card]}.\n${change}${cost ? ` · 머니-${cost}` : ''}`,

@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { effectsOn } from './effects';
+import { effectsOn, STILL } from './effects';
 import { drawScenery, drawWipe } from './rooms';
 import { HEIGHT, WIDTH } from './scale';
 import type { Scenery } from './scenery';
@@ -28,6 +28,7 @@ export function addCampus(scene: Phaser.Scene, down = false, heroX = 300, heroY 
     if (left > 0) drawWipe(texture.context, Math.min(1, left));
     texture.refresh();
   };
+  if (!effectsOn()) return draw(STILL * 1000); // 배경과 캐릭터를 한 장면으로 멈춘다(D104)
   // scene.time.now는 장면이 도는 동안만 갱신돼 create()에서는 옛 시각이다.
   draw(scene.game.loop.time);
   scene.events.on('update', draw);

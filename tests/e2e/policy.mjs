@@ -27,6 +27,7 @@ export const finished = (s) => s.semester === LAST_SEMESTER && s.phase === 'grad
 export const dodgeResult = (r) => ({ hits: (r.skill ?? [2, 4])[0], shards: (r.skill ?? [2, 4])[1] });
 function fight(s, r, find) {
   if (s.battle.step === 'dodge') return { type: 'dodge', ...dodgeResult(r) };
+  if (s.battle.practice && (r.blank || r.mock === false)) return find('skipPractice');
   if (r.blank) return find('battle', (a) => a.command === 'giveUp');
   return find('battleItem')
     ?? (r.plan !== false && s.battle.turn < 3 ? find('battle', (a) => a.command === 'plan') : undefined)
@@ -105,6 +106,7 @@ export function decide({ availableActions, COURSES }, s, r, memo) {
     exercise: () => find('exercise'),
     heal: () => (s.fatigue > 25 ? find('rest') : undefined) ?? find('exercise'),
     leisure: () => find('leisure') ?? find('rest'),
+    review: () => find('review', (a) => a.course === low),
   };
   return spend[r.focus]() ?? (r.second && spend[r.second]()) ?? find('next');
 }

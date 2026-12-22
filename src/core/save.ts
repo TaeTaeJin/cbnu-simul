@@ -5,7 +5,7 @@ import { parseChoices } from './log';
 import { ABILITIES, drawVacation, EXPS, ITEMS, JOBS, MODES, startBattle, VACATIONS } from './game';
 import type { CentralClubId, ClubId, DeptClubId, GameState, OfferId, Phase } from './types';
 
-const VERSION = 4; // 2: 성별(gn), 방학 후보(vc). 3: 소지품(iv), 이번 턴 구매(bt), 백지 제출(cu의 7번째). 4: 고른 방학 카드(vp), 선택 기록(lg)
+const VERSION = 5; // 2: 성별(gn), 방학 후보(vc). 3: 소지품(iv), 이번 턴 구매(bt), 백지 제출(cu의 7번째). 4: 고른 방학 카드(vp), 선택 기록(lg). 5: 모의시험(md)
 const SALT = 'cbnu-simul';
 // 아래 배열은 번호로 저장한다. 뒤에만 추가한다.
 const PHASES: Phase[] = [
@@ -38,6 +38,7 @@ export function encodeSave(s: GameState): string {
     vc: s.vacationCards.map((c) => VACATIONS.indexOf(c)),
     vp: s.vacationPicked.map((c) => VACATIONS.indexOf(c)),
     lg: s.log,
+    md: Number(s.mockDone),
     ps: s.personality === 'intro' ? 1 : 0,
     cb: [s.clubs.dept, s.clubs.central].map((c) => (c ? CLUB_IDS.indexOf(c) : -1)),
     cd: [s.clubDone.dept, s.clubDone.central].map(Number),
@@ -145,6 +146,7 @@ function read(d: Record<string, unknown>): GameState {
     items: list(d.iv, 0, ITEMS.length).map((i) => ITEMS[int(i, 0, ITEMS.length - 1)]),
     bought: { meal: flag(meal), lecture: flag(lecture) },
     battle: null,
+    mockDone: flag(d.md),
     history: list(d.hs, 0, 100).map((row) => {
       const [c, value, retake] = list(row, 3);
       return { course: course(c), score: score(value), retake: flag(retake) };
@@ -152,11 +154,12 @@ function read(d: Record<string, unknown>): GameState {
   };
 }
 
-/** 옛 버전의 JSON을 지금 형식으로 채운다. 1: 성별·방학 후보 없음, 2: 소지품·백지 제출 없음, 3: 고른 방학 카드·선택 기록 없음. */
+/** 옛 버전의 JSON을 지금 형식으로 채운다. 1: 성별·방학 후보 없음, 2: 소지품·백지 제출 없음, 3: 고른 방학 카드·선택 기록 없음, 4: 모의시험 없음. */
 function migrate(version: number, d: Record<string, unknown>): Record<string, unknown> {
   const v2 = version === 1 ? { ...d, gn: 0, vc: [] } : d;
-  if (version >= 4) return v2;
-  const v4: Record<string, unknown> = { ...v2, vp: [], lg: [] };
+  if (version >= 5) return v2;
+  if (version === 4) return { ...v2, md: 0 };
+  const v4: Record<string, unknown> = { ...v2, vp: [], lg: [], md: 0 };
   if (version === 3) return v4;
   const cu = Array.isArray(v4.cu) ? v4.cu.map((row) => (Array.isArray(row) ? [...row, 0] : row)) : v4.cu;
   return { ...v4, cu, iv: [], bt: [0, 0] };
@@ -175,7 +178,7 @@ export function decodeSave(raw: string): DecodeResult {
   if (!match) return { ok: false, reason: 'format' };
   const [, version, sum, body] = match;
   if (checksum(`${SALT}${version}.${body}`) !== sum) return { ok: false, reason: 'checksum' };
-  if (!['1', '2', '3', String(VERSION)].includes(version)) return { ok: false, reason: 'version' };
+  if (!['1', '2', '3', '4', String(VERSION)].includes(version)) return { ok: false, reason: 'version' };
   try {
     const data = JSON.parse(atob(body.replace(/-/g, '+').replace(/_/g, '/')));
     return { ok: true, state: load(Number(version), data) };

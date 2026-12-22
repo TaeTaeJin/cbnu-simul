@@ -6,6 +6,7 @@ import {
   LEISURE_MONEY, MENHERA, MOOD_STAGES, PLACE, SHOP, TURN, TUTOR_NEEDS, WORK,
 } from '../data/balance';
 import { ABILITY, EXP, JOB, WORK_NAME } from './names';
+import type { JobId } from '../core/types';
 
 /** 상태 막대의 눈금(D73) */
 export const GAUGE = { menhera: MENHERA.on, fatigue: FATIGUE_STAGES.map((s) => s.at) };
@@ -44,10 +45,10 @@ export function clubEffects(id: ClubId, sep = ' '): string {
 
 export const VALUE_HELP = {
   ap: two('AP(행동력). 행동할 때마다 씁니다.', `체력이 높거나 멘탈이 ${MOOD_STAGES[1].at} 이상이면 더 받습니다. 카페인 AP+${CAFFEINE.ap}`),
-  money: two('돈. 여가와 카페인에 씁니다.', `턴마다 용돈 +${TURN.allowance}, 생활비 -${TURN.living}. 못 내면 피로 +${TURN.unpaidFatigue}`),
-  mental: two(`멘탈. ${GAUGE.menhera} 이하면 멘헤라가 되어 성장이 줄어듭니다.`, `${MOOD_STAGES[0].at} 이상 컨디션 좋음(성장 ×${MOOD_STAGES[0].efficiency}), ${MOOD_STAGES[1].at} 이상 최상(×${MOOD_STAGES[1].efficiency}, 턴 시작 AP+${MOOD_STAGES[1].ap}). 휴식·여가·운동으로 회복`),
+  money: two('머니. 여가, 카페인, 상점에 씁니다.', `턴마다 용돈 +${TURN.allowance}, 생활비 -${TURN.living}. 못 내면 피로 +${TURN.unpaidFatigue}`),
+  mental: two(`멘탈. ${GAUGE.menhera} 이하면 스트레스 과부하(성장 감소), ${MENHERA.off} 이상이면 풀립니다.`, `${MOOD_STAGES[0].at} 이상 컨디션 좋음(성장 ×${MOOD_STAGES[0].efficiency}), ${MOOD_STAGES[1].at} 이상 최상(×${MOOD_STAGES[1].efficiency}, 턴 시작 AP+${MOOD_STAGES[1].ap}). 휴식·여가·운동으로 회복`),
   fatigue: two(`피로. ${GAUGE.fatigue.join('·')}부터 성장 효율이 떨어집니다.`, `휴식·여가로 줄고, 턴이 끝나면 -${TURN.fatigueRecovery}`),
-  readiness: two('시험 준비도. 시험과 과제 점수의 바탕입니다.', `공부·과제로 ↑, 학기가 끝나면 사라집니다. 족보는 시험에 +${CHEATSHEET.bonus}`),
+  readiness: two('시험 준비도. 시험과 과제 점수의 바탕입니다.', `공부·과제로 ↑, 학기가 끝나면 사라집니다. 족보(기출 모음)는 시험에 +${CHEATSHEET.bonus}`),
 };
 
 export const ABILITY_HELP: Record<AbilityId, string> = {
@@ -66,9 +67,19 @@ export const EXP_HELP: Record<ExpId, string> = {
   project: two('프로젝트 경험. 졸업 뒤 진로에 쓰입니다.', '개인·팀 프로젝트로 ↑'),
   teamwork: two('협업 경험. 졸업 뒤 진로에 쓰입니다.', '팀 프로젝트로 ↑'),
   research: two('연구 경험. 졸업 뒤 진로에 쓰입니다.', 'AI 동아리로 ↑'),
-  infra: two('인프라 경험. 졸업 뒤 진로에 쓰입니다.', '개발 공부·프로젝트·보안 동아리로 ↑'),
+  infra: two('인프라(서버·네트워크를 굴리는 환경) 경험. 진로에 쓰입니다.', '개발 공부·프로젝트·보안 동아리로 ↑'),
   network: two('인맥. 좋은 동료·친구의 제안·족보 확률을 올립니다.', '동아리·동아리방·팀 프로젝트로 ↑'),
-  ai: two('AI 활용. AI에 맡긴 과제 점수를 올립니다.', '공부·과제로 ↑'),
+  ai: two('AI 활용. AI에 맡긴 과제 점수를 올립니다.', '공부할 때도 AI를 곁에 두고 써서 ↑, 과제로 ↑'),
+};
+
+/** 직군 이름 풀이(D106) */
+export const JOB_HELP: Record<JobId, string> = {
+  fe: '프론트엔드: 사용자가 보는 웹·앱 화면을 만듭니다.',
+  be: '백엔드: 화면 뒤의 서버와 데이터를 만듭니다.',
+  devops: 'DevOps: 만든 것을 배포하고 안정되게 운영합니다.',
+  sys: '시스템: 운영체제·컴파일러 같은 바탕을 만듭니다.',
+  emb: '임베디드: 기기 안에 들어가는 소프트웨어를 만듭니다.',
+  ai: 'AI 엔지니어: AI 모델을 만들고 서비스에 붙입니다.',
 };
 
 export const ACTION_HELP = {
@@ -79,13 +90,16 @@ export const ACTION_HELP = {
     `AP-${COST.focusStudy} · 준비도${gained(place, focus.main)}, 다른 전공${gained(place, focus.other)}, 피로+${focus.fatigue}, AI 활용+${focus.ai}`),
   studyAll: (place: Place) => two('모든 전공을 한꺼번에 공부합니다.',
     `AP-${COST.studyAll} · 전 과목 준비도${gained(place, studyAll.readiness)}, 피로+${studyAll.fatigue}, AI 활용+${studyAll.ai}`),
+  review: (course: string) => two(`${course}: 짧게 복습합니다.`,
+    `AP-${COST.review} · 준비도+${EFFECT.review.readiness} 피로+${EFFECT.review.fatigue} (능력치는 오르지 않음)`),
+  reviewMenu: two('고른 과목을 짧게 복습합니다.', `AP-${COST.review} · 준비도+${EFFECT.review.readiness} 피로+${EFFECT.review.fatigue}`),
   devMenu: two('개발 공부와 프로젝트를 합니다.', `개발 공부 코딩+${devStudy.coding}, 개인 프로젝트+${project.project}, 팀 프로젝트+${team.project}`),
   devStudy: two('개발 기술을 공부합니다.', `AP-${COST.devStudy} · 코딩+${devStudy.coding} 태그+${devStudy.tag} 준비도+${devStudy.readiness} AI 활용+${devStudy.ai} 피로+${devStudy.fatigue}`),
   project: two('혼자 무언가를 만듭니다.', `AP-${COST.project} · 프로젝트+${project.project} 코딩+${project.coding} 인프라+${project.infra} 태그+${project.tag} 피로+${project.fatigue}`),
   teamProject: two('팀으로 만듭니다. 좋은 동료를 만나면 부담이 줄고 더 배웁니다.', `AP-${COST.teamProject} · 프로젝트+${team.project} 협업+${team.teamwork} 인맥+${team.network} 멘탈${team.mental} 피로+${team.fatigue}`),
   job: (kind: 'devStudy' | 'project' | 'teamProject', job: keyof typeof JOB) => {
     const { tag, readiness } = EFFECT[kind];
-    return two(`${JOB[job]} 직군으로 진행합니다.`, `${JOB[job]} 태그+${tag}, 관련 과목 준비도+${readiness}`);
+    return two(JOB_HELP[job], `${JOB[job]} 태그+${tag}, 관련 과목 준비도+${readiness}`);
   },
   club: two('가입한 동아리에서 활동합니다.', `AP-${COST.clubActivity} · 피로+${CLUB_FATIGUE}, 동아리별 효과`),
   clubActivity: (id: ClubId) => two(`동아리 활동 AP-${COST.clubActivity}, 턴당 한 번`, `${clubEffects(id)} 피로+${CLUB_FATIGUE}`),
@@ -99,7 +113,7 @@ export const ACTION_HELP = {
     return two(`${what} 배우는 양 ${growth} (100%: 준비도+${assignment.readiness} 코딩+${assignment.coding})`,
       `AP${ap ? `-${ap}` : ' 0'} 피로+${fatigue} AI 활용+${ai}${exam ? `, 이번 시험 준비도 -${exam}` : ''}`);
   },
-  workMenu: two('아르바이트를 해서 돈을 법니다.', `AP-${COST.work} · 돈↑ 피로↑`),
+  workMenu: two('아르바이트를 해서 돈을 법니다.', `AP-${COST.work} · 머니↑ 피로↑`),
   work: (work: WorkId) => two(`${WORK_NAME[work]} 일을 합니다.`, `AP-${COST.work} · 머니+${WORK[work].money} 피로+${WORK[work].fatigue}`),
   restMenu: two('쉬거나 놀거나 운동합니다.', '멘탈·피로·체력을 돌봅니다.'),
   rest: two('푹 쉽니다.', `AP-${COST.rest} · 멘탈${signed(rest.mental)} 피로${signed(rest.fatigue)}`),

@@ -1,10 +1,10 @@
 import {
   AP, ASSIGNMENT, BOND, BUDDY, CAFFEINE, CHEATSHEET, CLUBS, CLUB_FATIGUE, COST, EFFECT, ELECTIVES, FATIGUE_STAGES,
-  BATTLE, FIRST_SEMESTER_BONUS, GROUP_STUDY, LEISURE_MONEY, MENHERA, PLACE, SHOP, START, TRAIT_BONUS, TURN,
+  BATTLE, READINESS, GROUP_STUDY, LEISURE_MONEY, MENHERA, PLACE, SHOP, START, TRAIT_BONUS, TURN,
   TUTOR_NEEDS, VACATION, VACATION_DRAW, VACATION_PICKS, WINTER_BONUS, WORK, MOOD_STAGES,
 } from '../data/balance';
 import { COURSES, isMajor } from '../data/courses';
-import { battleActions, battleCommand, battleDodge, bossFor, createBattle, useItem, validDodge } from './battle';
+import { battleActions, battleCommand, battleDodge, bossFor, createBattle, endPractice, useItem, validDodge } from './battle';
 import { gpa, gradePoint } from './grade';
 import { record } from './log';
 import { next } from './rng';
@@ -69,10 +69,15 @@ export function newGame(seed: number): GameState {
     items: [],
     bought: { meal: false, lecture: false },
     battle: null,
+    mockDone: false,
     history: [],
   };
-  const span = START.abilityMax - START.abilityMin + 1;
-  for (const id of ABILITIES) s.abilities[id] = START.abilityMin + Math.floor(random(s) * span);
+  // 합은 고정하고 남는 점수를 상한에 닿지 않은 능력치에 하나씩 나눈다(D107)
+  for (const id of ABILITIES) s.abilities[id] = START.abilityMin;
+  for (let left = START.abilitySum - START.abilityMin * ABILITIES.length; left > 0; left--) {
+    const open = ABILITIES.filter((id) => s.abilities[id] < START.abilityMax);
+    s.abilities[open[Math.floor(random(s) * open.length)]] += 1;
+  }
   s.jobTrait = JOBS[Math.floor(random(s) * JOBS.length)];
   for (const id of TRAIT_BONUS[s.jobTrait]) s.abilities[id] += 1;
   s.personality = random(s) < 0.5 ? 'extro' : 'intro';
@@ -169,6 +174,7 @@ export function availableActions(s: GameState): Action[] {
     }
     if (can(COST.studyAll) && majors.length) actions.push({ type: 'studyAll', place });
   }
+  if (can(COST.review)) for (const p of majors) actions.push({ type: 'review', course: p.course });
   for (const job of JOBS) {
     if (can(COST.devStudy)) actions.push({ type: 'devStudy', job });
     if (can(COST.project)) actions.push({ type: 'project', job });
@@ -274,9 +280,13 @@ const gainTag = (s: GameState, id: JobId, amount: number) => {
 const gainAbility = (s: GameState, id: AbilityId) => {
   s.abilities[id] = Math.min(20, s.abilities[id] + 1);
 };
-const gainReadiness = (p: CourseProgress, amount: number) => {
-  if (p.readiness !== null) p.readiness = Math.min(100, p.readiness + amount);
-};
+/** 학기별 문턱을 넘은 분량은 덜 오른다(D103). */
+function gainReadiness(s: GameState, p: CourseProgress, amount: number) {
+  if (p.readiness === null) return;
+  const soft = READINESS.soft[s.semester];
+  const free = soft ? clamp(soft.from - p.readiness, 0, amount) : amount;
+  p.readiness = Math.min(100, p.readiness + free + (amount - free) * (soft?.rate ?? 1));
+}
 
 /** 태그가 맞는 과목(없으면 무작위) 준비도 +5 */
 function gainRelated(s: GameState, job: JobId, amount: number) {
@@ -284,7 +294,7 @@ function gainRelated(s: GameState, job: JobId, amount: number) {
   if (!majors.length) return;
   const related = majors.find((p) => COURSES[p.course].tags.includes(job))
     ?? majors[Math.floor(random(s) * majors.length)];
-  gainReadiness(related, amount);
+  gainReadiness(s, related, amount);
 }
 
 function meetBuddy(s: GameState, events: GameEvent[]): boolean {
@@ -328,7 +338,7 @@ function study(
   for (const p of s.courses) {
     const { main: focused, other } = EFFECT.focusStudy;
     const amount = main === null ? EFFECT.studyAll.readiness : p.course === main ? focused : other;
-    gainReadiness(p, amount * eff * rate);
+    gainReadiness(s, p, amount * eff * rate);
   }
   changeMental(s, spot.mental);
 }
@@ -406,6 +416,13 @@ function apply(s: GameState, action: Action, events: GameEvent[]) {
       gainExp(s, 'ai', EFFECT.studyAll.ai * soloExp);
       return soloFatigue(EFFECT.studyAll.fatigue);
 
+    case 'review': {
+      const e = EFFECT.review;
+      s.ap -= COST.review;
+      for (const p of s.courses) if (p.course === action.course) gainReadiness(s, p, e.readiness * eff);
+      return soloFatigue(e.fatigue);
+    }
+
     case 'devStudy': {
       const e = EFFECT.devStudy;
       // 개발 서적은 이번 개발 공부의 성장을 키우고 없어진다(D84)
@@ -447,7 +464,7 @@ function apply(s: GameState, action: Action, events: GameEvent[]) {
       }
       s.ap -= COST.offerStudy;
       for (const p of s.courses) {
-        if (p.course === action.course) gainReadiness(p, GROUP_STUDY.readiness * eff);
+        if (p.course === action.course) gainReadiness(s, p, GROUP_STUDY.readiness * eff);
       }
       gainExp(s, 'network', GROUP_STUDY.network * eff);
       return changeMental(s, GROUP_STUDY.mental);
@@ -506,6 +523,9 @@ function apply(s: GameState, action: Action, events: GameEvent[]) {
 
     case 'dodge':
       return battleDodge(s, action.hits, action.shards, events);
+
+    case 'skipPractice':
+      return endPractice(s, true, events);
   }
 }
 
@@ -542,7 +562,7 @@ function doAssignment(s: GameState, mode: AssignmentMode, eff: number, events: G
   const growth = share * eff * (buddy ? BUDDY.growthRate : 1);
 
   p.assignment = p.assignment === null ? score : (p.assignment + score) / 2;
-  gainReadiness(p, e.readiness * growth);
+  gainReadiness(s, p, e.readiness * growth);
   gainExp(s, 'coding', e.coding * growth);
   if (random(s) < share) gainAbility(s, COURSES[course].ability);
   gainExp(s, 'ai', ASSIGNMENT[mode].ai * eff);
@@ -632,18 +652,22 @@ function advance(s: GameState, events: GameEvent[]) {
       missAssignment(s, events);
       endTurn(s);
       judgeExam(s, 'midterm');
-      s.phase = s.semester === 0 ? 'clubFair' : 'midterm';
+      s.phase = 'midterm';
       startBattle(s);
       return;
     case 'clubFair':
+      return startTurn(s, 'turn2', events);
     case 'midterm':
+      if (s.semester === 0) { // 1-1은 결과를 보고 동아리 박람회로 간다(D100)
+        s.phase = 'clubFair';
+        return;
+      }
       return startTurn(s, 'turn2', events);
     case 'turn2':
       missAssignment(s, events);
       endTurn(s);
       for (const p of s.courses) p.prep = p.readiness ?? 0;
       judgeExam(s, 'final');
-      if (s.semester === 0) return enterGrades(s);
       s.phase = 'final';
       startBattle(s);
       return;
@@ -660,11 +684,13 @@ function advance(s: GameState, events: GameEvent[]) {
   }
 }
 
+/** 그 과목의 학기 시작 준비도 (D47, D78, D103) */
+const startReadiness = (s: GameState, course: number) =>
+  20 + 2 * s.abilities[COURSES[course].ability] + (READINESS.start[s.semester] ?? 0);
+
 const progress = (s: GameState, course: number): CourseProgress => ({
   course,
-  readiness: isMajor(COURSES[course])
-    ? 20 + 2 * s.abilities[COURSES[course].ability] + (s.semester === 0 ? FIRST_SEMESTER_BONUS : 0) // D47, D78
-    : null,
+  readiness: isMajor(COURSES[course]) ? startReadiness(s, course) : null,
   prep: 0,
   assignment: null,
   midterm: null,

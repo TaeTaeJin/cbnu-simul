@@ -7,7 +7,7 @@ export const SEED = 20261222;
  * place 공부 장소 / asg 과제 방식 / study 턴마다 먼저 하는 집중 공부 횟수 / focus·second 남은 AP의 사용처
  * vacation 방학 방침 rest/project/study 또는 카드 이름(없으면 뽑힌 첫 카드, 기본 rest) / gender 성별(기본 m)
  * skill 보스전 회피마다 [피격, 조각](기본 보통 [2, 4]) / plan false면 전략을 안 씀 / blank 백지 제출 / buy 턴마다 살 것
- * care 이 멘탈 아래면 휴식(기본 35) / team 팀 과목 전선 우선 / offer false면 제안 거절
+ * care 이 멘탈 아래면 휴식(기본 35) / team 팀 과목 전선 우선 / offer false면 제안 거절 / mock false면 모의시험 건너뛰기
  * real 탄막을 실제로 끝까지 한다(없으면 skill의 결과를 넣어 바로 끝낸다)
  * browser: mouse 마우스로 플레이, reload 중간에 새로고침, audit 단계마다 모든 버튼 확인
  */
@@ -26,6 +26,7 @@ export const ROUTES = {
   R12: { name: '보안과 DevOps', vacation: 'work', dept: 'secsys', central: 'reading', place: 'library', asg: 'assist', focus: 'club', second: 'dev', study: 1, job: 'devops', team: true },
   R13: { name: '과제 미제출', gender: 'f', place: 'library', asg: 'skip', focus: 'study', job: 'be' },
   R14: { name: '백지 제출', blank: true, place: 'library', asg: 'direct', focus: 'project', second: 'dev', job: 'sys' },
+  R15: { name: '자투리 복습', mock: false, place: 'library', asg: 'direct', focus: 'project', second: 'review', study: 1, job: 'be', browser: { reload: true } },
 };
 /** 보스 6개의 탄막을 실제 시간으로 하는 판. 오래 걸려 --all과 --routes B1에서만 돈다. */
 export const REAL = { B1: { ...ROUTES.R01, name: '탄막 실제 플레이', real: true, browser: { real: true } } };

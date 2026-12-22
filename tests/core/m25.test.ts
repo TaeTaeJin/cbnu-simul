@@ -104,7 +104,7 @@ describe('과제 미제출 (D80)', () => {
 
 test('1-1 전공만 시작 준비도 +15 (D78)', () => {
   const first = act(newGame(1), { type: 'next' });
-  expect(first.courses[0].readiness).toBe(35 + 2 * first.abilities.log);
+  expect(first.courses[0].readiness).toBe(45 + 2 * first.abilities.log);
   const second = act({ ...newGame(1), semester: 1, phase: 'semesterStart' }, { type: 'next' });
   const systems = second.courses.find((p) => p.readiness !== null)!;
   expect(systems.readiness).toBe(20 + 2 * second.abilities.lrn);
@@ -124,9 +124,9 @@ describe('저장 버전 1 → 2', () => {
     const s = load(TURN1);
     expect(s).toMatchObject({ phase: 'turn1', gender: 'm', vacationCards: [], ap: 3, assignmentDone: 'assist' });
     expect(s.courses[4]).toMatchObject({ readiness: 42.5, assignment: 69.2 });
-    expect(act(s, { type: 'next' }).phase).toBe('clubFair');
+    expect(act(s, { type: 'next' }, { type: 'next' }).phase).toBe('clubFair');
     expect(load(encodeSave(s))).toEqual(s);
-    expect(encodeSave(s).startsWith('4.')).toBe(true);
+    expect(encodeSave(s).startsWith('5.')).toBe(true);
   });
 
   test('방학 중이던 저장은 후보를 뽑아 다음 학기로 갈 수 있다', () => {

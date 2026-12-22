@@ -62,3 +62,7 @@ export const BOSSES: readonly Boss[] = [
     patternName: '그래프 탐색 추적탄', weakness: '방문 표시', speed: 125, damage: 6, directions: [1, 2, 3], special: 'memo',
   },
 ];
+
+/** 1-1 모의시험(D101). boss의 패턴과 그림을 쓰고 탄은 느리다. course는 COURSES의 id */
+export const PRACTICE = { name: '모의시험', boss: 0, course: 'basic_prog', turns: 1, speed: 65 };
+

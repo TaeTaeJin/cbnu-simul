@@ -12,6 +12,7 @@ export function choiceName(c: Choice): string {
   switch (c.type) {
     case 'focusStudy': return `${PLACE_NAME[c.place]} 집중(${shortName(COURSES[c.course].name)})`;
     case 'studyAll': return `${PLACE_NAME[c.place]} 전 과목`;
+    case 'review': return `짧은 복습(${shortName(COURSES[c.course].name)})`;
     case 'devStudy': return `개발 공부(${JOB[c.job]})`;
     case 'project': return `개인 프로젝트(${JOB[c.job]})`;
     case 'teamProject': return `팀 프로젝트(${JOB[c.job]})`;

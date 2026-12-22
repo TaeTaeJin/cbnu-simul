@@ -78,9 +78,9 @@ describe('phase 순서', () => {
     return seen;
   }
 
-  test('1-1은 turn1 → clubFair → turn2 → grades → vacation', () => {
+  test('1-1은 turn1 → midterm → clubFair → turn2 → final → grades → vacation', () => {
     expect(play(1).filter(([sem]) => sem === 0).map(([, p]) => p))
-      .toEqual(['create', 'turn1', 'clubFair', 'turn2', 'grades', 'vacation']);
+      .toEqual(['create', 'turn1', 'midterm', 'clubFair', 'turn2', 'final', 'grades', 'vacation']);
   });
 
   test('1-2 이후는 D11 순서, 4-2 성적 뒤에는 finalBoss', () => {
@@ -93,29 +93,31 @@ describe('phase 순서', () => {
 });
 
 describe('행동', () => {
-  test('1-1 시간표와 시작 준비도 35 + 능력치×2(1-1), P 교양은 null', () => {
+  test('1-1 시간표와 시작 준비도 45 + 능력치×2(1-1), P 교양은 null', () => {
     const s = act(newGame(1), { type: 'next' });
     expect(s.courses).toHaveLength(6);
-    expect(course(s, 'discrete_math').readiness).toBe(35 + 2 * s.abilities.log);
-    expect(course(s, 'basic_prog').readiness).toBe(35 + 2 * s.abilities.ps);
+    expect(course(s, 'discrete_math').readiness).toBe(45 + 2 * s.abilities.log);
+    expect(course(s, 'basic_prog').readiness).toBe(45 + 2 * s.abilities.ps);
     expect(course(s, 'math_1').readiness).toBeNull();
     expect(s.ap).toBeGreaterThanOrEqual(5);
   });
 
   test('집중 공부: 고른 과목 +25, 나머지 +5, 능력치 +1, 도서관 멘탈 -8', () => {
-    const s = act(turn1(), { type: 'focusStudy', course: index('discrete_math'), place: 'library' });
-    expect(course(s, 'discrete_math').readiness).toBe(course(turn1(), 'discrete_math').readiness! + 25);
-    expect(course(s, 'basic_prog').readiness).toBe(course(turn1(), 'basic_prog').readiness! + 5);
+    const low = turn1(); // 문턱(80) 아래에서 잰다
+    for (const c of low.courses) if (c.readiness !== null) c.readiness = 40;
+    const s = act(low, { type: 'focusStudy', course: index('discrete_math'), place: 'library' });
+    expect(course(s, 'discrete_math').readiness).toBe(course(low, 'discrete_math').readiness! + 25);
+    expect(course(s, 'basic_prog').readiness).toBe(course(low, 'basic_prog').readiness! + 5);
     expect(course(s, 'math_1').readiness).toBeNull();
     expect(s).toMatchObject({ ap: 4, fatigue: 5, mental: 62 });
     expect(s.abilities.log).toBe(6);
     expect(s.exp.ai).toBe(11);
   });
 
-  test('전 과목 공부: 5AP, 전공 +20', () => {
+  test('전 과목 공부: 4AP, 전공 +20 (D107)', () => {
     const s = act(turn1(), { type: 'studyAll', place: 'library' });
     expect(course(s, 'basic_prog').readiness).toBe(course(turn1(), 'basic_prog').readiness! + 20);
-    expect(s).toMatchObject({ ap: 1, fatigue: 12, mental: 62 });
+    expect(s).toMatchObject({ ap: 2, fatigue: 10, mental: 62 });
   });
 
   test('개인 프로젝트: 경험·태그, 태그가 맞는 과목 +5', () => {
@@ -207,7 +209,7 @@ describe('과제', () => {
     const s = turn1();
     const done = act(s, assign('delegate'));
     expect(reduce(done, assign('delegate')).state).toBe(done);
-    const second = act(done, { type: 'next' }, { type: 'next' }, assign('direct'));
+    const second = act(done, { type: 'next' }, { type: 'next' }, { type: 'next' }, assign('direct'));
     expect(course(second, 'discrete_math').assignment).not.toBeNull();
   });
 });
@@ -215,7 +217,7 @@ describe('과제', () => {
 describe('규칙 위반은 상태를 바꾸지 않는다', () => {
   test.each<[string, Partial<GameState>, Action]>([
     ['AP 부족 집중 공부', { ap: 1 }, { type: 'focusStudy', course: 0, place: 'library' }],
-    ['AP 부족 전 과목', { ap: 4 }, { type: 'studyAll', place: 'library' }],
+    ['AP 부족 전 과목', { ap: 3 }, { type: 'studyAll', place: 'library' }],
     ['AP 부족 프로젝트', { ap: 2 }, { type: 'project', job: 'fe' }],
     ['AP 부족 휴식', { ap: 1 }, { type: 'rest' }],
     ['AP 부족 직접 과제', { ap: 1 }, assign('direct')],
@@ -244,8 +246,8 @@ describe('규칙 위반은 상태를 바꾸지 않는다', () => {
 describe('1-1 성적', () => {
   function toGrades(club: boolean) {
     const s = act(turn1(), assign('direct'), { type: 'next' },
-      ...(club ? [{ type: 'joinClub', club: 'algo' } as const] : []), { type: 'next' },
-      assign('direct'), { type: 'next' });
+      { type: 'next' }, ...(club ? [{ type: 'joinClub', club: 'algo' } as const] : []), { type: 'next' },
+      assign('direct'), { type: 'next' }, { type: 'skipPractice' }, { type: 'next' });
     expect(s.phase).toBe('grades');
     return s;
   }

@@ -28,7 +28,7 @@ export function changes(before: GameState, after: GameState): Change[] {
   for (const id of Object.keys(EXP) as (keyof typeof EXP)[]) diff(EXP[id], before.exp[id], after.exp[id]);
   for (const id of Object.keys(JOB) as (keyof typeof JOB)[]) diff(`${JOB[id]} 태그`, before.jobTags[id], after.jobTags[id]);
   if (after.menhera !== before.menhera) {
-    parts.push({ text: after.menhera ? '멘헤라 상태가 됐다' : '멘헤라에서 회복했다', good: !after.menhera });
+    parts.push({ text: after.menhera ? '스트레스 과부하 상태가 됐다' : '스트레스 과부하가 풀렸다', good: !after.menhera });
   }
   return parts;
 }
