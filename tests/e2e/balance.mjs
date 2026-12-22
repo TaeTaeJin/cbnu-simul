@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { loadCore, metrics, simulate } from './policy.mjs';
 
 const SEEDS = 6;
-const SHARDS = Math.max(2, Math.min(10, availableParallelism() - 2)); // 화면과 다른 작업의 몫을 남긴다
+const SHARDS = Math.max(2, Math.min(12, availableParallelism() - 4)); // 화면과 다른 작업의 몫을 남긴다
 /** 플레이어가 노릴 만한 목표. 값이 클수록 좋다. 오른쪽은 차이로 치지 않는 폭 */
 const GOALS = { gpa: 0.05, job: 1, grad: 0.3, coding: 1, project: 1, research: 1, infra: 1, teamwork: 1, network: 1, ability: 0.5, mental: 2 };
 const AXES = {
@@ -17,8 +17,10 @@ const AXES = {
   caf: [false, true],
   shop: ['', 'grow', 'exam'],
 };
+const FULL = process.env.E2E_FULL === '1';
 const combos = () => Object.entries(AXES)
   .reduce((all, [axis, values]) => all.flatMap((c) => values.map((v) => ({ ...c, [axis]: v }))), [{}])
+  .filter((c, i) => FULL || Math.imul(i + 1, 2654435761) >>> 30 === 0) // 평소에는 고르게 뽑은 1/4만, --all이면 전부
   .filter((c) => c.club || (c.place !== 'clubRoom' && c.focus !== 'club/study'));
 
 function measure(core, c) {
@@ -39,9 +41,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   process.send(combos().filter((_, i) => i % SHARDS === shard).map((c) => ({ ...c, m: measure(core, c) })), () => process.exit(0));
 }
 
-export async function checkBalance() {
+export async function checkBalance(full) {
   const parts = await Promise.all(Array.from({ length: SHARDS }, (_, i) => new Promise((done, fail) => {
-    const child = fork(fileURLToPath(import.meta.url), [String(i)]);
+    const child = fork(fileURLToPath(import.meta.url), [String(i)], { env: { ...process.env, E2E_FULL: full ? '1' : '' } });
     child.once('message', done);
     child.once('exit', (code) => code && fail(new Error(`밸런스 점검 ${i} 실패`)));
   })));

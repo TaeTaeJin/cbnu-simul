@@ -3,7 +3,7 @@
 import type { AbilityId, ClubId, ExpId, Place, ShopItemId, WorkId } from '../core/types';
 import {
   ASSIGNMENT, CAFFEINE, CHEATSHEET, CLUBS, CLUB_FATIGUE, COST, EFFECT, FATIGUE_STAGES, GROUP_STUDY,
-  LEISURE_MONEY, MENHERA, MOOD_STAGES, PLACE, SHOP, TURN, TUTOR_NEEDS, WORK,
+  LEISURE_MONEY, MENHERA, MOOD_STAGES, PLACE, READINESS, SHOP, TURN, TUTOR_NEEDS, WORK,
 } from '../data/balance';
 import { ABILITY, EXP, JOB, WORK_NAME } from './names';
 import type { JobId } from '../core/types';
@@ -50,6 +50,12 @@ export const VALUE_HELP = {
   fatigue: two(`피로. ${GAUGE.fatigue.join('·')}부터 성장 효율이 떨어집니다.`, `휴식·여가로 줄고, 턴이 끝나면 -${TURN.fatigueRecovery}`),
   readiness: two('시험 준비도. 시험과 과제 점수의 바탕입니다.', `공부·과제로 ↑, 학기가 끝나면 사라집니다. 족보(기출 모음)는 시험에 +${CHEATSHEET.bonus}`),
 };
+
+/** 그 학기에 준비도가 덜 오르기 시작하는 문턱(D103, D114) */
+export function softNote(semester: number): string {
+  const soft = READINESS.soft[semester];
+  return soft ? `이번 학기는 ${soft.from}을 넘으면 ${percent(soft.rate)}만 오릅니다.` : '';
+}
 
 export const ABILITY_HELP: Record<AbilityId, string> = {
   ps: two('문제 해결. 일부 과목의 시작 준비도를 정합니다.', '공부·개인 프로젝트·동아리로 ↑'),

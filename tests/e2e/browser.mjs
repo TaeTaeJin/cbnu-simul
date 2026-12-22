@@ -115,6 +115,13 @@ class Player {
     const found = [];
     const { scene, buttons } = this.view;
     for (const label of buttons.filter((b) => b.on).map((b) => b.text.split('\n')[0])) {
+      // 4-2 첫 턴에는 도움말 안에 진로 변경이 있다(M4-5)
+      if (scene === 'campus' && !trail.length && matches(label, '도움말') && this.core.availableActions(this.view.state).some((a) => a.type === 'setCareer')) {
+        await this.press(label);
+        found.push(...(await this.enabledPaths([label])));
+        await this.press('돌아가기');
+        continue;
+      }
       if (NOT_ACTIONS.some((n) => matches(label, n))) continue;
       if (scene === 'clubFair' && BROWSE.some((m) => matches(label, m))) {
         await this.press(label);

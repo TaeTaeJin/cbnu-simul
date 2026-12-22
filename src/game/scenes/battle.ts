@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
 import { availableActions, dodgeSpec, reduce } from '../../core';
-import type { Action, Battle as Fight, GameState } from '../../core/types';
-import { BATTLE, SHOP } from '../../data/balance';
+import type { Action, Battle as Fight, GameState, SolveStyle } from '../../core/types';
+import { BATTLE, SHOP, STYLES } from '../../data/balance';
 import { BOSSES, PLAN, PRACTICE, SPECIALS } from '../../data/bosses';
 import { COURSES } from '../../data/courses';
 import { ARENA, PAPER, drawBoss, drawDodge, drawPaper, drawRoom, type Mood } from '../battle/art';
 import { createDodge, step, DT, type Dodge, type Vec } from '../battle/engine';
-import { BOSS_START, DODGE_HINT } from '../battle/guide';
+import { BOSS_START, DODGE_HINT, STYLE_NAME } from '../battle/guide';
 import { px, setFace } from '../art';
 import { POINT } from '../cursor';
 import { effectsOn, STILL } from '../effects';
@@ -25,6 +25,7 @@ export interface BattleResult {
   exam: 'midterm' | 'final';
   checked: number; // 마지막 조각(검산)이 깎은 HP
   practice?: boolean; // 1-1 모의시험(D101)
+  momentum?: number; // 같은 시험의 다른 과목에 더해진 점수(D112)
 }
 export interface BattleData extends SceneData {
   mood?: Mood;
@@ -46,8 +47,17 @@ const READY = 1.2; // 회피 전에 손을 옮길 시간
 const RESUME = 3; // 가려졌다 돌아오면 세는 초
 const PAPER_TIP = { x: ARENA.x, width: PAPER.w - 32 }; // 설명 상자는 시험지 안에
 
+const percent = (rate: number) => `${rate >= 1 ? '+' : '-'}${Math.round(Math.abs(rate - 1) * 100)}%`;
+
+function styleHelp(style: SolveStyle): string {
+  if (style === 'solve') return '준비도와 능력치만큼 보스 HP를 깎고, 이어서 탄막을 피합니다.';
+  const { damage, heal, bulletRate, bulletSpeed, hitDamage } = STYLES[style];
+  const hurt = `피해 ${percent(damage)}${heal ? ` · 잃은 멘탈 ${heal} 회복` : ''}`;
+  return `${hurt}\n이번 탄막: 탄 수 ${percent(bulletRate)}, 속도 ${percent(bulletSpeed)}, 맞는 피해 ${percent(hitDamage)}`;
+}
+
 /** 조각 상한까지의 예상 피해. 규칙을 다시 적지 않으려고 난수만 바꿔 reduce를 여러 번 돌려 평균한다. */
-function estimate(state: GameState, command: 'solve' | 'plan'): number {
+function estimate(state: GameState, command: SolveStyle | 'plan'): number {
   let sum = 0;
   for (let i = 1; i <= 16; i++) {
     const trial = { ...state, battle: { ...state.battle!, rng: Math.imul(i, 0x9e3779b9) >>> 0 } };
@@ -101,7 +111,7 @@ export class Battle extends Phaser.Scene {
     const boss = BOSSES[b.boss];
     const ink = '#3a2b28';
     this.status(b, b.hp);
-    const paper = b.practice ? PRACTICE.name : `${b.exam === 'midterm' ? '중간' : '기말'}고사`;
+    const paper = b.practice ? PRACTICE.name : boss.event ? boss.name : `${b.exam === 'midterm' ? '중간' : '기말'}고사`;
     label(this, 264, 13, `${semesterName(state.semester)} ${paper} 답안지`, ink);
     label(this, 514, 13, '정답 조각', ink).setOrigin(1, 0);
 
@@ -131,7 +141,7 @@ export class Battle extends Phaser.Scene {
     if (!sub && b.turn === BATTLE.turns) {
       label(this, 434, 176, `마지막 회피: 조각 하나가 곧 점수 (보스 HP -${BATTLE.shard.check})`, '#2f7fd6').setOrigin(0.5);
     }
-    if (sub === 'giveUp') label(this, 434, 160, `${boss.name} 시험 0점, 이 과목은 F입니다.`, ink).setOrigin(0.5);
+    if (sub === 'giveUp') label(this, 434, 160, boss.event ? `${boss.name}에서 물러나면 이번 활동은 실패입니다.` : `${boss.name} 시험 0점, 이 과목은 F입니다.`, ink).setOrigin(0.5);
 
     const actions = availableActions(state);
     const items = actions.flatMap((a) => (a.type === 'battleItem' ? [a.item] : []));
@@ -156,19 +166,24 @@ export class Battle extends Phaser.Scene {
     } else {
       const special = SPECIALS[boss.special];
       const canPlan = actions.some((a) => a.type === 'battle' && a.command === 'plan');
-      const solve = estimate(state, 'solve');
       const bonus = [
         b.shards ? `조각 +${Math.round(b.shards * BATTLE.shard.bonus * 100)}%` : '',
         b.boost > 1 ? `강화 ${b.boost}배` : '',
       ].filter(Boolean).join(' · ');
       // 전략 뒤의 배율은 코어에 물어본다
       const boost = canPlan ? reduce(state, { type: 'battle', command: 'plan' }).state.battle?.boost : undefined;
+      // 풀이 방식(D110)은 코어가 열어 준 것만 보인다
+      const styles = (Object.keys(STYLE_NAME) as SolveStyle[])
+        .filter((style) => actions.some((x) => x.type === 'battle' && x.command === style));
       buttons = [
-        {
-          text: bonus ? `풀이: 약 ${solve} 피해\n${bonus}` : `풀이\n약 ${solve} 피해`, // 버튼은 두 줄까지
-          help: '준비도와 능력치만큼 보스 HP를 깎고, 이어서 탄막을 피합니다.',
-          run: () => this.command({ type: 'battle', command: 'solve' }),
-        },
+        ...styles.map((style): MenuItem => {
+          const amount = estimate(state, style);
+          return {
+            text: style === 'solve' && bonus ? `풀이: 약 ${amount} 피해\n${bonus}` : `${STYLE_NAME[style]}\n약 ${amount} 피해`, // 버튼은 두 줄까지
+            help: styleHelp(style),
+            run: () => this.command({ type: 'battle', command: style }),
+          };
+        }),
         {
           text: `전략: ${special.name}\n${canPlan ? `약 ${estimate(state, 'plan')} 피해+효과` : b.planUsed ? '이미 사용' : '2턴부터'}`,
           help: `풀이의 ${Math.round(PLAN.damage * 100)}% 피해 + 다음 풀이 ${boost ?? PLAN.boost}배. 보스전당 1번.\n${special.help}`,
@@ -181,7 +196,7 @@ export class Battle extends Phaser.Scene {
           enabled: items.length > 0,
           run: () => this.open('items'),
         },
-        { text: '백지 제출', help: '포기합니다. 이 시험 0점, 과목은 F.', run: () => this.open('giveUp') },
+        { text: '백지 제출', help: boss.event ? '포기합니다. 이번 활동은 실패합니다.' : '포기합니다. 이 시험 0점, 과목은 F.', run: () => this.open('giveUp') },
       ];
     }
     if (b.practice) { // 연습에는 소지품과 백지 제출이 없다
@@ -213,11 +228,13 @@ export class Battle extends Phaser.Scene {
   private result(r: BattleResult): void {
     const { state } = this.view;
     const ink = '#3a2b28';
-    const title = r.practice ? PRACTICE.name : `${r.exam === 'midterm' ? '중간' : '기말'}고사`;
+    const { event, name } = BOSSES[r.boss];
+    const title = r.practice ? PRACTICE.name : event ? name : `${r.exam === 'midterm' ? '중간' : '기말'}고사`;
     label(this, 434, 76, `${semesterName(state.semester)} ${title} 결과`, ink, 16).setOrigin(0.5);
-    label(this, 434, 96, r.practice ? '연습이라 성적에 남지 않습니다' : BOSSES[r.boss].name, ink).setOrigin(0.5);
+    label(this, 434, 96, r.practice ? '연습이라 성적에 남지 않습니다' : event ? '대외활동 심사' : name, ink).setOrigin(0.5);
     label(this, 434, 142, `${r.score.toFixed(1)}점`, '#d8404a', 44).setOrigin(0.5);
-    label(this, 434, 192, r.practice ? '이제 진짜 기말고사 결과를 봅니다.' : REASON[r.reason], ink).setOrigin(0.5);
+    label(this, 434, 192, r.practice ? '이제 진짜 기말고사 결과를 봅니다.' : event && r.reason === 'blank' ? '백지를 냈다. 이번 활동은 실패.' : REASON[r.reason], ink).setOrigin(0.5);
+    if (r.momentum) label(this, 434, 120, `기세: 같은 시험의 다른 과목 ${r.momentum > 0 ? '+' : ''}${r.momentum}점`, r.momentum > 0 ? '#2f7fd6' : '#a8233f').setOrigin(0.5);
     if (r.checked) label(this, 434, 236, `검산: 마지막 조각으로 +${r.checked}점`, '#2f7fd6').setOrigin(0.5);
     if (!r.practice) {
       label(this, 434, 214, `멘탈 ${Math.round(r.mental)} → ${Math.round(state.mental)}`, ink).setOrigin(0.5);
@@ -254,11 +271,13 @@ export class Battle extends Phaser.Scene {
       : this.view.mood ?? 'hit';
     if (end) {
       const checked = end.reason === 'turns' && action.type === 'dodge' ? action.shards * BATTLE.shard.check : 0;
-      const result: BattleResult = { score: end.score, reason: end.reason, mental: state.mental, boss: before.boss, exam: end.exam, checked };
+      const momentum = events.find((e) => e.type === 'momentum')?.bonus;
+      const result: BattleResult = { score: end.score, reason: end.reason, mental: state.mental, boss: before.boss, exam: end.exam, checked, momentum };
       this.scene.restart({ state: next, sub: 'result', result, mood, banner: notes });
       return;
     }
-    const message = attack ? `${COURSES[before.course].name} 답안: ${Math.round(attack.damage)}의 피해!`
+    const subject = before.course < 0 ? BOSSES[before.boss].name : `${COURSES[before.course].name} 답안`;
+    const message = attack ? `${subject}: ${Math.round(attack.damage)}의 피해!`
       : action.type === 'battleItem' ? `${SHOP[action.item].name}: ${ITEM_HELP[action.item].split('\n')[0]}`
       : note;
     this.scene.restart({ state: next, mood, message, banner: notes, strike: attack && Math.round(attack.damage) });
@@ -343,7 +362,7 @@ export class Battle extends Phaser.Scene {
         for (; this.carry >= DT && !d.done; this.carry -= DT) step(d, input);
       }
       const b = this.view.state.battle!;
-      const hp = Math.max(0, b.hp - d.hits * d.spec.hitDamage);
+      const hp = Math.max(0, b.hp - Math.max(0, d.hits - (d.spec.shield ?? 0)) * d.spec.hitDamage);
       // 피격은 연필과 멘탈 표시만 깜빡인다(D86)
       this.mental.setText(b.practice ? `맞은 횟수 ${d.hits}` : `멘탈 ${Math.ceil(hp)}`).setAlpha(d.invincible > 0 && Math.floor(d.invincible * 12) % 2 ? 0.25 : 1);
       if (d.done || hp <= 0) {
@@ -359,7 +378,9 @@ export class Battle extends Phaser.Scene {
     this.sent = true;
     const capped = Math.min(hits, d.spec.maxHits);
     const got = Math.min(shards, d.spec.maxShards);
-    this.command({ type: 'dodge', hits: capped, shards: got }, `${capped ? `${capped}번 맞았다.` : '한 번도 맞지 않았다!'} 정답 조각 ${got}개.`);
+    const saved = Math.min(capped, d.spec.shield ?? 0);
+    const taken = capped ? `${capped}번 맞았다.${saved ? ` ${saved}번은 무효.` : ''}` : '한 번도 맞지 않았다!';
+    this.command({ type: 'dodge', hits: capped, shards: got }, `${taken} 정답 조각 ${got}개.`);
   }
 
   private paint(time: number): void {

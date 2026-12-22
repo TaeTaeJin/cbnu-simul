@@ -44,7 +44,7 @@ if (new Set(ends).size !== ends.length) fail('결과가 똑같은 루트가 있�
 console.log(`  루트 ${ends.length}개, 바뀐 루트 ${changed.length}개`);
 
 console.log('\n[2] 정답지 검사');
-const balance = await checkBalance();
+const balance = await checkBalance(has('--all'));
 console.log(`  조합 ${balance.combos}개, 서로 다른 결과 ${balance.distinct}개`);
 for (const [axis, options] of Object.entries(balance.best)) {
   for (const [name, values] of Object.entries(options)) {

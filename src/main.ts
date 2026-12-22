@@ -7,6 +7,7 @@ import { Battle } from './game/scenes/battle';
 import { Campus } from './game/scenes/campus';
 import { ClubFair } from './game/scenes/clubFair';
 import { Create } from './game/scenes/create';
+import { Ending } from './game/scenes/ending';
 import { Exam } from './game/scenes/exam';
 import { Grades } from './game/scenes/grades';
 import { Intro } from './game/scenes/intro';
@@ -34,7 +35,7 @@ async function main(): Promise<void> {
     pixelArt: true,
     roundPixels: true,
     scale: { mode: Phaser.Scale.NONE, zoom: zoom() },
-    scene: [Title, Create, ClubFair, Register, Campus, Exam, Grades, Vacation, Intro, Battle, Tutorial, Records], // 겹쳐 띄우는 장면은 뒤에 둔다
+    scene: [Title, Create, ClubFair, Register, Campus, Exam, Grades, Vacation, Ending, Intro, Battle, Tutorial, Records], // 겹쳐 띄우는 장면은 뒤에 둔다
   });
   // E2E 점검용(docs/06). 배포 빌드에서는 이 줄이 사라진다.
   if (import.meta.env.MODE === 'e2e') Object.assign(window, { __g: game });

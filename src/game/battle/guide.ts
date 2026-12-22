@@ -19,3 +19,6 @@ export const BOSS_START = [
 ];
 
 export const DODGE_HINT = '빨간 화살표 쪽에서 탄이 옵니다';
+
+/** 풀이 방식(D110)의 설명. 수치는 data의 STYLES에서 온다. */
+export const STYLE_NAME = { solve: '풀이', rush: '몰아 풀기', check: '검토' } as const;

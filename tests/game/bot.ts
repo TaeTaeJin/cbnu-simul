@@ -26,7 +26,10 @@ function choose(d: Dodge, seen: Bullet[], ago: number): Vec {
       for (const b of seen) {
         const until = t + ago;
         const moving = !b.stop || b.stop.after > until ? until : Math.max(0, b.stop.after);
-        const near = Math.hypot(b.x + b.vx * moving - x, b.y + b.vy * moving - y);
+        // 출렁이는 탄은 속도 배율을 적분한 거리만큼 간다
+        const far = !b.surge ? moving
+          : moving - (b.surge.amp / b.surge.freq) * (Math.cos(b.surge.freq * (b.surge.age + moving)) - Math.cos(b.surge.freq * b.surge.age));
+        const near = Math.hypot(b.x + b.vx * far - x, b.y + b.vy * far - y);
         if (near < HIT_DISTANCE + 5 && t > d.invincible) cost += (near < HIT_DISTANCE + 1 ? 100 : 20) / k;
       }
       if (k === 4 && d.shard) cost += Math.hypot(d.shard.x - x, d.shard.y - y) * 0.03;

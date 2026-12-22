@@ -7,6 +7,11 @@ import { PATTERNS } from '../../src/game/battle/patterns';
 import { play, specFor } from './bot';
 
 const IDS = BOSSES.map((boss) => boss.pattern);
+/** 탄이 겨냥·추적·갈라짐·꺾임으로 나온 뒤 방향이 달라지는 패턴 */
+const BENDS = [
+  'graphSearch', 'searchTree', 'changingArrows', 'overfitSpiral', 'bugSwarm', 'questionVolley', 'questionBarrage',
+  'errorFall', 'contestBoard',
+];
 const spec: DodgeSpec = specFor('semicolonRain', 2, 60, 7);
 
 function run(s: DodgeSpec, ticks = 420) {
@@ -45,8 +50,8 @@ describe('탄막 엔진', () => {
         if (directions === 1) expect(d.waves[0]).toEqual(['u']);
       }
     }
-    // 1단계에서는 위로 가는 탄이 나오지 않는다(추적탄은 연필을 따라 돌 수 있어 뺀다)
-    for (const pattern of IDS.filter((id) => id !== 'graphSearch')) {
+    // 1단계에서는 위로 가는 탄이 나오지 않는다(나온 뒤 방향이 바뀌는 패턴은 뺀다)
+    for (const pattern of IDS.filter((id) => !BENDS.includes(id))) {
       const d = createDodge({ ...spec, pattern, directions: 1 });
       while (!d.done) {
         step(d, { x: 0, y: 0 });

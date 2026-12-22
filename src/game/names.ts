@@ -1,4 +1,4 @@
-import type { AbilityId, ClubId, ExpId, JobId, Place, VacationId, WorkId } from '../core/types';
+import type { AbilityId, CareerId, ClubId, ExpId, JobId, Place, TrackId, VacationId, WorkId } from '../core/types';
 
 export const ABILITY: Record<AbilityId, string> = {
   ps: '문제 해결', log: '논리적 사고', lrn: '학습 능력', com: '소통', soc: '사회성', cre: '창의성', foc: '집중력', sta: '체력',
@@ -25,5 +25,7 @@ export const shortName = (name: string, max = 11): string =>
 export const VACATION_NAME: Record<VacationId, string> = {
   project: '개인 프로젝트', books: '전공 서적 읽기', rest: '푹 쉬기', work: '아르바이트', bootcamp: '부트캠프',
   hackathon: '해커톤', networking: '네트워킹 세션', opensource: '오픈소스 기여', contest: '공모전',
-  cert: '자격증', travel: '여행', volunteer: '봉사 활동', paper: '논문 스터디',
+  cert: '자격증', travel: '여행', volunteer: '봉사 활동', paper: '논문 스터디', capstoneFix: '캡스톤 보완', seasonal: '계절학기',
 };
+export const TRACK: Record<TrackId, string> = { ai: '인공지능', sw: '소프트웨어' };
+export const CAREER: Record<CareerId, string> = { job: '취업', grad: '대학원' };

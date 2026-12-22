@@ -3,7 +3,6 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'vite';
-import { LAST_SEMESTER } from './routes.mjs';
 
 export const ROOT = resolve(import.meta.dirname, '../..');
 export const CACHE = resolve(ROOT, 'node_modules/.cache/e2e');
@@ -13,7 +12,7 @@ export async function buildCore() {
   mkdirSync(CACHE, { recursive: true });
   const entry = resolve(CACHE, 'entry.ts');
   const from = (path) => JSON.stringify(resolve(ROOT, 'src', path));
-  writeFileSync(entry, `export * from ${from('core')}; export { COURSES } from ${from('data/courses')}; export { SHOP } from ${from('data/balance')}; export * as names from ${from('game/names')};`);
+  writeFileSync(entry, `export * from ${from('core')}; export { COURSES } from ${from('data/courses')}; export { SHOP } from ${from('data/balance')}; export { METHODS } from ${from('data/methods')}; export { ACTIVITIES } from ${from('data/activities')}; export * as names from ${from('game/names')};`);
   await build({
     root: ROOT, configFile: false, publicDir: false, logLevel: 'error',
     build: { outDir: resolve(CACHE, 'core'), minify: false, lib: { entry, formats: ['es'], fileName: () => 'core.js' } },
@@ -21,7 +20,8 @@ export async function buildCore() {
 }
 export const loadCore = () => import(pathToFileURL(CORE).href);
 
-export const finished = (s) => s.semester === LAST_SEMESTER && s.phase === 'grades';
+/** 최종 보스 앞(M5에서 엔딩까지로 늘린다), 졸업 유예, 번아웃 휴학에서 끝난다 */
+export const finished = (s) => s.phase === 'ending' || s.phase === 'finalBoss';
 
 /** 보스전(D82). 소지품은 첫 턴에 다 쓰고, 전략은 쓸 수 있는 첫 턴에 쓴다. 회피 결과는 루트의 skill로 정한다. */
 export const dodgeResult = (r) => ({ hits: (r.skill ?? [2, 4])[0], shards: (r.skill ?? [2, 4])[1] });
@@ -31,7 +31,16 @@ function fight(s, r, find) {
   if (r.blank) return find('battle', (a) => a.command === 'giveUp');
   return find('battleItem')
     ?? (r.plan !== false && s.battle.turn < 3 ? find('battle', (a) => a.command === 'plan') : undefined)
-    ?? find('battle', (a) => a.command === 'solve');
+    ?? find('battle', (a) => a.command === styleOf(s, r)) ?? find('battle', (a) => a.command === 'solve');
+}
+/** 풀이 방식(D110). 배열이면 턴마다 다르게 */
+const styleOf = (s, r) => (Array.isArray(r.style) ? r.style[s.battle.turn - 1] : r.style) ?? 'solve';
+
+/** 계절학기를 들어야 하는가: F가 남았거나, 남은 학기마다 15학점으로는 모자랄 때(D108). seasonal false면 듣지 않는다 */
+function needsSeasonal(core, s, r) {
+  if (r.seasonal === false) return false;
+  const plan = core.creditPlan?.(s);
+  return r.seasonal || s.history.some((h) => h.score !== null && h.score < 50) || (plan && plan.remaining - 9 > plan.semestersLeft * 15);
 }
 
 /** 방학 방침: 앞에 있는 카드부터 고른다. 카드 이름 하나만 주면 그 카드 다음에 쉬는 쪽을 고른다 */
@@ -42,7 +51,8 @@ const VACATION_PLANS = {
 };
 
 /** 루트 r이 지금 고를 행동. memo는 한 판 동안 유지하는 빈 객체. */
-export function decide({ availableActions, COURSES }, s, r, memo) {
+export function decide(core, s, r, memo) {
+  const { availableActions, COURSES } = core;
   const actions = availableActions(s);
   const find = (type, ok = () => true) => actions.find((a) => a.type === type && ok(a));
   const key = `${s.semester}${s.phase}`;
@@ -62,10 +72,18 @@ export function decide({ availableActions, COURSES }, s, r, memo) {
     const wanted = actions
       .filter((a) => a.type === 'toggleElective' && !s.courses.some((p) => p.course === a.course))
       .sort((a, b) => rank(a) - rank(b));
-    if (taken < (s.semester === 1 ? (r.team ? 1 : 0) : 2) && wanted.length) return wanted[0];
+    if ((!find('next') || taken < (s.semester === 1 ? (r.team ? 1 : 0) : s.semester > 3 && !r.light ? 9 : 2)) && wanted.length) return wanted[0];
   }
   if (s.phase === 'create' && r.gender && s.gender !== r.gender) return find('setGender', (a) => a.gender === r.gender);
+  const chosen = find('chooseTrack', (a) => a.track === (r.track ?? 'sw'))
+    ?? (s.career === null || (r.change && s.semester === 7) ? find('setCareer', (a) => a.career === (s.semester === 7 && r.change ? r.change : r.career ?? 'job')) : undefined)
+    ?? (r.methods ?? []).map((id) => find('pickMethod', (a) => a.method === id)).find(Boolean) ?? find('pickMethod')
+    ?? (r.join ?? []).map((id) => find('joinActivity', (a) => a.activity === id)).find(Boolean);
+  if (chosen && !(chosen.type === 'setCareer' && chosen.career === s.career) && !(chosen.type === 'chooseTrack' && chosen.track === s.track)) return chosen;
   if (s.phase === 'vacation') {
+    const fixed = find('vacation', (a) => a.card === 'capstoneFix')
+      ?? (needsSeasonal(core, s, r) ? find('vacation', (a) => a.card === 'seasonal') : undefined);
+    if (fixed) return fixed;
     const plan = VACATION_PLANS[r.vacation ?? 'rest'] ?? [r.vacation, ...VACATION_PLANS.rest];
     for (const card of plan) if (find('vacation', (a) => a.card === card)) return find('vacation', (a) => a.card === card);
     return find('vacation') ?? find('next'); // 고를 카드가 없으면 넘어간다

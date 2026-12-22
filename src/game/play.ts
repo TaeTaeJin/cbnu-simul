@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import { reduce } from '../core';
 import type { Action, GameEvent, GameState } from '../core/types';
-import { BUDDY, SHOP } from '../data/balance';
+import { ACTIVITIES } from '../data/activities';
+import { BUDDY, FREE_RIDER, SHOP } from '../data/balance';
 import { COURSES } from '../data/courses';
 import { setFace, setHeroGender, setSeason } from './art';
 import { clipOf, faceOf, reactionOf, seasonOf, type Clip } from './look';
@@ -43,6 +44,17 @@ export function banner(events: GameEvent[]): string | undefined {
     if (e.type === 'award') {
       return [`★ ${VACATION_NAME[e.card]} 성과! ${[e.money ? `머니+${e.money}` : '', e.soc ? `사회성+${e.soc}` : ''].filter(Boolean).join(' ')}`];
     }
+    if (e.type === 'seasonal') {
+      const retaken = e.courses.map((c) => COURSES[c].name).join(', ');
+      return [`★ 계절학기: ${[retaken && `재수강 ${retaken}`, e.credits ? `교양 ${e.credits}학점` : ''].filter(Boolean).join(' · ')}`];
+    }
+    if (e.type === 'momentum') {
+      return [`★ 보스전의 기세: 같은 시험의 다른 과목 ${e.bonus > 0 ? '+' : ''}${e.bonus}점`];
+    }
+    if (e.type === 'freeRider') {
+      return [`무임승차 팀원을 만났다… 피로+${FREE_RIDER.fatigue}, 성장 -${Math.round((1 - FREE_RIDER.growth) * 100)}%`];
+    }
+    if (e.type === 'activityEnd') return [`${ACTIVITIES[e.activity].name} ${e.success ? '성공!' : '실패'} (${Math.round(e.score)}점)`];
     if (e.type === 'missedAssignment') return [`${COURSES[e.course].name} 과제를 내지 않아 0점`];
     return e.type === 'cheatsheet' ? [`★ 족보 획득: ${COURSES[e.course].name}`] : [];
   });

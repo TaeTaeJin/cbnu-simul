@@ -1,6 +1,9 @@
 // 보스전 그림: 시험장 책상, 보스 6종, 시험지 위의 탄막. 2px 격자(D39). 화면은 흔들지 않는다(D86).
+import { BOSSES } from '../../data/bosses';
 import { blob, noise, px, type G } from '../art';
+import { LATE_ART } from './bossLate';
 import { DIR, warnings, type Bullet, type Dodge } from './engine';
+import { eyes, mouth } from './face';
 
 export type Mood = 'hit' | 'plan' | 'snack';
 export const PAPER = { x: 248, y: 6, w: 372, h: 348 };
@@ -28,29 +31,13 @@ export function drawRoom(g: G, t: number, mood: Mood): void {
   }
 }
 
-const eyes = (g: G, x: number, y: number, gap: number, stage: number, color = '#8fe0d0') => {
-  // 0 화난 눈썹, 1 놀람, 2 감긴 눈
-  for (const side of [-1, 1]) {
-    const at = x + side * gap - 6;
-    if (stage === 2) px(g, color, at - 2, y + 4, 16, 4);
-    else {
-      px(g, color, at, y, 12, stage === 1 ? 14 : 10);
-      px(g, '#1b1420', at + 4, y + (stage === 1 ? 6 : 4), 4, 4);
-      if (stage === 0) px(g, color, at + (side < 0 ? 4 : -4), y - 6, 12, 4);
-    }
-  }
-};
-const mouth = (g: G, x: number, y: number, stage: number, color = '#8fe0d0') => {
-  if (stage === 2) {
-    for (let i = 0; i < 5; i++) px(g, color, x - 14 + i * 6, y + (i % 2) * 4, 6, 4);
-  } else px(g, color, x - (stage === 1 ? 6 : 16), y, stage === 1 ? 12 : 32, stage === 1 ? 8 : 4);
-};
-
 /** 보스는 6×(BOSSES의 순서). stage는 HP가 줄수록 0 → 1 → 2. 가운데 (x, y). */
 export function drawBoss(g: G, t: number, boss: number, stage: number, x: number, y: number): void {
   const bob = Math.round(Math.sin(t * 1.6)) * 2;
   const top = y - 44 + bob;
   px(g, '#0003', x - 56, y + 48, 112, 8);
+  const late = LATE_ART[BOSSES[boss].pattern];
+  if (late) return late(g, t, stage, x, top);
   if (boss === 0) { // 응용컴퓨터프로그래밍: 모니터
     px(g, '#e9e2d0', x - 54, top, 108, 74);
     px(g, '#fffaf0', x - 54, top, 108, 6);
@@ -154,6 +141,17 @@ function drawBullet(g: G, b: Bullet, x: number, y: number): void {
   } else if (b.glyph === '●' || b.glyph === '○') {
     blob(g, color, x, y, 6);
     if (b.glyph === '○') blob(g, '#fffdf3', x, y, 3);
+  } else if (b.glyph === '➤') { // 가는 쪽을 가리키는 화살
+    const [ux, uy] = [Math.sign(Math.round(b.vx)), Math.sign(Math.round(b.vy))];
+    for (let i = 0; i < 4; i++) {
+      px(g, color, x + ux * (6 - i * 2) - (uy ? i * 2 : 0) - 2, y + uy * (6 - i * 2) - (ux ? i * 2 : 0) - 2, uy ? i * 4 + 4 : 4, ux ? i * 4 + 4 : 4);
+    }
+  } else if (b.glyph === '¤') { // 버그
+    for (let i = -1; i < 2; i++) px(g, '#3a2b28', x - 8, y + i * 4 - 1, 16, 2);
+    blob(g, '#5f7f3a', x, y, 6);
+    px(g, '#d8404a', x - 2, y - 2, 4, 4);
+  } else if (b.glyph === '◆') { // 점수판
+    for (let i = -3; i <= 3; i++) px(g, '#8a4b22', x - (6 - Math.abs(i) * 2), y + i * 2, 12 - Math.abs(i) * 4 + 2, 2);
   } else if (b.glyph === '▶') {
     blob(g, '#7aa05a', x, y, 6);
     px(g, '#fffdf3', x - 2, y - 2, 4, 4);
@@ -186,12 +184,13 @@ export function drawDodge(g: G, d: Dodge, t: number): void {
   g.beginPath();
   g.rect(left, top, w, h);
   g.clip();
+  for (const b of d.bullets) drawBullet(g, b, left + b.x, top + b.y);
+  // 정답 조각은 글자 탄에 덮이지 않게 탄 위에 그린다. 맞는 점(연필)은 그 위
   if (d.shard) {
     const u = Math.sin(t * 6) > 0 ? 2 : 0;
     px(g, '#2f7fd6', left + d.shard.x - 6 - u, top + d.shard.y - 6 - u, 12 + u * 2, 12 + u * 2);
     px(g, '#bfe0ff', left + d.shard.x - 2, top + d.shard.y - 2, 4, 4);
   }
-  for (const b of d.bullets) drawBullet(g, b, left + b.x, top + b.y);
   if (d.spec.preview) { // 손으로 추적: 곧 나올 탄이 들어올 자리
     for (const b of d.pending.flatMap((shot) => shot.bullets)) {
       px(g, '#2f9e6b', left + Math.max(4, Math.min(w - 4, b.x)) - 3, top + Math.max(4, Math.min(h - 4, b.y)) - 3, 6, 6);

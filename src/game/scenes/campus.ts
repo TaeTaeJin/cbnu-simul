@@ -1,13 +1,14 @@
 import Phaser from 'phaser';
 import {
-  GRADUATION_CREDITS, assignmentCourse, availableActions, buddyChance, earnedCredits, isTeamAssignment, moodStage,
+  assignmentCourse, availableActions, buddyChance, creditsOf, isTeamAssignment, moodStage,
 } from '../../core';
 import type {
   Action, AssignmentMode, ClubSlot, GameState, Place, ShopItemId, WorkId,
 } from '../../core/types';
 import {
-  ASSIGNMENT, CAFFEINE, CHEATSHEET, CLUBS, COST, EFFECT, GROUP_STUDY, LEISURE_MONEY, MOOD_STAGES, PLACE, SHOP, TUTOR_NEEDS, WORK,
+  ASSIGNMENT, CAFFEINE, CHEATSHEET, CLUBS, COST, EFFECT, GRADUATION_CREDITS, GROUP_STUDY, LEISURE_MONEY, MOOD_STAGES, PLACE, SHOP, TUTOR_NEEDS, WORK,
 } from '../../data/balance';
+import { ACTIVITIES } from '../../data/activities';
 import { COURSES } from '../../data/courses';
 import { blocked } from '../blocked';
 import { addCampus } from '../campus';
@@ -15,11 +16,11 @@ import { CLIP, drawClip } from '../clips';
 import { POINT } from '../cursor';
 import { effectsOn, toggleEffects } from '../effects';
 import type { Clip } from '../look';
-import { ABILITY_HELP, ACTION_HELP, ITEM_HELP, EXP_HELP, GAUGE, JOB_HELP, VALUE_HELP } from '../help';
+import { ABILITY_HELP, ACTION_HELP, ITEM_HELP, EXP_HELP, GAUGE, JOB_HELP, VALUE_HELP, softNote } from '../help';
 import { icon, type IconName } from '../icons';
 import { BOSS_GUIDE } from '../battle/guide';
 import { covered, label, menu, onKey, panel, type MenuItem } from '../menu';
-import { ABILITY, CLUB, EXP, JOB, PLACE_NAME, WORK_NAME, semesterName, shortName } from '../names';
+import { ABILITY, CAREER, CLUB, EXP, JOB, PLACE_NAME, WORK_NAME, semesterName, shortName } from '../names';
 import { act, type SceneData } from '../play';
 import { placeScenery } from '../scenery';
 import { toggleFullscreen } from '../../platform/fullscreen';
@@ -75,8 +76,9 @@ export class Campus extends Phaser.Scene {
       });
     }
     // 첫 메뉴는 두 줄에 담는다. 친구의 제안이 있으면 여섯 칸
-    const cols = sub ? 4 : view.items.length > 10 ? 6 : 5;
-    const width = sub ? 153 : cols === 6 ? SIX : FIVE;
+    const many = sub !== '' && view.items.length > 8; // 과목이 많으면 두 줄에 담게 한 칸 늘린다
+    const cols = sub ? (many ? 5 : 4) : view.items.length > 10 ? 6 : 5;
+    const width = sub ? (many ? 121 : 153) : cols === 6 ? SIX : FIVE;
     menu(this, view.items, 8, 284, width, 34, cols, !sub, tipBottom);
     values(this, areas, tipBottom);
     scheduleOverlay(this, state);
@@ -274,7 +276,11 @@ export class Campus extends Phaser.Scene {
           text: '전체 화면 (F)',
           help: '전체 화면을 켜고 끕니다.',
           run: toggleFullscreen,
-        }],
+        }, ...actions.flatMap((action): MenuItem[] => (action.type === 'setCareer' ? [{
+          text: `진로를 ${CAREER[action.career]}(으)로`,
+          help: '4-2 첫 턴까지 바꿀 수 있습니다.',
+          run: run(action),
+        }] : []))],
         back: '',
       };
     }
@@ -404,12 +410,21 @@ export class Campus extends Phaser.Scene {
       lines.push([done ? `✓ 과제: ${name} (${MODE[done]})` : `□ 과제: ${name}`, done ? '#8fe0a0' : '#fff0f2', ACTION_HELP.assignmentMenu]);
     }
     const mock = state.semester === 0 && state.phase === 'turn2' && !state.mockDone;
-    lines.push([`□ 턴이 끝나면 ${state.phase === 'turn1' ? '중간고사' : mock ? '모의시험 → 기말고사' : '기말고사'}`, '#fff0f2', VALUE_HELP.readiness]);
+    lines.push([`□ 턴이 끝나면 ${state.phase === 'turn1' ? '중간고사' : mock ? '모의시험 → 기말고사' : '기말고사'}`, '#fff0f2', `${VALUE_HELP.readiness}\n${softNote(state.semester)}`]);
     if (state.offer) {
       lines.push([`★ 친구의 제안: ${state.offer === 'teamProject' ? '팀 프로젝트' : '스터디'}`, '#ffd94f', ACTION_HELP.offerMenu]);
     }
     const clubs = [state.clubs.dept, state.clubs.central].flatMap((id) => (id ? [CLUB[id]] : [])).join(', ');
     if (clubs) lines.push([`동아리: ${clubs}`, '#ffc4cf', ACTION_HELP.club]);
+    for (const { id, turns } of state.activities) {
+      const { name, ap, boss } = ACTIVITIES[id];
+      const when = boss && turns === 1 ? '이번 턴 끝에 심사' : `${turns}턴 남음`;
+      lines.push([`${name} AP-${ap}: ${when}`, '#ffd94f', '대외활동이 이번 턴의 AP를 먼저 가져갔습니다.']);
+    }
+    if (state.career) lines.push([`진로: ${CAREER[state.career]}`, '#ffc4cf', '4-2 첫 턴까지 도움말에서 바꿀 수 있습니다.']);
+    if (state.burnout > 0) {
+      lines.push(['⚠ 휴학 위험', '#ff6b7a', '스트레스 과부하에 피로 80 이상으로 학기를 또 마치면 휴학합니다.']);
+    }
     panel(this, 8, 34, 228, 22 + lines.length * 15);
     label(this, 16, 38, '이번 턴 할 일', '#ffd94f');
     label(this, 228, 38, 'i키: 수치 설명', '#ffc4cf').setOrigin(1, 0);
@@ -424,11 +439,12 @@ export class Campus extends Phaser.Scene {
     const { state } = data;
     const majors = state.courses.filter((p) => p.readiness !== null);
     const coursesTop = 48;
-    const gridTop = coursesTop + majors.length * 14 + 2;
+    const pitch = majors.length > 5 ? 12 : 14; // 3학년부터는 과목이 늘어 좁힌다
+    const gridTop = coursesTop + majors.length * pitch + 2;
     const height = (sheetOpen ? gridTop + 4 * 13 + 2 + 4 * 13 : gridTop - 2) - 32 + 2;
     panel(this, 424, 32, 208, height);
     const areas: ValueArea[] = [];
-    label(this, 432, 35, `이수 ${earnedCredits(state.history)}/${GRADUATION_CREDITS}`, '#ffc4cf');
+    label(this, 432, 35, `이수 ${creditsOf(state)}/${GRADUATION_CREDITS}`, '#ffc4cf');
     const toggle = () => {
       if (covered.has(this) || this.scene.isPaused()) return;
       sheetOpen = !sheetOpen;
@@ -441,12 +457,12 @@ export class Campus extends Phaser.Scene {
       if (e.code === 'KeyC' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggle();
     });
     majors.forEach((p, i) => {
-      const y = coursesTop + i * 14;
+      const y = coursesTop + i * pitch;
       label(this, 432, y, shortName(COURSES[p.course].name), '#ffd94f');
       const sheet = state.cheatsheets.includes(p.course) ? '족 ' : '';
       label(this, 624, y, `${sheet}${Math.round(p.readiness!)}`, '#ffd94f').setOrigin(1, 0);
       const note = sheet ? `족 = 족보(기출 모음) 보유: 시험 준비도 +${CHEATSHEET.bonus}` : VALUE_HELP.readiness.split('\n')[1];
-      areas.push({ x: 428, y, w: 200, h: 13, help: `${COURSES[p.course].name}\n${note}` });
+      areas.push({ x: 428, y, w: 200, h: 13, help: `${COURSES[p.course].name}\n${note}\n${softNote(state.semester)}` });
     });
     if (!sheetOpen) return areas;
     // 직군 태그는 할 일 아래에 따로 둔다(D105). 성향 직군은 ★

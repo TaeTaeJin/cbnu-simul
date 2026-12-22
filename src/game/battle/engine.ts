@@ -45,6 +45,11 @@ export interface Bullet {
   wave?: { amp: number; freq: number; age: number }; // 진행 방향의 옆으로 흔들림
   home?: { turn: number; time: number }; // 연필을 향해 도는 속도(rad/s)와 남은 시간
   stop?: { after: number; hold: number }; // after초 뒤 멈춰 hold초 있다가 사라진다
+  wait?: number; // 나온 자리에서 이만큼 서 있다가 움직인다
+  turn?: { after: number; hold: number }; // after초 뒤 hold초 멈췄다가 연필 쪽(상하좌우)으로 한 번 꺾는다
+  curve?: number; // 진행 방향이 도는 속도(rad/s)
+  surge?: { amp: number; freq: number; age: number }; // 속도가 1±amp배로 출렁인다
+  split?: { after: number; angles: number[]; keep?: number }; // after초 뒤 갈라진다. keep은 다시 갈라질 횟수
 }
 
 export interface PatternContext {
@@ -56,6 +61,7 @@ export interface PatternContext {
   pencil: Vec;
   box: { w: number; h: number };
   speed: number;
+  calm: boolean; // 정규화·리팩터링: 가감속과 증식이 멈춘다
   memory: Record<string, number>; // 패턴이 발사 사이에 기억할 값
 }
 
@@ -169,6 +175,7 @@ function prepare(d: Dodge): void {
     const bullets = PATTERNS[spec.pattern].spawn({
       t: at, wave, dirs: d.waves[wave], beat, random: () => random(d), pencil: { ...d.pencil },
       box: { w: spec.boxWidth, h: spec.boxHeight }, speed: spec.bulletSpeed, memory: d.memory,
+      calm: spec.calm === true,
     });
     d.pending.push({ at, bullets });
     d.cursor = { at: at + PATTERNS[spec.pattern].period / spec.bulletRate, wave, beat: beat + 1 };
@@ -214,6 +221,29 @@ function move(b: Bullet, pencil: Vec): boolean {
       return b.stop.hold > 0; // 멈춘 동안은 움직이지 않는다
     }
   }
+  if (b.wait && b.wait > 0) {
+    b.wait -= DT;
+    return true;
+  }
+  if (b.turn) {
+    if (b.turn.after > 0) b.turn.after -= DT;
+    else if (b.turn.hold > 0) {
+      b.turn.hold -= DT;
+      return true; // 꺾기 전에 멈칫하는 것이 예고다
+    } else {
+      const speed = Math.hypot(b.vx, b.vy);
+      const dx = pencil.x - b.x;
+      const dy = pencil.y - b.y;
+      const flat = Math.abs(dx) > Math.abs(dy);
+      b.vx = flat ? Math.sign(dx) * speed : 0;
+      b.vy = flat ? 0 : Math.sign(dy) * speed;
+      delete b.turn;
+    }
+  }
+  if (b.curve) {
+    const [cos, sin] = [Math.cos(b.curve * DT), Math.sin(b.curve * DT)];
+    [b.vx, b.vy] = [b.vx * cos - b.vy * sin, b.vx * sin + b.vy * cos];
+  }
   if (b.home && b.home.time > 0) {
     b.home.time -= DT;
     const speed = Math.hypot(b.vx, b.vy);
@@ -224,8 +254,13 @@ function move(b: Bullet, pencil: Vec): boolean {
     b.vx = Math.cos(angle) * speed;
     b.vy = Math.sin(angle) * speed;
   }
-  b.x += b.vx * DT;
-  b.y += b.vy * DT;
+  let rate = 1;
+  if (b.surge) {
+    b.surge.age += DT;
+    rate = 1 + b.surge.amp * Math.sin(b.surge.age * b.surge.freq);
+  }
+  b.x += b.vx * rate * DT;
+  b.y += b.vy * rate * DT;
   if (b.wave) {
     const speed = Math.hypot(b.vx, b.vy) || 1;
     const before = Math.sin(b.wave.age * b.wave.freq);
@@ -235,6 +270,18 @@ function move(b: Bullet, pencil: Vec): boolean {
     b.y += (b.vx / speed) * shift;
   }
   return true;
+}
+
+/** 갈라진 탄. 진행 방향에서 angles만큼 벌어진다. */
+function children(b: Bullet): Bullet[] {
+  const { angles, keep = 0 } = b.split!;
+  const speed = Math.hypot(b.vx, b.vy);
+  const now = Math.atan2(b.vy, b.vx);
+  return angles.map((spread): Bullet => ({
+    x: b.x, y: b.y, glyph: b.glyph, red: b.red,
+    vx: Math.cos(now + spread) * speed, vy: Math.sin(now + spread) * speed,
+    split: keep > 0 ? { after: 0.4, angles, keep: keep - 1 } : undefined,
+  }));
 }
 
 /** 한 칸(1/60초) 진행. input은 방향(-1~1)이다. */
@@ -254,8 +301,16 @@ export function step(d: Dodge, input: Vec): void {
   if (d.pending.length && d.t >= d.pending[0].at) d.bullets.push(...d.pending.shift()!.bullets);
   prepare(d);
 
+  const born: Bullet[] = [];
   d.bullets = d.bullets.filter((b) => {
     if (!move(b, d.pencil)) return false;
+    if (b.split) {
+      b.split.after -= DT;
+      if (b.split.after <= 0) {
+        born.push(...children(b));
+        return false;
+      }
+    }
     if (d.invincible <= 0 && Math.hypot(b.x - d.pencil.x, b.y - d.pencil.y) < HIT_DISTANCE) {
       d.hits++;
       d.invincible = INVINCIBLE;
@@ -265,6 +320,7 @@ export function step(d: Dodge, input: Vec): void {
     const away = (b.x - w / 2) * b.vx + (b.y - h / 2) * b.vy > 0;
     return !away || (b.x > -30 && b.x < w + 30 && b.y > -30 && b.y < h + 30);
   });
+  d.bullets.push(...born);
 
   if (d.shard) {
     if (Math.hypot(d.shard.x - d.pencil.x, d.shard.y - d.pencil.y) < SHARD.pickRadius) {

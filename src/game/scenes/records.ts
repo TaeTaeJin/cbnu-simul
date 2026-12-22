@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GRADUATION_CREDITS, earnedCredits, gpa } from '../../core';
+import { GRADUATION_CREDITS, creditsOf, gpa } from '../../core';
 import type { GameState } from '../../core/types';
 import { label, menu, panel, type MenuItem } from '../menu';
 import { TOOLTIP } from '../tooltip';
@@ -31,7 +31,7 @@ export class Records extends Phaser.Scene {
     this.add.rectangle(0, 0, 640, 360, 0x000000, 0.7).setOrigin(0); // 아래 장면은 멈춰 있어 눌리지 않는다
     panel(this, 16, 8, 608, 300).setFillStyle(0x2c0a16, 1);
     label(this, 30, 18, pages.length ? `선택 기록  ${semesterName(pages[at].semester)}` : '선택 기록', '#ffd94f', 16);
-    label(this, 610, 20, `누적 평점 ${gpa(state.history).toFixed(2)} · 이수 학점 ${earnedCredits(state.history)} / ${GRADUATION_CREDITS}`, '#ffc4cf').setOrigin(1, 0);
+    label(this, 610, 20, `누적 평점 ${gpa(state.history).toFixed(2)} · 이수 학점 ${creditsOf(state)} / ${GRADUATION_CREDITS}`, '#ffc4cf').setOrigin(1, 0);
     let y = 46;
     for (const line of pages[at]?.lines ?? ['아직 기록이 없습니다.']) {
       y += label(this, 30, y, line, '#fff0f2', 12, 580).height + 8;
