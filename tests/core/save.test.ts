@@ -17,7 +17,7 @@ function states(seed: number, steps: number): GameState[] {
 }
 
 /** 본문을 바꾸고 체크섬을 다시 맞춘다. */
-function forge(raw: string, change: (data: Record<string, unknown>) => void, version = '1') {
+function forge(raw: string, change: (data: Record<string, unknown>) => void, version = '2') {
   const data = JSON.parse(atob(raw.split('.')[2].replace(/-/g, '+').replace(/_/g, '/')));
   change(data);
   const body = btoa(JSON.stringify(data)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -41,6 +41,8 @@ test('최악 상태의 name=value가 3500바이트 이하', () => {
     mental: 99.99,
     money: 1_000_000,
     offer: 'groupStudy',
+    gender: 'f',
+    vacationCards: ['bootcamp', 'project', 'books'],
     exp: { coding: 99.99, project: 99.99, teamwork: 99.99, research: 99.99, infra: 99.99, network: 99.99, ai: 99.99 },
     jobTags: { fe: 99.99, be: 99.99, devops: 99.99, sys: 99.99, emb: 99.99, ai: 99.99 },
     cheatsheets: Array.from({ length: 12 }, (_, i) => 52 + i),
@@ -68,7 +70,7 @@ describe('거부', () => {
   test('형식', () => {
     for (const value of ['', 'abc', '1.zz.zz', `${raw} `]) expect(reason(value)).toBe('format');
     const broken = 'AAAA';
-    expect(reason(`1.${checksum(`cbnu-simul1.${broken}`)}.${broken}`)).toBe('format');
+    expect(reason(`2.${checksum(`cbnu-simul2.${broken}`)}.${broken}`)).toBe('format');
   });
 
   test('손으로 고치면 체크섬', () => {
@@ -76,12 +78,12 @@ describe('거부', () => {
   });
 
   test('모르는 버전', () => {
-    expect(reason(forge(raw, () => {}, '2'))).toBe('version');
+    expect(reason(forge(raw, () => {}, '3'))).toBe('version');
   });
 
   test.each<[string, unknown]>([
     ['mn', 101], ['gd', -1], ['gd', '30'], ['sm', 8], ['st', 99], ['ab', [1, 2]], ['ab', [21, 1, 1, 1, 1, 1, 1, 1]],
-    ['ad', 4], ['jt', 6], ['cb', [4, -1]], ['cu', [[64, 0, 0, 0, 0, 0]]], ['hs', null], ['mh', 2], ['ex', undefined],
+    ['ad', 4], ['gn', 2], ['vc', [5]], ['jt', 6], ['cb', [4, -1]], ['cu', [[64, 0, 0, 0, 0, 0]]], ['hs', null], ['mh', 2], ['ex', undefined],
   ])('체크섬이 맞아도 %s = %j 는 거부', (key, value) => {
     expect(reason(forge(raw, (d) => { d[key] = value; }))).toBe('format');
   });

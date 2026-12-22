@@ -1,10 +1,10 @@
 // docs/04 §10: <버전>.<체크섬>.<base64url(JSON)>. JSON은 ASCII뿐이라 btoa로 충분하다.
 import { COURSES } from '../data/courses';
 import { CLUBS } from '../data/balance';
-import { ABILITIES, EXPS, JOBS, MODES } from './game';
+import { ABILITIES, drawVacation, EXPS, JOBS, MODES, VACATIONS } from './game';
 import type { CentralClubId, ClubId, DeptClubId, GameState, OfferId, Phase } from './types';
 
-const VERSION = 1;
+const VERSION = 2; // 2: 성별(gn), 방학 후보(vc)
 const SALT = 'cbnu-simul';
 // 아래 배열은 번호로 저장한다. 뒤에만 추가한다.
 const PHASES: Phase[] = [
@@ -33,6 +33,8 @@ export function encodeSave(s: GameState): string {
     ex: EXPS.map((id) => s.exp[id]),
     tg: JOBS.map((id) => s.jobTags[id]),
     jt: JOBS.indexOf(s.jobTrait),
+    gn: s.gender === 'f' ? 1 : 0,
+    vc: s.vacationCards.map((c) => VACATIONS.indexOf(c)),
     ps: s.personality === 'intro' ? 1 : 0,
     cb: [s.clubs.dept, s.clubs.central].map((c) => (c ? CLUB_IDS.indexOf(c) : -1)),
     cd: [s.clubDone.dept, s.clubDone.central].map(Number),
@@ -99,6 +101,7 @@ function read(d: Record<string, unknown>): GameState {
     exp: record(EXPS, d.ex, (v) => num(v, 0, 100)),
     jobTags: record(JOBS, d.tg, (v) => num(v, 0, 100)),
     jobTrait: JOBS[int(d.jt, 0, JOBS.length - 1)],
+    gender: flag(d.gn) ? 'f' : 'm',
     personality: flag(d.ps) ? 'intro' : 'extro',
     clubs: { dept: club<DeptClubId>(dept, 'dept'), central: club<CentralClubId>(central, 'central') },
     clubDone: { dept: flag(deptDone), central: flag(centralDone) },
@@ -112,6 +115,7 @@ function read(d: Record<string, unknown>): GameState {
     usedCaffeine: flag(d.cf),
     assignmentDone: done ? MODES[done - 1] : null,
     offer: offer < 0 ? null : OFFERS[offer],
+    vacationCards: list(d.vc, 0, VACATIONS.length).map((c) => VACATIONS[int(c, 0, VACATIONS.length - 1)]),
     cheatsheets: list(d.cs, 0, 12).map(course),
     courses: list(d.cu, 0, 12).map((row) => {
       const [c, readiness, prep, assignment, midterm, final] = list(row, 6);
@@ -131,15 +135,22 @@ function read(d: Record<string, unknown>): GameState {
   };
 }
 
+/** 버전 1에는 성별과 방학 후보가 없다. 방학 중이던 저장은 후보를 지금 뽑는다. */
+function fromVersion1(d: Record<string, unknown>): GameState {
+  const state = read({ ...d, gn: 0, vc: [] });
+  if (state.phase === 'vacation') drawVacation(state);
+  return state;
+}
+
 export function decodeSave(raw: string): DecodeResult {
   const match = /^(\d+)\.([0-9a-f]{8})\.([A-Za-z0-9_-]+)$/.exec(raw);
   if (!match) return { ok: false, reason: 'format' };
   const [, version, sum, body] = match;
   if (checksum(`${SALT}${version}.${body}`) !== sum) return { ok: false, reason: 'checksum' };
-  if (Number(version) !== VERSION) return { ok: false, reason: 'version' };
+  if (version !== '1' && version !== String(VERSION)) return { ok: false, reason: 'version' };
   try {
     const data = JSON.parse(atob(body.replace(/-/g, '+').replace(/_/g, '/')));
-    return { ok: true, state: read(data) };
+    return { ok: true, state: version === '1' ? fromVersion1(data) : read(data) };
   } catch {
     return { ok: false, reason: 'format' };
   }

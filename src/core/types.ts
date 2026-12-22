@@ -8,6 +8,8 @@ export type ClubSlot = 'dept' | 'central';
 export type Place = 'library' | 'clubRoom';
 export type WorkId = 'campus' | 'cafe' | 'tutor';
 export type OfferId = 'teamProject' | 'groupStudy'; // D59
+export type Gender = 'm' | 'f'; // 그림만 달라진다 (D74)
+export type VacationId = 'project' | 'books' | 'rest' | 'work' | 'bootcamp'; // 인턴은 M4 (D79)
 
 export type Phase =
   | 'create' | 'semesterStart' | 'register' | 'turn1' | 'clubFair' | 'midterm'
@@ -37,6 +39,7 @@ export interface GameState {
   exp: Record<ExpId, number>;
   jobTags: Record<JobId, number>;
   jobTrait: JobId;
+  gender: Gender;
   personality: 'extro' | 'intro';
   clubs: { dept: DeptClubId | null; central: CentralClubId | null };
   clubDone: Record<ClubSlot, boolean>; // 이번 턴에 동아리 활동을 했는가
@@ -50,6 +53,7 @@ export interface GameState {
   usedCaffeine: boolean;
   assignmentDone: AssignmentMode | null; // 이번 행동 턴의 과제를 한 방식
   offer: OfferId | null; // 친구의 제안. 턴이 끝나면 사라진다
+  vacationCards: VacationId[]; // 방학 후보. vacation phase에서만 채워진다
   cheatsheets: number[]; // 족보를 가진 과목 index. 그 과목의 다음 시험에서 쓴다
   courses: CourseProgress[];
   history: CourseRecord[];
@@ -76,6 +80,8 @@ export type Action =
   | { type: 'declineOffer' }
   | { type: 'toggleElective'; course: number } // 수강신청: 전선 넣기·빼기
   | { type: 'joinClub'; club: ClubId } // 같은 갈래의 동아리는 바뀐다
+  | { type: 'setGender'; gender: Gender } // create에서만
+  | { type: 'vacation'; card: VacationId } // 고르면 다음 학기로 간다
   | { type: 'leaveClub'; slot: ClubSlot };
 
 export type GameEvent =
@@ -83,4 +89,5 @@ export type GameEvent =
   | { type: 'menhera'; on: boolean }
   | { type: 'buddy' } // 좋은 동료를 만났다
   | { type: 'cheatsheet'; course: number }
-  | { type: 'offer'; offer: OfferId };
+  | { type: 'offer'; offer: OfferId }
+  | { type: 'missedAssignment'; course: number }; // 과제를 안 내서 0점 (D80)

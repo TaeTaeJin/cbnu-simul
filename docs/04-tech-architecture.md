@@ -59,7 +59,7 @@ type Phase =
 
 interface CourseProgress {
   course: number;          // data의 과목 index
-  readiness: number | null; // 시작 20 + 능력치×2 (D47), 학기 종료 시 소멸 (D18). P 교양은 null (D43)
+  readiness: number | null; // 시작 20 + 능력치×2, 1-1은 +15 (D47, D78), 학기 종료 시 소멸 (D18). P 교양은 null (D43)
   prep: number;
   assignment: number | null; // 과제 점수. 같은 과목의 두 번째 과제는 기존 값과 평균 (D42)
   midterm: number | null;
@@ -74,6 +74,8 @@ interface GameState {
   exp: Record<ExpId, number>;
   jobTags: Record<JobId, number>;
   jobTrait: JobId;
+  gender: 'm' | 'f';                        // 그림만 달라진다 (D74)
+  vacationCards: VacationId[];              // 방학 후보 3장. vacation phase에서만 채워진다 (D79)
   personality: 'extro' | 'intro';
   major: 'ai' | 'sw' | null;               // 2-2 종료 시 (D14)
   career: 'job' | 'grad' | null;           // 4-1 선언 (D4)
@@ -208,7 +210,8 @@ M2에서 실제로 저장하는 키(`src/core/save.ts`)는 위에서 `mj, cr, bo
 |---|---|
 | cb | 동아리 `[학부, 중앙]`, 없으면 -1 (D58) |
 | cd, ca | 이번 턴 동아리 활동 여부 `[학부, 중앙]`, 이번 학기 활동 여부 |
-| ad | 이번 턴 과제 완료 |
+| ad | 이번 턴 과제 방식: 0 아직 안 함, 1 직접, 2 AI 보조, 3 전적 위임 (D68) |
+| gn, vc | 성별(0 남, 1 여), 방학 후보 카드 index (버전 2) |
 | of | 친구의 제안(D59), 없으면 -1. 공고 카드는 M4에서 다른 키를 쓴다 |
 | cu | 수강 `[과목, 준비도, 평소, 과제, 중간, 기말]` |
 
@@ -237,6 +240,7 @@ M2에서 실제로 저장하는 키(`src/core/save.ts`)는 위에서 `mj, cr, bo
 
 - `migrations[n]: (json_vn) => json_v(n+1)`을 순서대로 적용한 뒤 최신 형식으로 다시 저장한다.
 - 현재보다 높은 버전이면 덮어쓰지 않고 새로고침을 안내한다.
+- 현재 버전은 2. 1→2는 성별 남, 방학 후보 없음으로 채운다. 방학 중이던 저장은 불러올 때 `state.rng`로 후보를 뽑는다. 다음 자동 저장부터 2로 쓴다. fixture는 `tests/core/m25.test.ts`.
 - 이전 버전 저장 문자열을 테스트 fixture로 남긴다. data 배열의 순서를 바꾸지 않는다.
 
 ### 10.6 쿠키 속성

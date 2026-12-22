@@ -1,13 +1,14 @@
 import {
-  ASSIGNMENT, BOND, BUDDY, CAFFEINE, CHEATSHEET, CLUBS, CLUB_FATIGUE, COST, ELECTIVES, GROUP_STUDY, LEISURE_MONEY,
-  PLACE, START, TEAM_MENTAL, TRAIT_BONUS, TURN, TUTOR_NEEDS, WORK,
+  ASSIGNMENT, BOND, BUDDY, CAFFEINE, CHEATSHEET, CLUBS, CLUB_FATIGUE, COST, EFFECT, ELECTIVES, FATIGUE_STAGES,
+  FIRST_SEMESTER_BONUS, GROUP_STUDY, LEISURE_MONEY, MENHERA, PLACE, START, TRAIT_BONUS, TURN, TUTOR_NEEDS,
+  VACATION, VACATION_DRAW, WINTER_BONUS, WORK,
 } from '../data/balance';
 import { COURSES, isMajor } from '../data/courses';
 import { gpa, gradePoint } from './grade';
 import { next } from './rng';
 import type {
   AbilityId, Action, AssignmentMode, ClubId, ClubSlot, CourseProgress, ExpId, GameEvent, GameState, JobId, Phase,
-  Place, WorkId,
+  Place, VacationId, WorkId,
 } from './types';
 
 export const ABILITIES: AbilityId[] = ['ps', 'log', 'lrn', 'com', 'soc', 'cre', 'foc', 'sta'];
@@ -16,6 +17,7 @@ export const JOBS: JobId[] = ['fe', 'be', 'devops', 'sys', 'emb', 'ai'];
 const CLUB_IDS = Object.keys(CLUBS) as ClubId[];
 const SLOTS: ClubSlot[] = ['dept', 'central'];
 const WORKS = Object.keys(WORK) as WorkId[];
+export const VACATIONS = Object.keys(VACATION) as VacationId[];
 export const MODES: AssignmentMode[] = ['direct', 'assist', 'delegate'];
 /** 1-1의 과제 대상: 턴1, 턴2 (D42) */
 const FIRST_ASSIGNMENTS = ['basic_prog', 'discrete_math'];
@@ -41,6 +43,7 @@ export function newGame(seed: number): GameState {
     exp: { coding: 0, project: 0, teamwork: 0, research: 0, infra: 0, network: 0, ai: START.ai },
     jobTags: { fe: 0, be: 0, devops: 0, sys: 0, emb: 0, ai: 0 },
     jobTrait: 'fe',
+    gender: 'm',
     personality: 'extro',
     clubs: { dept: null, central: null },
     clubDone: { dept: false, central: false },
@@ -54,6 +57,7 @@ export function newGame(seed: number): GameState {
     usedCaffeine: false,
     assignmentDone: null,
     offer: null,
+    vacationCards: [],
     cheatsheets: [],
     courses: [],
     history: [],
@@ -122,6 +126,15 @@ const clubActions = (s: GameState): Action[] =>
 
 export function availableActions(s: GameState): Action[] {
   if (s.phase === 'ending' || s.phase === 'finalBoss') return [];
+  if (s.phase === 'create') {
+    const genders = (['m', 'f'] as const).map((gender): Action => ({ type: 'setGender', gender }));
+    return [...genders, { type: 'next' }];
+  }
+  if (s.phase === 'vacation') {
+    return s.vacationCards
+      .filter((card) => s.money >= VACATION[card].cost)
+      .map((card): Action => ({ type: 'vacation', card }));
+  }
   if (s.phase === 'clubFair' || s.phase === 'semesterStart') {
     const leave = SLOTS.filter((slot) => s.clubs[slot]).map((slot): Action => ({ type: 'leaveClub', slot }));
     return [...clubActions(s), ...leave, { type: 'next' }];
@@ -171,9 +184,8 @@ export function availableActions(s: GameState): Action[] {
 
   if (assignmentCourse(s) !== null && !s.assignmentDone) {
     for (const mode of MODES) if (can(ASSIGNMENT[mode].ap)) actions.push({ type: 'assignment', mode });
-  } else {
-    actions.push({ type: 'next' }); // 과제는 턴마다 반드시 1개(D33)
   }
+  actions.push({ type: 'next' }); // 과제를 안 내고 끝내면 0점(D80)
   return actions;
 }
 
@@ -210,16 +222,17 @@ function tidy(s: GameState) {
   for (const h of s.history) h.score = maybe(h.score);
 }
 
+const fatigueStage = (s: GameState) => FATIGUE_STAGES.filter((stage) => s.fatigue >= stage.at).at(-1);
+
 /** 성장 효율: 피로 × 멘헤라 (D31) */
 function efficiency(s: GameState): number {
-  const f = s.fatigue;
-  return (f >= 80 ? 0.75 : f >= 60 ? 0.85 : f >= 40 ? 0.9 : 1) * (s.menhera ? 0.7 : 1);
+  return (fatigueStage(s)?.efficiency ?? 1) * (s.menhera ? MENHERA.efficiency : 1);
 }
 
 function changeMental(s: GameState, delta: number) {
   s.mental = clamp(s.mental + delta, 0, 100);
-  if (s.mental <= 20) s.menhera = true;
-  else if (s.mental >= 50) s.menhera = false;
+  if (s.mental <= MENHERA.on) s.menhera = true;
+  else if (s.mental >= MENHERA.off) s.menhera = false;
 }
 
 const changeFatigue = (s: GameState, delta: number) => {
@@ -258,19 +271,20 @@ const extroBonus = (s: GameState) =>
   s.personality === 'extro' ? { exp: 1.1, fatigue: 3 } : { exp: 1, fatigue: 0 };
 
 function teamProject(s: GameState, job: JobId, eff: number, buddy: boolean) {
+  const e = EFFECT.teamProject;
   const extro = extroBonus(s);
   const growth = eff * (buddy ? BUDDY.growthRate : 1);
   const cost = buddy ? BUDDY.costRate : 1;
   const exp = growth * extro.exp;
-  gainExp(s, 'project', 5 * exp);
-  gainExp(s, 'teamwork', 8 * exp);
-  gainExp(s, 'coding', 2 * exp);
-  gainExp(s, 'network', 4 * exp);
-  gainTag(s, job, 4 * growth);
-  gainRelated(s, job, 5 * growth);
-  if (random(s) < 0.4) gainAbility(s, 'com');
-  changeFatigue(s, (10 - extro.fatigue) * cost);
-  changeMental(s, TEAM_MENTAL * cost);
+  gainExp(s, 'project', e.project * exp);
+  gainExp(s, 'teamwork', e.teamwork * exp);
+  gainExp(s, 'coding', e.coding * exp);
+  gainExp(s, 'network', e.network * exp);
+  gainTag(s, job, e.tag * growth);
+  gainRelated(s, job, e.readiness * growth);
+  if (random(s) < e.chance.com) gainAbility(s, 'com');
+  changeFatigue(s, (e.fatigue - extro.fatigue) * cost);
+  changeMental(s, e.mental * cost);
 }
 
 function study(
@@ -285,7 +299,8 @@ function study(
     findCheatsheet(s, events);
   }
   for (const p of s.courses) {
-    const amount = main === null ? 20 : p.course === main ? 25 : 5;
+    const { main: focused, other } = EFFECT.focusStudy;
+    const amount = main === null ? EFFECT.studyAll.readiness : p.course === main ? focused : other;
     gainReadiness(p, amount * eff * rate);
   }
   changeMental(s, spot.mental);
@@ -334,6 +349,13 @@ function apply(s: GameState, action: Action, events: GameEvent[]) {
       s.clubs[action.slot] = null;
       return;
 
+    case 'setGender':
+      s.gender = action.gender;
+      return;
+
+    case 'vacation':
+      return takeVacation(s, action.card, events);
+
     case 'toggleElective': {
       const rest = s.courses.filter((p) => p.course !== action.course);
       s.courses = rest.length < s.courses.length
@@ -342,39 +364,45 @@ function apply(s: GameState, action: Action, events: GameEvent[]) {
       return;
     }
 
-    case 'focusStudy':
+    case 'focusStudy': {
+      const e = EFFECT.focusStudy;
       s.ap -= COST.focusStudy;
       study(s, action.place, action.course, eff, soloExp, events);
-      gainAbility(s, COURSES[action.course].ability);
-      gainExp(s, 'ai', soloExp);
-      return soloFatigue(5);
+      for (let i = 0; i < e.ability; i++) gainAbility(s, COURSES[action.course].ability);
+      gainExp(s, 'ai', e.ai * soloExp);
+      return soloFatigue(e.fatigue);
+    }
 
     case 'studyAll':
       s.ap -= COST.studyAll;
       study(s, action.place, null, eff, soloExp, events);
-      gainExp(s, 'ai', soloExp);
-      return soloFatigue(12);
+      gainExp(s, 'ai', EFFECT.studyAll.ai * soloExp);
+      return soloFatigue(EFFECT.studyAll.fatigue);
 
-    case 'devStudy':
+    case 'devStudy': {
+      const e = EFFECT.devStudy;
       s.ap -= COST.devStudy;
-      gainExp(s, 'coding', 4 * eff);
-      if (INFRA_JOBS.includes(action.job)) gainExp(s, 'infra', 3 * eff);
-      gainExp(s, 'ai', eff);
-      gainTag(s, action.job, 4 * eff);
-      gainRelated(s, action.job, 5 * eff);
-      if (random(s) < 0.3) gainAbility(s, 'lrn');
-      return changeFatigue(s, 5);
+      gainExp(s, 'coding', e.coding * eff);
+      if (INFRA_JOBS.includes(action.job)) gainExp(s, 'infra', e.infra * eff);
+      gainExp(s, 'ai', e.ai * eff);
+      gainTag(s, action.job, e.tag * eff);
+      gainRelated(s, action.job, e.readiness * eff);
+      if (random(s) < e.chance.lrn) gainAbility(s, 'lrn');
+      return changeFatigue(s, e.fatigue);
+    }
 
-    case 'project':
+    case 'project': {
+      const e = EFFECT.project;
       s.ap -= COST.project;
-      gainExp(s, 'project', 7 * soloExp);
-      gainExp(s, 'coding', 3 * soloExp);
-      gainExp(s, 'infra', 3 * soloExp);
-      gainTag(s, action.job, 6 * eff);
-      gainRelated(s, action.job, 5 * eff);
-      if (random(s) < 0.5) gainAbility(s, 'ps');
-      if (random(s) < 0.3) gainAbility(s, 'cre');
-      return soloFatigue(10);
+      gainExp(s, 'project', e.project * soloExp);
+      gainExp(s, 'coding', e.coding * soloExp);
+      gainExp(s, 'infra', e.infra * soloExp);
+      gainTag(s, action.job, e.tag * eff);
+      gainRelated(s, action.job, e.readiness * eff);
+      if (random(s) < e.chance.ps) gainAbility(s, 'ps');
+      if (random(s) < e.chance.cre) gainAbility(s, 'cre');
+      return soloFatigue(e.fatigue);
+    }
 
     case 'teamProject':
       s.ap -= COST.teamProject;
@@ -404,9 +432,9 @@ function apply(s: GameState, action: Action, events: GameEvent[]) {
 
     case 'exercise':
       s.ap -= COST.exercise;
-      gainAbility(s, 'sta');
-      changeFatigue(s, 5);
-      return changeMental(s, 3);
+      for (let i = 0; i < EFFECT.exercise.sta; i++) gainAbility(s, 'sta');
+      changeFatigue(s, EFFECT.exercise.fatigue);
+      return changeMental(s, EFFECT.exercise.mental);
 
     case 'work':
       s.ap -= COST.work;
@@ -414,18 +442,19 @@ function apply(s: GameState, action: Action, events: GameEvent[]) {
       return changeFatigue(s, WORK[action.work].fatigue);
 
     case 'leisure': {
-      const rate = s.menhera ? 0.5 : 1; // 멘헤라면 회복 효과 절반(D31)
+      const e = EFFECT.leisure;
+      const rate = s.menhera ? MENHERA.leisure : 1; // 멘헤라라면 회복 효과 절반(D31)
       s.ap -= COST.leisure;
       s.money -= LEISURE_MONEY;
-      if (inClub(s)) gainExp(s, 'network', 3 * eff); // 동아리 친구와 함께
-      changeFatigue(s, -10 * rate);
-      return changeMental(s, 15 * rate);
+      if (inClub(s)) gainExp(s, 'network', e.network * eff); // 동아리 친구와 함께
+      changeFatigue(s, e.fatigue * rate);
+      return changeMental(s, e.mental * rate);
     }
 
     case 'rest':
       s.ap -= COST.rest;
-      changeFatigue(s, -20);
-      return changeMental(s, 20);
+      changeFatigue(s, EFFECT.rest.fatigue);
+      return changeMental(s, EFFECT.rest.mental);
 
     case 'caffeine':
       s.money -= CAFFEINE.money;
@@ -450,17 +479,58 @@ function doAssignment(s: GameState, mode: AssignmentMode, eff: number, events: G
     delegate: 45 + readiness * 0.1 + ai * 0.2,
   }[mode] + (buddy ? BUDDY.assignmentBonus : 0));
   // 직접 수행 대비 성장 비율. 전적 위임은 10~20% 무작위(D33)
-  const share = mode === 'direct' ? 1 : mode === 'assist' ? 0.5 : 0.1 + random(s) * 0.1;
+  const e = EFFECT.assignment;
+  const { min, max } = e.share.delegate;
+  const share = mode === 'delegate' ? min + random(s) * (max - min) : e.share[mode];
   const growth = share * eff * (buddy ? BUDDY.growthRate : 1);
 
   p.assignment = p.assignment === null ? score : (p.assignment + score) / 2;
-  gainReadiness(p, 15 * growth);
-  gainExp(s, 'coding', 3 * growth);
+  gainReadiness(p, e.readiness * growth);
+  gainExp(s, 'coding', e.coding * growth);
   if (random(s) < share) gainAbility(s, COURSES[course].ability);
   gainExp(s, 'ai', ASSIGNMENT[mode].ai * eff);
   s.ap -= ASSIGNMENT[mode].ap;
   s.assignmentDone = mode;
   changeFatigue(s, ASSIGNMENT[mode].fatigue * (buddy ? BUDDY.costRate : 1));
+}
+
+/** 턴을 끝낼 때 내지 않은 과제는 0점이다(D80). phase를 바꾸기 전에 부른다. */
+function missAssignment(s: GameState, events: GameEvent[]) {
+  const course = assignmentCourse(s);
+  if (course === null || s.assignmentDone) return;
+  const p = s.courses.find((x) => x.course === course)!;
+  p.assignment = p.assignment === null ? 0 : p.assignment / 2;
+  events.push({ type: 'missedAssignment', course });
+}
+
+/** 방학 후보를 뽑는다. 카드 5장 중 무료가 3장이라 3장을 뽑으면 고를 수 있는 카드가 항상 있다. */
+export function drawVacation(s: GameState) {
+  const pool = [...VACATIONS];
+  s.vacationCards = Array.from({ length: VACATION_DRAW }, () => pool.splice(Math.floor(random(s) * pool.length), 1)[0]);
+}
+
+function takeVacation(s: GameState, card: VacationId, events: GameEvent[]) {
+  const winter = s.semester % 2 === 1;
+  const effects = winter ? [VACATION[card].winter, WINTER_BONUS] : [VACATION[card].summer];
+  s.money -= VACATION[card].cost;
+  // 멘탈·피로는 합산해서 한 번만 바꾼다. 중간값으로 멘헤라가 켜지거나 0~100에서 잘리면 안 된다.
+  let fatigue = 0;
+  let mental = 0;
+  for (const e of effects) {
+    gainExp(s, 'project', e.project ?? 0);
+    gainExp(s, 'coding', e.coding ?? 0);
+    gainExp(s, 'infra', e.infra ?? 0);
+    gainExp(s, 'research', e.research ?? 0);
+    gainTag(s, s.jobTrait, e.tag ?? 0);
+    if (e.lrn) gainAbility(s, 'lrn');
+    s.money += e.money ?? 0;
+    fatigue += e.fatigue ?? 0;
+    mental += e.mental ?? 0;
+  }
+  changeFatigue(s, fatigue);
+  changeMental(s, mental);
+  s.vacationCards = [];
+  enterSemester(s, s.semester + 1, events);
 }
 
 function advance(s: GameState, events: GameEvent[]) {
@@ -472,6 +542,7 @@ function advance(s: GameState, events: GameEvent[]) {
     case 'register':
       return startTurn(s, 'turn1', events);
     case 'turn1':
+      missAssignment(s, events);
       endTurn(s);
       judgeExam(s, 'midterm'); // 보스전은 M3
       s.phase = s.semester === 0 ? 'clubFair' : 'midterm';
@@ -480,6 +551,7 @@ function advance(s: GameState, events: GameEvent[]) {
     case 'midterm':
       return startTurn(s, 'turn2', events);
     case 'turn2':
+      missAssignment(s, events);
       endTurn(s);
       for (const p of s.courses) p.prep = p.readiness ?? 0;
       judgeExam(s, 'final');
@@ -492,15 +564,16 @@ function advance(s: GameState, events: GameEvent[]) {
       s.courses = []; // 준비도와 족보는 학기 종료 시 소멸(D18)
       s.cheatsheets = [];
       s.phase = s.semester === 7 ? 'finalBoss' : 'vacation';
+      if (s.phase === 'vacation') drawVacation(s);
       return;
-    case 'vacation':
-      return enterSemester(s, s.semester + 1, events);
   }
 }
 
 const progress = (s: GameState, course: number): CourseProgress => ({
   course,
-  readiness: isMajor(COURSES[course]) ? 20 + 2 * s.abilities[COURSES[course].ability] : null, // D47
+  readiness: isMajor(COURSES[course])
+    ? 20 + 2 * s.abilities[COURSES[course].ability] + (s.semester === 0 ? FIRST_SEMESTER_BONUS : 0) // D47, D78
+    : null,
   prep: 0,
   assignment: null,
   midterm: null,
@@ -528,7 +601,7 @@ function enterRegister(s: GameState) {
 }
 
 function startTurn(s: GameState, phase: 'turn1' | 'turn2', events: GameEvent[]) {
-  const penalty = s.fatigue >= 80 ? 2 : s.fatigue >= 60 ? 1 : 0;
+  const penalty = fatigueStage(s)?.ap ?? 0;
   s.ap = Math.max(3, clamp(5 + Math.floor(s.abilities.sta / 4), 5, 9) - penalty); // D30
   s.usedCaffeine = false;
   s.assignmentDone = null;

@@ -65,6 +65,7 @@ describe('phase 순서', () => {
     while (s.semester < until && s.phase !== 'finalBoss') {
       const actions = availableActions(s);
       const a = actions.find((x) => x.type === 'assignment' && x.mode === 'delegate')
+        ?? actions.find((x) => x.type === 'vacation')
         ?? actions.find((x) => x.type === 'next')!;
       const before = s.phase;
       // 2-1·2-2는 전선을 2개 골라야 넘어간다
@@ -90,11 +91,11 @@ describe('phase 순서', () => {
 });
 
 describe('행동', () => {
-  test('1-1 시간표와 시작 준비도 20 + 능력치×2, P 교양은 null', () => {
+  test('1-1 시간표와 시작 준비도 35 + 능력치×2(1-1), P 교양은 null', () => {
     const s = act(newGame(1), { type: 'next' });
     expect(s.courses).toHaveLength(6);
-    expect(course(s, 'discrete_math').readiness).toBe(20 + 2 * s.abilities.log);
-    expect(course(s, 'basic_prog').readiness).toBe(20 + 2 * s.abilities.ps);
+    expect(course(s, 'discrete_math').readiness).toBe(35 + 2 * s.abilities.log);
+    expect(course(s, 'basic_prog').readiness).toBe(35 + 2 * s.abilities.ps);
     expect(course(s, 'math_1').readiness).toBeNull();
     expect(s.ap).toBeGreaterThanOrEqual(5);
   });
@@ -200,9 +201,8 @@ describe('과제', () => {
     expect(s.exp.ai).toBeCloseTo(10 + 4 * 0.75 * 0.7);
   });
 
-  test('턴마다 1개, 하기 전에는 턴을 끝낼 수 없다. 턴2는 이산수학', () => {
+  test('턴마다 1개. 턴2는 이산수학', () => {
     const s = turn1();
-    expect(reduce(s, { type: 'next' }).state).toBe(s);
     const done = act(s, assign('delegate'));
     expect(reduce(done, assign('delegate')).state).toBe(done);
     const second = act(done, { type: 'next' }, { type: 'next' }, assign('direct'));
