@@ -20,8 +20,9 @@ export function addCampus(scene: Phaser.Scene, down = false, heroX = 300, heroY 
   scene.add.image(0, 0, key).setOrigin(0);
   if (place !== shown) {
     shown = place;
-    changedAt = reducedMotion() || !effectsOn() ? -WIPE_MS : scene.game.loop.time;
+    changedAt = reducedMotion() ? -WIPE_MS : scene.game.loop.time;
   }
+  if (!effectsOn()) changedAt = -WIPE_MS; // 멈춘 화면에 전환 그림이 남지 않게
   const draw = (time: number) => {
     drawScenery(texture.context, time / 1000, place, down, heroX, heroY);
     const left = 1 - (time - changedAt) / WIPE_MS;
