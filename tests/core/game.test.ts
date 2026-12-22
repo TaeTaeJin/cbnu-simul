@@ -15,6 +15,7 @@ function turn1(overrides: Partial<GameState> = {}): GameState {
     abilities: { ps: 5, log: 5, lrn: 5, com: 5, soc: 5, cre: 5, foc: 5, sta: 5 },
     personality: 'extro',
     ap: 6,
+    offer: null,
     ...overrides,
   };
 }
@@ -66,7 +67,9 @@ describe('phase 순서', () => {
       const a = actions.find((x) => x.type === 'assignment' && x.mode === 'delegate')
         ?? actions.find((x) => x.type === 'next')!;
       const before = s.phase;
-      s = reduce(s, a).state;
+      // 2-1·2-2는 전선을 2개 골라야 넘어간다
+      const pick = actions.find((x) => x.type === 'toggleElective' && !s.courses.some((p) => p.course === x.course));
+      s = reduce(s, a ?? pick!).state;
       if (s.phase !== before) seen.push([s.semester, s.phase]);
     }
     return seen;
@@ -97,7 +100,7 @@ describe('행동', () => {
   });
 
   test('집중 공부: 고른 과목 +25, 나머지 +5, 능력치 +1, 도서관 멘탈 -8', () => {
-    const s = act(turn1(), { type: 'focusStudy', course: index('discrete_math') });
+    const s = act(turn1(), { type: 'focusStudy', course: index('discrete_math'), place: 'library' });
     expect(course(s, 'discrete_math').readiness).toBe(course(turn1(), 'discrete_math').readiness! + 25);
     expect(course(s, 'basic_prog').readiness).toBe(course(turn1(), 'basic_prog').readiness! + 5);
     expect(course(s, 'math_1').readiness).toBeNull();
@@ -107,7 +110,7 @@ describe('행동', () => {
   });
 
   test('전 과목 공부: 5AP, 전공 +20', () => {
-    const s = act(turn1(), { type: 'studyAll' });
+    const s = act(turn1(), { type: 'studyAll', place: 'library' });
     expect(course(s, 'basic_prog').readiness).toBe(course(turn1(), 'basic_prog').readiness! + 20);
     expect(s).toMatchObject({ ap: 1, fatigue: 12, mental: 62 });
   });
@@ -145,7 +148,7 @@ describe('행동', () => {
   });
 
   test('멘헤라는 20 이하에서 들어가고 50 이상에서 풀린다', () => {
-    const entered = reduce(turn1({ mental: 28 }), { type: 'studyAll' });
+    const entered = reduce(turn1({ mental: 28 }), { type: 'studyAll', place: 'library' });
     expect(entered.state.menhera).toBe(true);
     expect(entered.events).toContainEqual({ type: 'menhera', on: true });
     const still = act(turn1({ mental: 29, menhera: true }), { type: 'rest' });
@@ -169,7 +172,7 @@ describe('과제', () => {
     const s = act(before, assign('direct'));
     const r = course(before, 'basic_prog').readiness!;
     expect(course(s, 'basic_prog')).toMatchObject({ assignment: 60 + r * 0.4, readiness: r + 15 });
-    expect(s).toMatchObject({ ap: 4, fatigue: 3, assignmentDone: true });
+    expect(s).toMatchObject({ ap: 4, fatigue: 3, assignmentDone: 'direct' });
     expect(s.abilities.ps).toBe(6);
     expect(s.exp).toMatchObject({ coding: 3, ai: 11 });
   });
@@ -186,7 +189,7 @@ describe('과제', () => {
     const before = turn1({ ap: 0 });
     const s = act(before, assign('delegate'));
     const r = course(before, 'basic_prog').readiness!;
-    expect(course(s, 'basic_prog').assignment).toBeCloseTo(55 + r * 0.1 + 2);
+    expect(course(s, 'basic_prog').assignment).toBeCloseTo(45 + r * 0.1 + 2);
     const gain = course(s, 'basic_prog').readiness! - r;
     expect(gain >= 1.5 && gain <= 3).toBe(true);
     expect(s.exp.ai).toBe(14);
@@ -209,14 +212,14 @@ describe('과제', () => {
 
 describe('규칙 위반은 상태를 바꾸지 않는다', () => {
   test.each<[string, Partial<GameState>, Action]>([
-    ['AP 부족 집중 공부', { ap: 1 }, { type: 'focusStudy', course: 0 }],
-    ['AP 부족 전 과목', { ap: 4 }, { type: 'studyAll' }],
+    ['AP 부족 집중 공부', { ap: 1 }, { type: 'focusStudy', course: 0, place: 'library' }],
+    ['AP 부족 전 과목', { ap: 4 }, { type: 'studyAll', place: 'library' }],
     ['AP 부족 프로젝트', { ap: 2 }, { type: 'project', job: 'fe' }],
     ['AP 부족 휴식', { ap: 1 }, { type: 'rest' }],
     ['AP 부족 직접 과제', { ap: 1 }, assign('direct')],
     ['돈 부족 카페인', { money: 2 }, { type: 'caffeine' }],
-    ['P 교양 공부', {}, { type: 'focusStudy', course: index('math_1') }],
-    ['수강하지 않는 과목', {}, { type: 'focusStudy', course: index('algorithms') }],
+    ['P 교양 공부', {}, { type: 'focusStudy', course: index('math_1'), place: 'library' }],
+    ['수강하지 않는 과목', {}, { type: 'focusStudy', course: index('algorithms'), place: 'library' }],
     ['턴 중 동아리 가입', {}, { type: 'joinClub', club: 'ai' }],
     ['박람회 중 휴식', { phase: 'clubFair' }, { type: 'rest' }],
   ])('%s', (_, overrides, action) => {
@@ -231,7 +234,7 @@ describe('규칙 위반은 상태를 바꾸지 않는다', () => {
   test('reduce는 입력 상태를 건드리지 않는다', () => {
     const s = turn1();
     const copy = structuredClone(s);
-    act(s, { type: 'studyAll' });
+    act(s, { type: 'studyAll', place: 'library' });
     expect(s).toEqual(copy);
   });
 });
@@ -239,7 +242,7 @@ describe('규칙 위반은 상태를 바꾸지 않는다', () => {
 describe('1-1 성적', () => {
   function toGrades(club: boolean) {
     const s = act(turn1(), assign('direct'), { type: 'next' },
-      club ? { type: 'joinClub', club: 'algo' } : { type: 'next' },
+      ...(club ? [{ type: 'joinClub', club: 'algo' } as const] : []), { type: 'next' },
       assign('direct'), { type: 'next' });
     expect(s.phase).toBe('grades');
     return s;
@@ -258,7 +261,7 @@ describe('1-1 성적', () => {
       expect(record.score).toBeCloseTo(0.3 * p.prep + 0.2 * p.assignment! + 0.25 * p.midterm! + 0.25 * p.final!);
     }
     expect(s.history).toHaveLength(6);
-    expect(s).toMatchObject({ club: 'algo', clubSemesters: 1, money: 50 });
+    expect(s).toMatchObject({ clubs: { dept: 'algo', central: null }, clubSemesters: 0, money: 50 });
     expect(s.abilities).toMatchObject({ com: 6, soc: 6 });
     expect(toGrades(false).clubSemesters).toBe(0);
   });

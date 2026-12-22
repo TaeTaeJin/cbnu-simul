@@ -4,6 +4,8 @@ import type { CourseRecord } from './types';
 
 const row = (score: number) => GRADES.find(([min]) => score >= min)!;
 
+export const gradePoint = (score: number): number => row(score)[2];
+
 export const letterGrade = (score: number): string => row(score)[1];
 
 /** 학점 가중 평점. P 교양은 빼고, 대상이 없으면 0. */
@@ -12,7 +14,7 @@ export function gpa(history: CourseRecord[]): number {
   let credits = 0;
   for (const { course, score } of history) {
     if (score === null) continue;
-    points += row(score)[2] * COURSES[course].credits;
+    points += gradePoint(score) * COURSES[course].credits;
     credits += COURSES[course].credits;
   }
   return credits ? points / credits : 0;
