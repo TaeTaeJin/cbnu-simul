@@ -4,8 +4,11 @@ import { HEIGHT, WIDTH, integerZoom } from './game/scale';
 import { Campus } from './game/scenes/campus';
 import { ClubFair } from './game/scenes/clubFair';
 import { Create } from './game/scenes/create';
+import { Exam } from './game/scenes/exam';
 import { Grades } from './game/scenes/grades';
+import { Register } from './game/scenes/register';
 import { Title } from './game/scenes/title';
+import { Vacation } from './game/scenes/vacation';
 
 const zoom = () => integerZoom(window.innerWidth, window.innerHeight, window.devicePixelRatio);
 
@@ -24,8 +27,10 @@ async function main(): Promise<void> {
     pixelArt: true,
     roundPixels: true,
     scale: { mode: Phaser.Scale.NONE, zoom: zoom() },
-    scene: [Title, Create, Campus, ClubFair, Grades],
+    scene: [Title, Create, ClubFair, Register, Campus, Exam, Grades, Vacation],
   });
+  // E2E 점검용(docs/06). 배포 빌드에서는 이 줄이 사라진다.
+  if (import.meta.env.MODE === 'e2e') Object.assign(window, { __g: game });
   // dpr만 바뀌면 resize 이벤트가 오지 않으므로 매 프레임 비교한다.
   game.events.on('step', () => {
     const next = zoom();

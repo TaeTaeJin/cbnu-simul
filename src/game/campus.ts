@@ -1,20 +1,33 @@
 import type Phaser from 'phaser';
-import { drawCampus, drawHero } from './art';
+import { drawScenery, drawWipe } from './rooms';
 import { HEIGHT, WIDTH } from './scale';
+import type { Scenery } from './scenery';
 
-/** 움직이는 캠퍼스 배경을 장면에 깐다. down은 캐릭터의 멘헤라 표시. */
-export function addCampus(scene: Phaser.Scene, down = false, heroX = 300, heroY = 264): void {
+const WIPE_MS = 450;
+let shown: Scenery = 'campus';
+let changedAt = -WIPE_MS;
+
+export const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** 움직이는 배경을 장면에 깐다. 장소가 바뀌면 짧은 픽셀 전환을 넣는다. down은 캐릭터의 멘헤라 표시. */
+export function addCampus(scene: Phaser.Scene, down = false, heroX = 300, heroY = 264, place: Scenery = 'campus'): void {
   const key = 'campus';
   const texture = scene.textures.exists(key)
     ? (scene.textures.get(key) as Phaser.Textures.CanvasTexture)
     : scene.textures.createCanvas(key, WIDTH, HEIGHT)!;
   scene.add.image(0, 0, key).setOrigin(0);
+  if (place !== shown) {
+    shown = place;
+    changedAt = reducedMotion() ? -WIPE_MS : scene.game.loop.time;
+  }
   const draw = (time: number) => {
-    drawCampus(texture.context, time / 1000);
-    drawHero(texture.context, heroX, heroY, time / 1000, down);
+    drawScenery(texture.context, time / 1000, place, down, heroX, heroY);
+    const left = 1 - (time - changedAt) / WIPE_MS;
+    if (left > 0) drawWipe(texture.context, Math.min(1, left));
     texture.refresh();
   };
-  draw(scene.time.now);
+  // scene.time.now는 장면이 도는 동안만 갱신돼 create()에서는 옛 시각이다.
+  draw(scene.game.loop.time);
   scene.events.on('update', draw);
   scene.events.once('shutdown', () => scene.events.off('update', draw));
 }

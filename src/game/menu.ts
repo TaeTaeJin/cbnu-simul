@@ -3,7 +3,7 @@ import type Phaser from 'phaser';
 export const FONT = 'Galmuri11';
 
 export function label(scene: Phaser.Scene, x: number, y: number, text: string, color = '#fff0f2', size = 12, width?: number): Phaser.GameObjects.Text {
-  const wordWrap = width ? { width } : undefined;
+  const wordWrap = width ? { width, useAdvancedWrap: true } : undefined; // 띄어쓰기 없는 긴 과목명
   return scene.add.text(x, y, text, { fontFamily: `${FONT}, sans-serif`, fontSize: `${size}px`, color, lineSpacing: 3, wordWrap });
 }
 
@@ -43,7 +43,7 @@ export function menu(scene: Phaser.Scene, items: MenuItem[], x: number, y: numbe
     const top = y + Math.floor(i / cols) * (h + gap);
     const box = scene.add.rectangle(left, top, w, h, 0x7a2440).setOrigin(0).setInteractive({ useHandCursor: true });
     const prefix = i < 9 ? `${i + 1}. ` : '';
-    const text = label(scene, left + 8, top + h / 2, prefix + item.text).setOrigin(0, 0.5);
+    const text = label(scene, left + 8, top + h / 2, prefix + item.text, '#fff0f2', 12, w - 14).setOrigin(0, 0.5).setLineSpacing(0);
     if (item.enabled === false) {
       box.setAlpha(0.4);
       text.setAlpha(0.4);

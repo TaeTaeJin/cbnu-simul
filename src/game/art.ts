@@ -1,17 +1,17 @@
 // docs/report/index.html 프로토타입의 캠퍼스 그림을 옮긴 임시 그래픽. 2px 격자 (D39).
-type G = CanvasRenderingContext2D;
+export type G = CanvasRenderingContext2D;
 
-function px(g: G, color: string, x: number, y: number, w: number, h: number): void {
+export function px(g: G, color: string, x: number, y: number, w: number, h: number): void {
   g.fillStyle = color;
   g.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, Math.round(w / 2) * 2, Math.round(h / 2) * 2);
 }
 
-const noise = (n: number): number => {
+export const noise = (n: number): number => {
   const s = Math.sin(n * 127.1) * 43758.5;
   return s - Math.floor(s);
 };
 
-function blob(g: G, color: string, x: number, y: number, r: number): void {
+export function blob(g: G, color: string, x: number, y: number, r: number): void {
   for (let j = -r; j < r; j += 2) {
     const w = Math.sqrt(r * r - j * j);
     px(g, color, x - w, y + j, w * 2, 2);
@@ -29,14 +29,16 @@ function tree(g: G, x: number, y: number, s: number, t: number): void {
   [[-10, -100, 10], [-34, -80, 8], [22, -80, 8]].forEach(([a, b, r]) => blob(g, '#ffd0d8', x + a * s - 2 + sway, y + b * s, r * s));
 }
 
-export function drawHero(g: G, x: number, y: number, t: number, down: boolean): void {
+export function drawHero(g: G, x: number, y: number, t: number, down: boolean, sit: 0 | 1 | 2 = 0): void {
   const b = Math.sin(t * 2.4) > 0 ? 0 : 2;
   const eye = down ? '#7a4a9a' : '#2f1a24';
-  px(g, '#0004', x - 14, y + 44, 32, 4);
-  px(g, '#3a2a4a', x - 8, y + 30, 8, 14);
-  px(g, '#3a2a4a', x + 4, y + 30, 8, 14);
-  px(g, '#fff', x - 10, y + 42, 10, 4);
-  px(g, '#fff', x + 4, y + 42, 10, 4);
+  if (sit !== 2) { // 2는 다리가 책상에 가린 자세
+    px(g, '#0004', x - 14, y + 44, 32, 4);
+    px(g, '#3a2a4a', x - 8, y + 30, 8, 14);
+    px(g, '#3a2a4a', x + 4, y + 30, 8, 14);
+    px(g, '#fff', x - 10, y + 42, 10, 4);
+    px(g, '#fff', x + 4, y + 42, 10, 4);
+  }
   px(g, '#b3213f', x - 12, y + 10 + b, 28, 22);
   px(g, '#d9405c', x - 12, y + 10 + b, 8, 22);
   px(g, '#ffe9d8', x - 4, y + 12 + b, 12, 4);
@@ -45,7 +47,7 @@ export function drawHero(g: G, x: number, y: number, t: number, down: boolean): 
   px(g, '#2f1a24', x - 12, y - 10 + b, 6, 12);
   px(g, eye, x - 2, y - 2 + b, 4, down ? 8 : 4);
   px(g, eye, x + 8, y - 2 + b, 4, down ? 8 : 4);
-  px(g, '#4a6fa5', x - 20, y + 12 + b, 8, 18);
+  if (!sit) px(g, '#4a6fa5', x - 20, y + 12 + b, 8, 18);
 }
 
 /** 640×360 캠퍼스. t는 초. */

@@ -1,0 +1,46 @@
+import Phaser from 'phaser';
+import { availableActions } from '../../core';
+import { ELECTIVES } from '../../data/balance';
+import { COURSES, type Course } from '../../data/courses';
+import { addCampus } from '../campus';
+import { label, menu, panel, type MenuItem } from '../menu';
+import { ABILITY, JOB, semesterName } from '../names';
+import { act, type SceneData } from '../play';
+
+const info = (c: Course): string =>
+  `${ABILITY[c.ability]} · ${c.tags.map((t) => JOB[t]).join('/') || '-'} · 난이도 ${c.difficulty}${c.team ? ' · 팀' : ''}`;
+
+export class Register extends Phaser.Scene {
+  constructor() {
+    super('register');
+  }
+
+  create({ state }: SceneData): void {
+    addCampus(this, state.menhera, 60, 250);
+    const actions = availableActions(state);
+    const done = actions.some((a) => a.type === 'next');
+    const credits = state.courses.reduce((sum, p) => sum + COURSES[p.course].credits, 0);
+
+    panel(this, 8, 8, 624, 138);
+    label(this, 16, 16, `${semesterName(state.semester)} 수강신청`, '#ffd94f', 24);
+    label(this, 624, 20, `${credits} / ${ELECTIVES.maxCredits}학점`, '#ffd94f').setOrigin(1, 0);
+    label(this, 624, 36, done ? '전선을 고르고 신청 완료' : '전선을 더 골라야 합니다', '#ffc4cf').setOrigin(1, 0);
+    const fixed = state.courses.map((p) => COURSES[p.course]).filter((c) => c.kind !== 'elec');
+    fixed.forEach((c, i) => {
+      label(this, 16, 52 + i * 15, `${c.kind === 'req' ? '전필' : '교양'}  ${c.name}`);
+      if (c.kind === 'req') label(this, 624, 52 + i * 15, info(c)).setOrigin(1, 0);
+    });
+
+    const items: MenuItem[] = COURSES.flatMap((c, course) => {
+      if (c.semester !== state.semester || c.kind !== 'elec') return [];
+      const taken = state.courses.some((p) => p.course === course);
+      return [{
+        text: `${taken ? '✓ ' : ''}${c.name}\n${info(c)}`,
+        enabled: actions.some((a) => a.type === 'toggleElective' && a.course === course),
+        run: () => act(this, state, { type: 'toggleElective', course }),
+      }];
+    });
+    items.push({ text: '신청 완료', enabled: done, run: () => act(this, state, { type: 'next' }) });
+    menu(this, items, 8, 150, 310, 48, 2);
+  }
+}
