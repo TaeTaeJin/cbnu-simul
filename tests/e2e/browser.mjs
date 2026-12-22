@@ -7,7 +7,7 @@ import { chromium } from 'playwright-core';
 import { build } from 'vite';
 import { CACHE, ROOT, decide, finished } from './policy.mjs';
 import { SEED } from './routes.mjs';
-import { NOT_ACTIONS, SUBMENUS, actionKey, buttonPath, matches } from './ui.mjs';
+import { BROWSE, BROWSE_NEXT, NOT_ACTIONS, SUBMENUS, actionKey, buttonPath, matches } from './ui.mjs';
 
 const SAVE = 'cbnu_save';
 const newest = (dir, pick) => (existsSync(dir) ? readdirSync(dir).filter((n) => pick.test(n)).sort().reverse().map((n) => join(dir, n)) : []);
@@ -59,7 +59,7 @@ function readScene() {
 
 class Player {
   constructor(page, core, mouse, onView) {
-    Object.assign(this, { page, core, mouse, onView, clicks: 0 });
+    Object.assign(this, { page, core, mouse, onView, clicks: 0, tutorials: 0, guide: false });
   }
   async read() {
     const handle = await this.page.waitForFunction(readScene);
@@ -83,7 +83,14 @@ class Player {
       await this.page.keyboard.press('Enter');
     }
     this.clicks += 1;
-    return this.read();
+    await this.read();
+    // 튜토리얼(D71)은 첫 행동 턴에 저절로 뜬다. guide면 끝까지 넘기고 아니면 건너뛴다
+    if (this.view.scene === 'tutorial') {
+      const last = this.view.buttons.some((b) => matches(b.text, '시작하기'));
+      this.tutorials += last || !this.guide ? 1 : 0;
+      return this.press(!this.guide ? '건너뛰기' : last ? '시작하기' : '다음');
+    }
+    return this.view;
   }
   async toRoot() {
     while (this.view.scene === 'campus' && this.view.sub) await this.press('돌아가기');
@@ -92,6 +99,7 @@ class Player {
     const isOffer = action.type === 'acceptOffer' || action.type === 'declineOffer';
     const path = buttonPath(this.core, action, state);
     if (isOffer && this.view.sub === 'offer') path.shift();
+    else if (this.view.sub === 'browse' && state.phase === 'semesterStart') path.splice(0, 1, ...(action.type === 'next' ? [BROWSE_NEXT] : []));
     else await this.toRoot();
     for (const label of path) await this.press(label);
   }
@@ -101,7 +109,10 @@ class Player {
     const { scene, buttons } = this.view;
     for (const label of buttons.filter((b) => b.on).map((b) => b.text.split('\n')[0])) {
       if (NOT_ACTIONS.some((n) => matches(label, n))) continue;
-      if (scene === 'campus' && SUBMENUS.some((m) => matches(label, m)) && trail.length < 2 && !(trail[0] && matches(trail[0], '동아리'))) {
+      if (scene === 'clubFair' && BROWSE.some((m) => matches(label, m))) {
+        await this.press(label);
+        found.push(...(await this.enabledPaths([label])).filter((p) => !matches(p[1], BROWSE_NEXT)));
+      } else if (scene === 'campus' && SUBMENUS.some((m) => matches(label, m)) && trail.length < 2 && !(trail[0] && matches(trail[0], '동아리'))) {
         await this.press(label);
         found.push(...(await this.enabledPaths([...trail, label])));
         await this.press('돌아가기');
@@ -141,6 +152,7 @@ async function playRoute(browser, url, core, id, route, covered) {
     };
   }, seed);
   const player = new Player(page, core, o.mouse, (view) => view.clipped.forEach((t) => result.clipped.add(`${view.scene}/${view.sub} ${t}`)));
+  player.guide = id === 'R01';
   let state = core.newGame(seed);
   const compare = (where) => {
     result.checks += 1;
@@ -150,6 +162,8 @@ async function playRoute(browser, url, core, id, route, covered) {
     await page.goto(url);
     await player.read();
     await player.press('새 게임');
+    // 인트로(D70): R01은 끝까지 넘겨 보고 나머지는 건너뛴다
+    for (let i = 0; player.view.scene === 'intro' && i < 10; i++) await player.press(id === 'R01' ? '다음' : '건너뛰기');
     compare('새 게임');
     const memo = {};
     let audited = '';
@@ -189,6 +203,7 @@ async function playRoute(browser, url, core, id, route, covered) {
     mkdirSync(resolve(CACHE, 'shots'), { recursive: true });
     await page.screenshot({ path: resolve(CACHE, 'shots', `${id}.png`) }).catch(() => {});
   }
+  if (!result.errors.length && player.tutorials !== 1) result.errors.push(`튜토리얼이 ${player.tutorials}번 나옴(1번이어야 함)`);
   result.clicks = player.clicks;
   result.final = JSON.stringify(state);
   result.clipped = [...result.clipped];

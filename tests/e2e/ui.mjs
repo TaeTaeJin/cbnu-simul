@@ -2,21 +2,31 @@
 // 새 행동이나 화면을 만들면 여기에 추가한다. 빠지면 점검이 "버튼 경로 없음"으로 실패한다.
 const MODE = { direct: '직접', assist: 'AI 보조', delegate: '전적 위임' };
 const NEXT = {
-  create: '입학하기', clubFair: '박람회 나가기', semesterStart: '수강신청하러 가기', register: '신청 완료', turn1: '턴 마치기',
-  turn2: '턴 마치기', midterm: '계속', final: '계속', grades: '방학으로', vacation: '새 학기 시작',
+  create: '입학하기', clubFair: '박람회 나가기', semesterStart: '동아리 유지', register: '신청 완료', turn1: '턴 마치기',
+  turn2: '턴 마치기', midterm: '계속', final: '계속', grades: '방학으로',
 };
 /** Campus에서 하위 메뉴를 여는 버튼 */
-export const SUBMENUS = ['공부', '도서관', '동아리방', '개발·프로젝트', '개발 공부', '개인 프로젝트', '팀 프로젝트', '동아리', '과제', '알바', '휴식·운동', '★ 친구의 제안'];
+export const SUBMENUS = ['공부', '도서관', '동아리방', '개발·프로젝트', '개발 공부', '개인 프로젝트', '팀 프로젝트', '동아리', '과제', '알바', '휴식·운동', '친구의 제안', '턴 마치기'];
+/** 학기 시작에서 동아리 목록을 여는 버튼. 목록에서는 돌아가지 않고 BROWSE_NEXT로 나간다. */
+export const BROWSE = ['동아리 바꾸기', '둘러보기'];
+export const BROWSE_NEXT = '수강신청하러 가기';
 /** 규칙 엔진의 행동이 아닌 버튼 */
-export const NOT_ACTIONS = ['돌아가기', '다시 뽑기'];
+export const NOT_ACTIONS = ['돌아가기', '다시 뽑기', '도움말'];
 
-export function buttonPath({ names, COURSES }, a, s) {
+export function buttonPath({ names, COURSES, assignmentCourse }, a, s) {
   const job = names.JOB[a.job];
   const course = COURSES[a.course]?.name;
   // Campus의 버튼은 띄어쓰기 없는 긴 과목명을 줄여 쓴다(scenes/campus.ts의 buttonName)
   const short = course && (course.includes(' ') ? course : names.shortName(course));
+  // 학기 시작은 유지할지 바꿀지 먼저 묻는다(D77)
+  const joined = s.clubs.dept || s.clubs.central;
+  const browse = s.phase === 'semesterStart' ? [joined ? BROWSE[0] : BROWSE[1]] : [];
   const paths = {
-    next: () => [NEXT[s.phase]],
+    next: () => (s.phase.startsWith('turn') && assignmentCourse(s) !== null && !s.assignmentDone
+      ? ['턴 마치기', '안 내고 마치기']
+      : [s.phase === 'semesterStart' && !joined ? '가입 안 함' : NEXT[s.phase]]),
+    setGender: () => [a.gender === 'f' ? '여자' : '남자'],
+    vacation: () => [names.VACATION_NAME[a.card]],
     focusStudy: () => ['공부', names.PLACE_NAME[a.place], short],
     studyAll: () => ['공부', names.PLACE_NAME[a.place], '전 과목 공부'],
     devStudy: () => ['개발·프로젝트', '개발 공부', job],
@@ -29,11 +39,11 @@ export function buttonPath({ names, COURSES }, a, s) {
     work: () => ['알바', names.WORK_NAME[a.work]],
     caffeine: () => ['카페인'],
     assignment: () => ['과제', MODE[a.mode]],
-    acceptOffer: () => ['★ 친구의 제안', job ?? short],
-    declineOffer: () => ['★ 친구의 제안', '거절하기'],
+    acceptOffer: () => ['친구의 제안', job ?? short],
+    declineOffer: () => ['친구의 제안', '거절하기'],
     toggleElective: () => [course],
-    joinClub: () => [names.CLUB[a.club]],
-    leaveClub: () => [names.CLUB[s.clubs[a.slot]]],
+    joinClub: () => [...browse, names.CLUB[a.club]],
+    leaveClub: () => [...browse, names.CLUB[s.clubs[a.slot]]],
   };
   const path = paths[a.type]?.();
   if (!path || path.some((label) => !label)) throw new Error(`버튼 경로 없음: ${JSON.stringify(a)} (${s.phase}). tests/e2e/ui.mjs에 추가하세요`);

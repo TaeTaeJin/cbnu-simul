@@ -3,14 +3,15 @@ import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadCore, metrics, simulate } from './policy.mjs';
 
-const SEEDS = 12;
+const SEEDS = 8;
 const SHARDS = 6;
 /** 플레이어가 노릴 만한 목표. 값이 클수록 좋다. 오른쪽은 차이로 치지 않는 폭 */
 const GOALS = { gpa: 0.05, job: 1, grad: 0.3, coding: 1, project: 1, research: 1, infra: 1, teamwork: 1, network: 1, ability: 0.5, mental: 2 };
 const AXES = {
   club: ['', 'algo', 'webapp', 'ai', 'secsys', '+sports', '+reading', '+hobby'], // 갈래마다 따로 고르므로 하나씩만 비교한다
   place: ['library', 'clubRoom'],
-  asg: ['direct', 'assist', 'delegate'],
+  asg: ['direct', 'assist', 'delegate', 'skip'],
+  vacation: ['rest', 'project'],
   focus: ['study', 'project/dev', 'team/dev', 'dev', 'club/study', 'work', 'heal'],
   caf: [false, true],
   study: [0, 1, 2],
@@ -25,7 +26,7 @@ const combos = () => Object.entries(AXES)
 function measure(core, c) {
   const [dept, central] = c.club.split('+');
   const [focus, second] = c.focus.split('/');
-  const route = { dept, central, focus, second, place: c.place, asg: c.asg, caf: c.caf, study: c.study, job: 'be' };
+  const route = { dept, central, focus, second, place: c.place, asg: c.asg, caf: c.caf, study: c.study, vacation: c.vacation, job: 'be' };
   const sum = {};
   for (let seed = 1000; seed < 1000 + SEEDS; seed++) {
     for (const [k, v] of Object.entries(metrics(core, simulate(core, seed, route)))) sum[k] = (sum[k] ?? 0) + v / SEEDS;

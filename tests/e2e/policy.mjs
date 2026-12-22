@@ -46,12 +46,14 @@ export function decide({ availableActions, COURSES }, s, r, memo) {
       .sort((a, b) => rank(a) - rank(b));
     if (taken < (s.semester === 1 ? (r.team ? 1 : 0) : 2) && wanted.length) return wanted[0];
   }
+  if (s.phase === 'create' && r.gender && s.gender !== r.gender) return find('setGender', (a) => a.gender === r.gender);
+  if (s.phase === 'vacation') return find('vacation', (a) => a.card === (r.vacation ?? 'rest')) ?? find('vacation');
   if (!s.phase.startsWith('turn')) return find('next');
 
   const low = s.courses.filter((p) => p.readiness !== null).sort((a, b) => a.readiness - b.readiness)[0]?.course;
   const job = (a) => a.job === r.job;
   const study = () => find('focusStudy', (a) => a.course === low && a.place === r.place);
-  if (!s.assignmentDone) {
+  if (!s.assignmentDone && r.asg !== 'skip') {
     const assignment = find('assignment', (a) => a.mode === r.asg) ?? find('assignment', (a) => a.mode === 'delegate');
     if (assignment) return assignment;
   }
