@@ -1,20 +1,22 @@
 // 이름 있는 가상의 동료(D129). 난수를 쓰지 않고 저장에 남는 값으로 정해, 같은 저장이면 같은 사람이 나온다.
-import type { CourseRecord, GameState } from '../core/types';
+import { choiceLog } from '../core';
+import type { ClubId, GameState } from '../core/types';
 import { COURSES } from '../data/courses';
 
 interface Companion {
   name: string;
+  intro: string; // 처음 나올 때의 한 줄 소개
   first: string; // 처음 함께할 때
   again: string; // 다시 만났을 때
   senior: string; // 3~4학년
 }
 
 export const COMPANIONS: Companion[] = [
-  { name: '윤슬', first: '안녕, 회의록은 내가 쓸게!', again: '또 같은 팀이네? 이번에도 정리는 내가.', senior: '발표 자료 틀은 벌써 만들어 놨어.' },
-  { name: '하람', first: '나 코딩 느린데… 대신 끝까지 해.', again: '저번보다 빨라졌어. 진짜야!', senior: '이제 에러 로그는 나한테 가져와.' },
-  { name: '이랑', first: '일단 화면부터 그려 보면 어때?', again: '우리 손발 좀 맞는다?', senior: '졸업하고도 사이드 프로젝트 하자.' },
-  { name: '가온', first: '깃 브랜치부터 나누고 시작하자.', again: '리뷰 남겼어. 커피는 네가 사.', senior: '면접에서 이 프로젝트 얘기 꼭 해.' },
-  { name: '다솜', first: '모르는 건 바로 물어보기, 약속!', again: '밤샘은 그만. 내일 학연산 공대에서 보자.', senior: '벌써 고학년이라니. 끝까지 가 보자.' },
+  { name: '윤슬', intro: '회의록을 도맡는 동기', first: '안녕, 회의록은 내가 쓸게!', again: '또 같은 팀이네? 이번에도 정리는 내가.', senior: '발표 자료 틀은 벌써 만들어 놨어.' },
+  { name: '하람', intro: '느려도 끝까지 하는 동기', first: '나 코딩 느린데… 대신 끝까지 해.', again: '저번보다 빨라졌어. 진짜야!', senior: '이제 에러 로그는 나한테 가져와.' },
+  { name: '이랑', intro: '화면부터 그리는 동기', first: '일단 화면부터 그려 보면 어때?', again: '우리 손발 좀 맞는다?', senior: '졸업하고도 사이드 프로젝트 하자.' },
+  { name: '가온', intro: '깃을 잘 다루는 동기', first: '깃 브랜치부터 나누고 시작하자.', again: '리뷰 남겼어. 커피는 네가 사.', senior: '면접에서 이 프로젝트 얘기 꼭 해.' },
+  { name: '다솜', intro: '질문을 아끼지 않는 동기', first: '모르는 건 바로 물어보기, 약속!', again: '밤샘은 그만. 내일 학연산 공대에서 보자.', senior: '벌써 고학년이라니. 끝까지 가 보자.' },
 ];
 /** 무임승차 팀원도 이름이 있다. 수치는 코어가 정한다 */
 const RIDER = { name: '태평', lines: ['아, 그거 오늘까지였어? 내일 볼게!', '나는 발표 때 맡을게. 아마도.', '미안, 알람을 못 들었어…'] };
@@ -35,21 +37,29 @@ export function companionOf(state: GameState, course: number | null = null): num
   return course === null ? pick(state.seed, state.semester, turnSlot(state), COMPANIONS.length) : courseCompanion(state.seed, course);
 }
 
-/** 지난 학기의 팀 과목에서 함께한 횟수. 기록 순서로 학기를 알 수 없어 과목의 개설 학기를 쓴다 */
-export function meetings(seed: number, history: CourseRecord[]): number[] {
+/** 함께한 횟수: 지난 학기의 팀 과목과 받아들인 친구의 제안 */
+export function meetings(state: GameState): number[] {
   const count = COMPANIONS.map(() => 0);
-  for (const { course } of history) {
-    const c = COURSES[course];
-    if (c.team) count[courseCompanion(seed, course)]++;
+  for (const { course } of state.history) if (COURSES[course].team) count[courseCompanion(state.seed, course)]++;
+  for (const { semester, slot, choices } of choiceLog(state)) {
+    const offers = choices.filter((c) => c.type === 'acceptOffer').length;
+    if (offers) count[pick(state.seed, semester, slot === 'turn1' ? 100 : 101, COMPANIONS.length)] += offers;
   }
   return count;
 }
 
-export function buddyLine(state: GameState, course: number | null): { name: string; line: string } {
+export function buddyLine(state: GameState, course: number | null): { name: string; line: string; intro: string } {
   const who = companionOf(state, course);
-  const { name, first, again, senior } = COMPANIONS[who];
-  const met = meetings(state.seed, state.history)[who];
-  return { name, line: state.semester >= 4 && met ? senior : met ? again : first };
+  const { name, intro, first, again, senior } = COMPANIONS[who];
+  const met = meetings(state)[who];
+  return { name, line: state.semester >= 4 && met ? senior : met ? again : first, intro: met ? '' : intro };
+}
+
+const CLUB_TALK = ['오늘 뒤풀이 갈 거지?', '이번 발표는 같이 준비하자.', '신입 왔대. 인사하러 가자.', '간식 사 왔어. 먹고 해.'];
+/** 동아리 활동의 짧은 대사. 가끔(세 턴에 한 번쯤) 나오고 아니면 null */
+export function clubLine(state: GameState, slot: number): string | null {
+  const roll = pick(state.seed, state.semester, turnSlot(state) * 3 + slot, 3 * CLUB_TALK.length);
+  return roll < CLUB_TALK.length ? `${COMPANIONS[companionOf(state)].name}: "${CLUB_TALK[roll]}"` : null;
 }
 
 export function riderLine(state: GameState, slot: number = turnSlot(state)): { name: string; line: string } {
@@ -57,7 +67,17 @@ export function riderLine(state: GameState, slot: number = turnSlot(state)): { n
 }
 
 export function topCompanion(state: GameState): { name: string; times: number } | null {
-  const count = meetings(state.seed, state.history);
+  const count = meetings(state);
   const times = Math.max(...count);
   return times ? { name: COMPANIONS[count.indexOf(times)].name, times } : null;
+}
+
+/** 활동 횟수가 가장 많은 동아리 */
+export function topClub(state: GameState): { club: ClubId; times: number } | null {
+  const count = new Map<ClubId, number>();
+  for (const { choices } of choiceLog(state)) {
+    for (const c of choices) if (c.type === 'clubActivity') count.set(c.club, (count.get(c.club) ?? 0) + 1);
+  }
+  const top = [...count].sort((a, b) => b[1] - a[1])[0];
+  return top ? { club: top[0], times: top[1] } : null;
 }

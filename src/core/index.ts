@@ -1,7 +1,7 @@
-export { dodgeSpec, eventReadiness } from './battle';
+export { dodgeSpec, eventReadiness, seenThrough } from './battle';
 export {
   assignmentCourse, availableActions, bond, buddyChance, efficiency, isTeamAssignment, moodStage, newGame, reduce,
-  activityBlock, activityNeeds, bossOutlook, creditPlan, creditsOf, reservedAp, vacationBlock, vacationPicksLeft,
+  activityBlock, activityNeeds, bossOutlook, creditPlan, creditsOf, atRisk, eventOptions, reservedAp, vacationBlock, vacationPicksLeft,
 } from './game';
 export { choiceLog } from './log';
 export { addEnding, decodeDex, emptyDex, encodeDex } from './dex';

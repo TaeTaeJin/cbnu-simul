@@ -65,6 +65,13 @@ export interface EventChoice {
   label: string;
   effect: EventEffect;
   check?: { ability: AbilityId; min: number; fail: EventEffect }; // 능력치가 모자라면 effect 대신 fail
+  short?: EventEffect; // AP가 모자라도 고를 수 있고, 그때는 effect 대신 이것
+}
+/** 지금 뜬 카드의 선택지 하나. 화면은 effect를 보여 주고, blocked면 끄고 이유를 적는다 */
+export interface EventOption {
+  effect: EventEffect;
+  blocked: 'money' | 'ap' | null;
+  short: boolean; // AP가 모자라 short 효과가 적용된다
 }
 export interface EventDef {
   id: EventId;
@@ -134,6 +141,7 @@ export interface Battle {
   planUsed: boolean; // 전략을 더 쓸 수 없다
   plans: number; // 전략을 쓴 횟수
   style: SolveStyle; // 이번 회피에 걸린 풀이 방식
+  last: SolveStyle | null; // 직전 턴의 풀이 방식. 전략 턴 뒤에는 null (D135 간파)
   errorBoost: number; // 오답 노트로 쌓은 다음 풀이 가산
   special: SpecialId | null; // 이번 회피에 걸린 전략 효과
   earplugs: number; // 귀마개가 남은 적 턴 수
@@ -283,7 +291,7 @@ export type GameEvent =
   | { type: 'damaged'; amount: number }
   | { type: 'revived'; hp: number } // 기사회생(D128)
   | { type: 'randomEvent'; event: EventId }
-  | { type: 'eventResult'; event: EventId; choice: 0 | 1; success: boolean } // success는 check를 통과했는가
+  | { type: 'eventResult'; event: EventId; choice: 0 | 1; success: boolean; short: boolean } // success는 check 통과, short는 AP가 모자라 short 효과
   | { type: 'battleEnd'; course: number; exam: ExamId; score: number; reason: BattleEndReason } // 저장 시점
   | { type: 'practiceEnd'; score: number; skipped: boolean } // 저장 시점. 성적에는 남지 않는다
   | { type: 'missedAssignment'; course: number }

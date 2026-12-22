@@ -15,17 +15,17 @@ function wall(c: PatternContext, dir: Dir, speed: number, glyph: string, open: (
 
 /** 7 운영체제: 벽이 들어와 가운데쯤에서 붙들고 선다. 다음 벽이 다른 쪽에서 오므로 빠져나갈 순서를 본다. */
 export const deadlockWalls: Pattern = {
-  period: 1.6,
+  period: 0.85,
   spawn: (c) => {
     const dir = dirOf(c, c.beat);
     const span = spanOf(dir, c.box);
-    const at = laneOf(dir, c.pencil, c.box) * span + (c.random() < 0.5 ? -1 : 1) * 40;
+    const at = laneOf(dir, c.pencil, c.box) * span + (c.random() < 0.5 ? -1 : 1) * 54;
     const gap = Math.max(-span + 30, Math.min(span - 30, at));
     const depth = Math.abs(DIR[dir].x) * c.box.w + Math.abs(DIR[dir].y) * c.box.h;
-    const speed = c.speed * 0.8;
+    const speed = c.speed * 0.5;
     const travel = depth * (0.35 + c.random() * 0.3) + 10;
-    return wall(c, dir, speed, '▮', (px) => Math.abs(px - gap) < 40)
-      .map((b) => ({ ...b, stop: { after: travel / speed, hold: 0.55 } }));
+    return wall(c, dir, speed, '▮', (px) => Math.abs(px - gap) < 46)
+      .map((b) => ({ ...b, stop: { after: travel / speed, hold: 0.4 } }));
   },
 };
 
@@ -33,7 +33,7 @@ const FORK = 0.5; // 탐색 트리의 가지가 벌어지는 각(rad)
 
 /** 8a 인공지능: 뿌리 하나가 둘로, 다시 넷으로 갈라진다. 갈라지기 전에 가지 사이를 고른다. */
 export const searchTree: Pattern = {
-  period: 1.6,
+  period: 0.75,
   spawn: (c) => {
     const dir = dirOf(c, c.beat);
     // 갈라진 뒤 곧게 가는 손주는 뿌리에서 옆으로 SIDE만큼 비켜 간다. 그 손주가 연필을 지나게 겨눈다
@@ -41,7 +41,7 @@ export const searchTree: Pattern = {
     const lane = c.beat % 3 ? clampLane(laneOf(dir, c.pencil, c.box) + (c.random() < 0.5 ? -side : side), 0.95) : c.random() * 1.4 - 0.7;
     const root = entry(dir, lane, c.box, c.speed * 0.8, '○');
     const depth = Math.abs(DIR[dir].x) * c.box.w + Math.abs(DIR[dir].y) * c.box.h;
-    return [{ ...root, split: { after: (depth * 0.18 + 10) / (c.speed * 0.8), angles: [-FORK, FORK], keep: 1 } }];
+    return [{ ...root, split: { after: (depth * 0.18 + 10) / (c.speed * 0.8), angles: [-FORK, FORK], keep: c.beat % 2 ? 0 : 1 } }];
   },
 };
 

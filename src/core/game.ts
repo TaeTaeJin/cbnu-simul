@@ -18,7 +18,7 @@ import { next } from './rng';
 import { changeMental, gainExp } from './stats';
 import type {
   AbilityId, Action, AssignmentMode, ClubId, ClubSlot, CourseProgress, ExpId, GameEvent, GameState, ItemId, JobId, Phase,
-  Place, ActivityId, EventEffect, Season, CompanySize, LabId, CreditPlan, EndingId, MethodId, ShopItemId, VacationBlock, VacationId, WorkId,
+  Place, ActivityId, EventEffect, EventOption, Season, CompanySize, LabId, CreditPlan, EndingId, MethodId, ShopItemId, VacationBlock, VacationId, WorkId,
 } from './types';
 
 export const ABILITIES: AbilityId[] = ['ps', 'log', 'lrn', 'com', 'soc', 'cre', 'foc', 'sta'];
@@ -275,11 +275,20 @@ export function availableActions(s: GameState): Action[] {
   return actions;
 }
 
-/** 낼 머니가 없는 선택지는 뺀다. 카드마다 다른 하나는 머니가 들지 않는다 */
+/** 지금 뜬 카드의 두 선택지. 카드가 없으면 빈 배열. 어느 상태에서도 하나는 막히지 않는다 */
+export function eventOptions(s: GameState): EventOption[] {
+  const card = EVENTS.find((e) => e.id === s.event);
+  return (card?.choices ?? []).map((c): EventOption => {
+    const lacksAp = s.ap + (c.effect.ap ?? 0) < 0;
+    const short = lacksAp && !!c.short;
+    const effect = short ? c.short! : c.effect;
+    return { effect, short, blocked: s.money + (effect.money ?? 0) < 0 ? 'money' : lacksAp && !short ? 'ap' : null };
+  });
+}
+
 function eventChoices(s: GameState): Action[] {
-  const { choices } = EVENTS.find((e) => e.id === s.event)!;
-  return ([0, 1] as const).filter((i) => s.money + (choices[i].effect.money ?? 0) >= 0)
-    .map((choice): Action => ({ type: 'event', choice }));
+  const options = eventOptions(s);
+  return ([0, 1] as const).filter((i) => !options[i].blocked).map((choice): Action => ({ type: 'event', choice }));
 }
 
 /** 공고에 지금 참여할 수 없는 이유. 참여할 수 있으면 null */
@@ -723,11 +732,12 @@ function apply(s: GameState, action: Action, events: GameEvent[]) {
 
 function chooseEvent(s: GameState, choice: 0 | 1, events: GameEvent[]) {
   const id = s.event!;
-  const { effect, check } = EVENTS.find((e) => e.id === id)!.choices[choice];
+  const { check } = EVENTS.find((e) => e.id === id)!.choices[choice];
+  const { effect, short } = eventOptions(s)[choice];
   const success = !check || s.abilities[check.ability] >= check.min;
   applyEffect(s, success ? effect : check!.fail);
   s.event = null;
-  events.push({ type: 'eventResult', event: id, choice, success });
+  events.push({ type: 'eventResult', event: id, choice, success, short });
 }
 
 function applyEffect(s: GameState, e: EventEffect) {
@@ -1182,13 +1192,34 @@ export function startBattle(s: GameState) {
   s.battle = createBattle(s, assignedIn(s, s.phase === 'midterm' ? 'turn1' : 'turn2'));
 }
 
-function enterGrades(s: GameState) {
+/** 과제를 안 낸 과목은 낸 과목의 평균 (D42) */
+function assignmentAverage(s: GameState): number | null {
   const scores = s.courses.flatMap((p) => (p.assignment === null ? [] : [p.assignment]));
-  const average = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
+  return scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
+}
+const courseTotal = (prep: number, assignment: number, midterm: number, final: number) =>
+  0.3 * prep + 0.2 * assignment + 0.25 * midterm + 0.25 * final; // D19, D42
+
+/**
+ * 이대로면 F가 될 수강 과목의 COURSES index (D138). 중간 점수가 나온 뒤의 행동 턴부터 답한다.
+ * 기말과 평소 점수는 지금 준비도, 아직 낸 과제가 없으면 과제도 지금 준비도로 어림한다.
+ */
+export function atRisk(s: GameState): number[] {
+  if (s.phase !== 'turn2') return [];
+  const average = assignmentAverage(s);
+  return s.courses.filter((p) => {
+    if (p.readiness === null || p.midterm === null) return false;
+    const total = courseTotal(p.readiness, p.assignment ?? average ?? p.readiness, p.midterm, p.readiness);
+    return gradePoint(p.blank ? Math.min(total, BATTLE.blankCap) : total) === 0;
+  }).map((p) => p.course);
+}
+
+function enterGrades(s: GameState) {
+  const average = assignmentAverage(s) ?? 0;
   for (const p of s.courses) {
     const total = p.readiness === null
       ? null
-      : 0.3 * p.prep + 0.2 * (p.assignment ?? average) + 0.25 * p.midterm! + 0.25 * p.final!; // D19, D42
+      : courseTotal(p.prep, p.assignment ?? average, p.midterm!, p.final!);
     let score = total !== null && p.blank ? Math.min(total, BATTLE.blankCap) : total;
     if (p.retake) {
       // 재수강은 옛 줄을 바꾼다(D109). 최고 B+

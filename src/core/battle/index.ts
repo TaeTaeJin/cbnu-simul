@@ -1,6 +1,6 @@
 // 보스전 (D63~D66, D82~D86). 진행 중에는 battle만 바꾸고, 멘탈·소지품·족보·state.rng는 끝날 때 한 번에 반영한다.
 // 그래서 진입 시점의 저장으로 같은 보스전을 다시 만들 수 있다.
-import { BATTLE, BUDDY, CHEATSHEET, EVENT_REWARD, MATCHUP, MOMENTUM, SHOP, STYLES } from '../../data/balance';
+import { BATTLE, BUDDY, CHEATSHEET, EVENT_REWARD, MATCHUP, MOMENTUM, SEEN, SHOP, STYLES } from '../../data/balance';
 import { ACTIVITIES } from '../../data/activities';
 import { METHODS } from '../../data/methods';
 import { assignmentPenalty, crunch } from '../method';
@@ -12,7 +12,7 @@ import { COURSES, type Course } from '../../data/courses';
 import { next } from '../rng';
 import { changeMental, gainExp } from '../stats';
 import type {
-  Action, Battle, BattleCommand, BattleEndReason, EventBossId, MethodId, CourseProgress, BattleItemId, DodgeSpec, ExamId, GameEvent, GameState,
+  Action, Battle, BattleCommand, SolveStyle, BattleEndReason, EventBossId, MethodId, CourseProgress, BattleItemId, DodgeSpec, ExamId, GameEvent, GameState,
 } from '../types';
 
 const clamp = (x: number, min: number, max: number) => Math.min(max, Math.max(min, x));
@@ -54,7 +54,7 @@ function open(s: GameState, boss: number, course: number, exam: ExamId, readines
     planUsed: false,
     plans: 0,
     revived: false,
-    style: 'solve',
+    style: 'solve', last: null,
     errorBoost: 0,
     special: null,
     earplugs: 0,
@@ -99,7 +99,7 @@ function practiceBattle(s: GameState): Battle | null {
     boss: PRACTICE.boss, course: p.course, exam: 'final', turn: 1, step: 'command',
     bossHp: BATTLE.bossHp, hp: 100, startHp: 100, readiness: round(p.readiness!), cheatsheet: false,
     rng: next((s.rng ^ 0x5eed) >>> 0)[1], seed: 0, directions: 1, shards: 0, boost: 1, planUsed: false,
-    plans: 0, revived: false, style: 'solve', errorBoost: 0, special: null, earplugs: 0, used: [], practice: true,
+    plans: 0, revived: false, style: 'solve', last: null, errorBoost: 0, special: null, earplugs: 0, used: [], practice: true,
   };
 }
 
@@ -173,6 +173,12 @@ function random(b: Battle): number {
   return value;
 }
 
+/** 이 방식으로 풀면 간파되어 피해가 줄어드는가 (D135). 명령 화면이 표시한다 */
+export function seenThrough(s: GameState, command: SolveStyle): boolean {
+  const b = s.battle;
+  return !!b && !b.practice && s.semester >= SEEN.from && b.last === command;
+}
+
 export function battleCommand(s: GameState, command: BattleCommand, events: GameEvent[]) {
   const b = s.battle!;
   if (command === 'giveUp') return finish(s, 'blank', events);
@@ -186,6 +192,8 @@ export function battleCommand(s: GameState, command: BattleCommand, events: Game
   // 조각 보너스는 풀이와 전략 어느 쪽에도 붙고 그때 없어진다. 배수가 겹치면 곱한다(D82)
   damage *= 1 + b.shards * BATTLE.shard.bonus;
   b.shards = 0;
+  if (command !== 'plan' && seenThrough(s, command)) damage *= SEEN.damage;
+  b.last = command === 'plan' ? null : command; // 전략 턴은 이어짐을 끊는다
   b.style = command === 'plan' ? 'solve' : command;
   const favored = command !== 'plan' && command === boss.favors;
   damage *= (favored ? MATCHUP.favored[b.style] : STYLES[b.style].damage) * MATCHUP.scale;

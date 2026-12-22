@@ -54,7 +54,7 @@ export class Vacation extends Phaser.Scene {
         text: `${VACATION_NAME[card]}${cost ? `  머니-${cost}` : ''}${why}\n${change}`,
         help: `${season}방학 동안 ${VACATION_NAME[card]}.\n${change}${cost ? ` · 머니-${cost}` : ''}`,
         enabled: block === null,
-        run: () => act(this, state, { type: 'vacation', card }),
+        run: () => act(this, state, { type: 'vacation', card }, { message, banner }),
       };
     });
     // 고를 수 있는 카드가 하나도 없을 때만 넘어간다

@@ -15,7 +15,8 @@ export const WARN = 0.45; // 물결이 시작되고 탄이 나오기까지
 const EDGE = 8; // 연필이 갈 수 있는 상자 안쪽 여백
 const SHARD_MARGIN = 12;
 const TAIL = 0.7; // 마지막에는 새 탄과 조각이 나오지 않는다
-export const PREVIEW = 0.5; // 손으로 추적은 이 시간 앞까지의 탄을 미리 만든다
+export const PREVIEW = 0.5; // 발사는 이 시간 앞에서 만든다. 겨냥이 낡지 않고, 손으로 추적은 그만큼 미리 본다
+export const SAFE_BIRTH = 36; // 상자 안에서 생기는 탄은 연필에서 이만큼 떨어진 것만 나온다
 // 스치기·지우개(D128)
 export const GRAZE = { distance: HIT_DISTANCE + 9, perShard: 5, spark: 0.25 };
 export const ERASE_RADIUS = 44;
@@ -160,20 +161,11 @@ export function createDodge(spec: DodgeSpec): Dodge {
   return d;
 }
 
-/** 다음 발사를 미리 만든다. 겨냥하는 탄은 만든 때의 연필 위치를 쓴다. 물결이 바뀌면 예고 시간만큼 쉰다. */
+/** 곧 나올 발사를 만든다. 겨냥하는 탄은 만든 때(PREVIEW초 앞)의 연필 위치를 쓴다. 물결이 바뀌면 예고 시간만큼 쉰다. */
 function prepare(d: Dodge): void {
   const { spec } = d;
-  while (d.cursor && (!d.pending.length || (spec.preview && d.cursor.at <= d.t + PREVIEW))) {
-    let { at, wave, beat } = d.cursor;
-    if (at >= (wave + 1) * WAVE && wave < 2) {
-      wave++;
-      at = wave * WAVE + WARN;
-      beat = 0;
-      if (spec.preview && d.pending.length && at > d.t + PREVIEW) {
-        d.cursor = { at, wave, beat };
-        return;
-      }
-    }
+  while (d.cursor && d.cursor.at <= d.t + PREVIEW) {
+    const { at, wave, beat } = d.cursor;
     if (at >= spec.durationMs / 1000 - TAIL) {
       d.cursor = null;
       return;
@@ -184,7 +176,11 @@ function prepare(d: Dodge): void {
       calm: spec.calm === true,
     });
     d.pending.push({ at, bullets });
-    d.cursor = { at: at + PATTERNS[spec.pattern].period / spec.bulletRate, wave, beat: beat + 1 };
+    const next = at + PATTERNS[spec.pattern].period / spec.bulletRate;
+    // 물결이 끝나면 바로 다음 물결의 첫 발사로 옮긴다. 그래야 그 발사도 PREVIEW초 앞에서 만든다
+    d.cursor = next >= (wave + 1) * WAVE && wave < 2
+      ? { at: (wave + 1) * WAVE + WARN, wave: wave + 1, beat: 0 }
+      : { at: next, wave, beat: beat + 1 };
   }
 }
 
@@ -304,7 +300,10 @@ export function step(d: Dodge, input: Vec): void {
   d.invincible = Math.max(0, d.invincible - DT);
 
   const end = spec.durationMs / 1000;
-  if (d.pending.length && d.t >= d.pending[0].at) d.bullets.push(...d.pending.shift()!.bullets);
+  if (d.pending.length && d.t >= d.pending[0].at) {
+    d.bullets.push(...d.pending.shift()!.bullets.filter((b) => b.x < 0 || b.x > w || b.y < 0 || b.y > h
+      || Math.hypot(b.x - d.pencil.x, b.y - d.pencil.y) >= SAFE_BIRTH));
+  }
   prepare(d);
 
   const born: Bullet[] = [];

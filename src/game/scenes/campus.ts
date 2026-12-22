@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import {
-  assignmentCourse, availableActions, buddyChance, creditsOf, isTeamAssignment, moodStage,
-} from '../../core';
+  assignmentCourse, availableActions, buddyChance, creditsOf, isTeamAssignment, moodStage, atRisk } from '../../core';
 import type {
   Action, AssignmentMode, ClubSlot, GameState, Place, ShopItemId, WorkId,
 } from '../../core/types';
@@ -13,6 +12,7 @@ import { COURSES } from '../../data/courses';
 import { blocked } from '../blocked';
 import { addCampus } from '../campus';
 import { COMPANIONS, companionOf } from '../companions';
+import { ROUND_TIPS, SHOP_SHORT } from '../help';
 import { eventCard } from '../eventCard';
 import { CLIP, drawClip } from '../clips';
 import { POINT } from '../cursor';
@@ -235,7 +235,7 @@ export class Campus extends Phaser.Scene {
         const owned = id !== 'meal' && id !== 'lecture' && state.items.includes(id);
         const why = can ? '' : owned ? ' (보유)' : (id === 'meal' || id === 'lecture') && state.bought[id] ? ' (이번 턴 구입)' : ' (머니 부족)';
         return {
-          text: `${name}\n머니-${price}${why}`,
+          text: `${name}\n머니-${price} · ${why.replace(/[ ]?[()]/g, '') || SHOP_SHORT[id]}`, // 효과나 못 사는 이유
           help: ITEM_HELP[id],
           enabled: can,
           run: id === 'lecture' ? open('lecture') : run({ type: 'buy', item: id }),
@@ -257,6 +257,7 @@ export class Campus extends Phaser.Scene {
           `멘탈이 ${GAUGE.menhera} 이하면 스트레스 과부하, 피로는 ${GAUGE.fatigue.join('·')}부터 효율이 떨어집니다.`,
           '설명의 수치는 기본값이며 피로와 성향에 따라 달라집니다.',
           '숫자키·방향키+Enter 고르기 · i 수치 설명 · Tab 일정 · C 능력치 · F 전체 화면 · Esc 뒤로',
+          ...(state.semester >= 4 ? [ROUND_TIPS] : []),
         ].join('\n'),
         items: [{
           text: '보스전 안내',
@@ -423,6 +424,11 @@ export class Campus extends Phaser.Scene {
     }
     const mock = state.semester === 0 && state.phase === 'turn2' && !state.mockDone;
     lines.push([`□ 턴이 끝나면 ${state.phase === 'turn1' ? '중간고사' : mock ? '모의시험 → 기말고사' : '기말고사'}`, '#fff0f2', `${VALUE_HELP.readiness}\n${softNote(state.semester)}`]);
+    const risk = atRisk(state).map((c) => shortName(COURSES[c].name));
+    if (risk.length) {
+      lines.push([`⚠ 이대로면 F: ${risk[0]}${risk.length > 1 ? ` 외 ${risk.length - 1}` : ''}`, '#ff6b7a',
+        `지금 준비도로 보면 F가 될 과목:\n${risk.join(', ')}`]);
+    }
     if (state.offer) {
       lines.push([`★ 친구의 제안: ${state.offer === 'teamProject' ? '팀 프로젝트' : '스터디'}`, '#ffd94f', ACTION_HELP.offerMenu]);
     }

@@ -36,21 +36,21 @@ export const questionBarrage: Pattern = {
     const bullets = [entry(dirOf(c, 0), sweep, c.box, c.speed * 0.85, '?')];
     // 방향이 하나뿐이면 맞은편 줄기가 길을 막으므로 뺀다
     if (c.beat % 5 === 0 && c.dirs[1] !== undefined) bullets.push(entry(dirOf(c, 1), -sweep, c.box, c.speed * 0.8, '?'));
-    if (c.beat % 14 === 7) bullets.push({ ...aimed(c, dirOf(c, 1), laneOf(dirOf(c, 1), c.pencil, c.box), c.speed * 1.2, '!'), red: true });
+    if (c.beat % 9 === 4) bullets.push({ ...aimed(c, dirOf(c, 1), laneOf(dirOf(c, 1), c.pencil, c.box), c.speed * 1.2, '!'), red: true });
     return bullets;
   },
 };
 
 /** 13 캡스톤Ⅱ 시연: 오류 창이 떨어져 멈춘 뒤 터진다. 터지는 자리에서 비켜 선다. */
 export const errorFall: Pattern = {
-  period: 1.45,
+  period: 0.9,
   spawn: (c) => {
     const dir = dirOf(c, c.beat);
     const lane = c.beat % 2 ? clampLane(laneOf(dir, c.pencil, c.box)) : c.random() * 1.6 - 0.8;
-    const box = entry(dir, lane, c.box, c.speed, 'ERR');
+    const box = entry(dir, lane, c.box, c.speed * 0.75, 'ERR');
     const depth = Math.abs(DIR[dir].x) * c.box.w + Math.abs(DIR[dir].y) * c.box.h;
-    const after = (depth * (0.3 + c.random() * 0.45) + 10) / c.speed;
-    const count = 3;
+    const after = (depth * (0.3 + c.random() * 0.45) + 10) / (c.speed * 0.75);
+    const count = 2;
     return [{
       ...box, red: true,
       stop: { after, hold: 0.6 },
@@ -61,7 +61,7 @@ export const errorFall: Pattern = {
 
 /** 14 졸업작품전시회: 관람객 줄이 일렁이며 지나간다. 빈자리가 부드럽게 옮겨 가므로 따라간다. */
 export const audienceWaves: Pattern = {
-  period: 1.33,
+  period: 0.85,
   spawn: (c) => {
     const dir = dirOf(c, c.wave);
     const span = spanOf(dir, c.box);
@@ -69,7 +69,7 @@ export const audienceWaves: Pattern = {
     const gap = Math.sin(c.t * 1.5 + c.memory.phase) * 0.6 * span;
     const count = Math.ceil((span * 2) / 12) + 1;
     return Array.from({ length: count }, (_, i) => -1 + (2 * i) / (count - 1))
-      .filter((lane) => Math.abs(lane * span - gap) >= 30)
+      .filter((lane) => Math.abs(lane * span - gap) >= 42)
       .map((lane) => ({ ...entry(dir, lane, c.box, c.speed * 0.8, '●'), wave: { amp: 0, freq: 0, age: 0 }, surge: { amp: 0.25, freq: 7, age: lane * 1.4 } }));
   },
 };
@@ -90,7 +90,7 @@ export const hackathonRush: Pattern = {
 
 /** 공모전: 심사위원의 점수판이 연필을 둘러싸고 잠깐 섰다가 조여 온다. 열린 쪽으로 나간다. */
 export const contestBoard: Pattern = {
-  period: 1.7,
+  period: 0.85,
   spawn: (c) => {
     const radius = 72;
     const open = c.random() * Math.PI * 2;

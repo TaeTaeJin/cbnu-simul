@@ -93,7 +93,10 @@ Action: { type: 'battle', command: 'solve' | 'rush' | 'check' | 'plan' | 'giveUp
 Event:  attack { command, damage } | damaged { amount } | revived { hp }
       | battleEnd { course, exam, score, reason: 'cleared' | 'turns' | 'down' | 'blank' }  // 화면은 여기서 저장
       | practiceEnd | momentum | stageEnd { round, score, pass } | retry { size }
-      | randomEvent { event } | eventResult { event, choice, success }
+      | randomEvent { event } | eventResult { event, choice, success, short }
+seenThrough(state, style): boolean; // 간파(D135)
+atRisk(state): number[];             // 이대로면 F인 수강 과목(D138)
+eventOptions(state): { effect, blocked: 'money' | 'ap' | null, short }[]; // 카드 선택지
 dodgeSpec(state): DodgeSpec | null; // 회피 단계에서만
 
 interface DodgeSpec {

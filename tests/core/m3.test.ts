@@ -97,7 +97,7 @@ describe('보스전 흐름 (D82, D83)', () => {
 
   test('보스 HP를 다 깎으면 회피 없이 끝나고 100점', () => {
     const s = midterm(2, { abilities: { ...newGame(1).abilities, ps: 20 } });
-    const { state, events } = reduce({ ...s, battle: { ...s.battle!, bossHp: 10 } }, solve);
+    const { state, events } = reduce({ ...s, battle: { ...s.battle!, bossHp: 5 } }, solve);
     expect(state.battle).toBeNull();
     expect(course(state, 'data_structures').midterm).toBe(100);
     expect(events.find((e) => e.type === 'battleEnd')).toMatchObject({ reason: 'cleared', score: 100 });

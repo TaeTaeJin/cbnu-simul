@@ -24,12 +24,12 @@ export const DODGE_HINT = '빨간 화살표 쪽에서 탄이 옵니다';
 /** 풀이 방식(D110)의 설명. 수치는 data의 STYLES에서 온다. */
 export const STYLE_NAME = { solve: '풀이', rush: '몰아 풀기', check: '검토' } as const;
 
-/** 보스전의 말투(D130). 발표, 대회, 면접은 시험 말투를 쓰지 않는다 */
+/** 보스전의 말투(D130, D139). 발표, 대회, 면접은 시험 말투를 쓰지 않는다 */
 export const TONE = {
-  exam: { paper: '답안지', ask: '문제를 어떻게 풀까?', quit: '백지 제출', quitAsk: '정말 백지를 낼까요?', timeUp: '시험 시간이 끝났다.', down: '멘탈이 바닥나 답안을 멈췄다.', cleared: '문제를 모두 풀었다!' },
-  talk: { paper: '노트', ask: '어떻게 발표할까?', quit: '발표 포기', quitAsk: '정말 발표를 포기할까요?', timeUp: '발표 시간이 끝났다.', down: '멘탈이 바닥나 발표를 멈췄다.', cleared: '질문에 모두 답했다!' },
-  contest: { paper: '작업 노트', ask: '어떻게 승부할까?', quit: '기권', quitAsk: '정말 기권할까요?', timeUp: '대회 시간이 끝났다.', down: '멘탈이 바닥나 작업을 멈췄다.', cleared: '완벽하게 해냈다!' },
-  interview: { paper: '노트', ask: '어떻게 답할까?', quit: '면접 포기', quitAsk: '정말 면접을 포기할까요?', timeUp: '면접 시간이 끝났다.', down: '멘탈이 바닥나 말을 잇지 못했다.', cleared: '모든 질문에 답했다!' },
+  exam: { paper: '답안지', ask: '문제를 어떻게 풀까?', quit: '백지 제출', quitAsk: '정말 백지를 낼까요?', timeUp: '시험 시간이 끝났다.', down: '멘탈이 바닥나 답안을 멈췄다.', cleared: '문제를 모두 풀었다!', styles: STYLE_NAME },
+  talk: { paper: '노트', ask: '어떻게 발표할까?', quit: '발표 포기', quitAsk: '정말 발표를 포기할까요?', timeUp: '발표 시간이 끝났다.', down: '멘탈이 바닥나 발표를 멈췄다.', cleared: '질문에 모두 답했다!', styles: { solve: '차근차근 설명', rush: '밀어붙이기', check: '되짚기' } },
+  contest: { paper: '작업 노트', ask: '어떻게 승부할까?', quit: '기권', quitAsk: '정말 기권할까요?', timeUp: '대회 시간이 끝났다.', down: '멘탈이 바닥나 작업을 멈췄다.', cleared: '완벽하게 해냈다!', styles: { solve: '정석으로', rush: '밤새 몰기', check: '점검하기' } },
+  interview: { paper: '노트', ask: '어떻게 답할까?', quit: '면접 포기', quitAsk: '정말 면접을 포기할까요?', timeUp: '면접 시간이 끝났다.', down: '멘탈이 바닥나 말을 잇지 못했다.', cleared: '모든 질문에 답했다!', styles: { solve: '차분히 답하기', rush: '몰아붙이기', check: '되짚기' } },
 };
 
 export function toneOf({ course, event, round }: { course: string; event?: string; round?: string }): keyof typeof TONE {

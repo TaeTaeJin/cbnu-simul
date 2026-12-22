@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { availableActions, dodgeSpec, gradTotal, reduce } from '../../core';
+import { availableActions, dodgeSpec, gradTotal, reduce, seenThrough } from '../../core';
 import type { Action, Battle as Fight, GameState, SolveStyle } from '../../core/types';
-import { BATTLE, MATCHUP, SHOP, STYLES } from '../../data/balance';
+import { BATTLE, MATCHUP, SEEN, SHOP, STYLES } from '../../data/balance';
 import { BOSSES, PLAN, PRACTICE, SPECIALS } from '../../data/bosses';
 import { COURSES } from '../../data/courses';
 import { GRAD } from '../../data/final';
@@ -170,16 +170,18 @@ export class Battle extends Phaser.Scene {
       // 전략 뒤의 배율은 코어에 물어본다
       const boost = canPlan ? reduce(state, { type: 'battle', command: 'plan' }).state.battle?.boost : undefined;
       // 풀이 방식(D110)은 코어가 열어 준 것만 보인다
+      const names = TONE[toneOf(boss)].styles;
       const styles = (Object.keys(STYLE_NAME) as SolveStyle[])
         .filter((style) => actions.some((x) => x.type === 'battle' && x.command === style));
       buttons = [
         ...styles.map((style): MenuItem => {
           const amount = estimate(state, style);
           const match = style === boss.favors ? '▲잘 먹힘' : style === boss.resists ? '▼안 먹힘' : '';
-          const mark = match ? `${match[0]} ` : '';
+          const seen = seenThrough(state, style);
+          const mark = [match ? match[0] : '', seen ? '간파' : ''].filter(Boolean).join(' ');
           return {
-            text: style === 'solve' && bonus ? `풀이: 약 ${amount} 피해\n${mark}${bonus}` : `${STYLE_NAME[style]}\n약 ${amount} 피해${match ? ` ${match}` : ''}`, // 버튼은 두 줄까지
-            help: [styleHelp(style), style === boss.favors ? `▲ 이 문제에 잘 먹힙니다. 피해 ${percent(MATCHUP.favored[style] / STYLES[style].damage)}`
+            text: style === 'solve' && bonus ? `${names.solve}: 약 ${amount} 피해\n${mark ? `${mark} ` : ''}${bonus}` : `${names[style]}\n약 ${amount} 피해${seen ? ` ${mark}` : match ? ` ${match}` : ''}`, // 버튼은 두 줄까지
+            help: [styleHelp(style), seen ? `간파: 직전과 같은 방식이라 피해 ${percent(SEEN.damage)}` : '', style === boss.favors ? `▲ 이 문제에 잘 먹힙니다. 피해 ${percent(MATCHUP.favored[style] / STYLES[style].damage)}`
               : style === boss.resists ? `▼ 이 문제에는 안 먹힙니다. 피해 ${percent(MATCHUP.resisted)}` : ''].filter(Boolean).join('\n'),
             run: () => this.command({ type: 'battle', command: style }),
           };

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { availableActions, decodeSave, encodeSave, newGame, reduce } from '../../src/core';
+import { availableActions, decodeSave, encodeSave, eventOptions, newGame, reduce } from '../../src/core';
 import { checksum } from '../../src/core/save';
 import { BOSSES } from '../../src/data/bosses';
 import { COURSES } from '../../src/data/courses';
@@ -62,6 +62,28 @@ describe('랜덤 이벤트 (D131)', () => {
     expect(availableActions(card('laptop', { money: 10 }))).toEqual([{ type: 'event', choice: 1 }]);
   });
 
+  test('모든 카드는 AP와 머니가 없어도 고를 것이 있고, AP를 내는 선택이 공짜가 되지 않는다', () => {
+    for (const e of EVENTS) {
+      for (const ap of [0, 1, 2, 6]) {
+        for (const money of [0, 100]) {
+          const s = card(e.id, { ap, money });
+          const actions = availableActions(s);
+          expect(actions.length, `${e.id} ap ${ap} 머니 ${money}`).toBeGreaterThan(0);
+          eventOptions(s).forEach((o, choice) => {
+            const open = actions.some((a) => a.type === 'event' && a.choice === choice);
+            expect(open).toBe(o.blocked === null);
+            if (open) expect(ap + (o.effect.ap ?? 0), `${e.id} ${choice}`).toBeGreaterThanOrEqual(0);
+          });
+        }
+      }
+    }
+    expect(eventOptions(card('cold', { ap: 1 }))[0].blocked).toBe('ap');
+    expect(eventOptions(card('laptop', { money: 0 }))[0].blocked).toBe('money');
+    const out = reduce(card('laptop', { ap: 0, money: 0 }), { type: 'event', choice: 1 });
+    expect(out.state).toMatchObject({ ap: 0, mental: 40, event: null });
+    expect(out.events).toContainEqual({ type: 'eventResult', event: 'laptop', choice: 1, success: true, short: true });
+  });
+
   test('효과는 데이터의 숫자 그대로이고, check를 못 넘으면 fail', () => {
     const s = card('seniorMeal');
     const out = act(s, { type: 'event', choice: 0 });
@@ -70,7 +92,7 @@ describe('랜덤 이벤트 (D131)', () => {
     const low = card('ghostMember', { abilities: { ...newGame(1).abilities, com: 3 } });
     const failed = reduce(low, { type: 'event', choice: 1 });
     expect(failed.state.mental).toBe(45);
-    expect(failed.events).toContainEqual({ type: 'eventResult', event: 'ghostMember', choice: 1, success: false });
+    expect(failed.events).toContainEqual({ type: 'eventResult', event: 'ghostMember', choice: 1, success: false, short: false });
     const high = card('ghostMember', { abilities: { ...newGame(1).abilities, com: 8 } });
     expect(act(high, { type: 'event', choice: 1 }).exp.teamwork).toBeCloseTo(high.exp.teamwork + 8);
   });

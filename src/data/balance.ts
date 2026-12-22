@@ -267,7 +267,7 @@ export const BATTLE = {
 /** 풀이 방식 (D110). 매 턴 고른다. 전략 턴은 '풀이'로 친다. heal은 잃은 HP를 되찾는 양 */
 export const STYLES = {
   solve: { damage: 1, heal: 0, bulletRate: 1, bulletSpeed: 1, hitDamage: 1 },
-  rush: { damage: 1.15, heal: 0, bulletRate: 1.35, bulletSpeed: 1.1, hitDamage: 1.4 },
+  rush: { damage: 1.1, heal: 0, bulletRate: 1.35, bulletSpeed: 1.1, hitDamage: 1.4 },
   check: { damage: 0.75, heal: 8, bulletRate: 0.7, bulletSpeed: 1, hitDamage: 1 },
 };
 /**
@@ -275,7 +275,9 @@ export const STYLES = {
  * favored는 잘 먹힐 때의 방식별 피해 배율(STYLES의 damage를 대신한다). 그 보스에서는 늘 가장 센 피해가 된다.
  * resisted는 안 먹힐 때 곱하는 값. scale은 상성을 따라도 D85의 평균 난이도가 유지되게 모든 피해에 곱한다.
  */
-export const MATCHUP = { favored: { solve: 1.15, rush: 1.3, check: 1.17 }, resisted: 0.75, scale: 0.92 };
+export const MATCHUP = { favored: { solve: 1.22, rush: 1.32, check: 1.22 }, resisted: 0.75, scale: 0.89 };
+/** 간파 (D135): from 학기부터 직전 턴과 같은 풀이 방식이면 피해 damage배 */
+export const SEEN = { from: 4, damage: 0.8 };
 /** 기세 (D112): 보스 점수와 그 과목 준비도의 차이의 rate를 같은 시험의 다른 과목에 더한다 */
 export const MOMENTUM = { rate: 0.3, max: 5 };
 /** 경험 지표의 상한 (D114). 직무 태그는 100 */

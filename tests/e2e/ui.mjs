@@ -23,7 +23,7 @@ export function buttonPath({ names, COURSES, SHOP, METHODS, ACTIVITIES, BOSSES, 
   const job = names.JOB[a.job];
   const course = COURSES[a.course]?.name;
   // Campus의 버튼은 띄어쓰기 없는 긴 과목명을 줄여 쓴다(scenes/campus.ts의 buttonName)
-  const quit = s.battle && guide.TONE[guide.toneOf(BOSSES[s.battle.boss])].quit; // 보스마다 말투가 다르다(D130)
+  const tone = s.battle && guide.TONE[guide.toneOf(BOSSES[s.battle.boss])]; // 보스마다 말투가 다르다(D130)
   const short = course && names.shortName(course);
   // 학기 시작은 유지할지 바꿀지 먼저 묻는다(D77)
   const joined = s.clubs.dept || s.clubs.central;
@@ -54,7 +54,7 @@ export function buttonPath({ names, COURSES, SHOP, METHODS, ACTIVITIES, BOSSES, 
     work: () => ['알바', names.WORK_NAME[a.work]],
     caffeine: () => ['카페인'],
     buy: () => ['상점', SHOP[a.item].name, ...(a.job ? [job] : [])],
-    battle: () => ({ solve: ['풀이'], rush: ['몰아 풀기'], check: ['검토'], plan: ['전략'], giveUp: [quit, `${quit} 확정`] })[a.command],
+    battle: () => ({ solve: [tone.styles.solve], rush: [tone.styles.rush], check: [tone.styles.check], plan: ['전략'], giveUp: [tone.quit, `${tone.quit} 확정`] })[a.command],
     event: () => [EVENTS.find((e) => e.id === s.event).choices[a.choice].label],
     skipPractice: () => ['모의시험 건너뛰기'],
     battleItem: () => ['소지품', SHOP[a.item].name],

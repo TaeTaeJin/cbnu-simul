@@ -8,9 +8,9 @@ export const SIZES: Record<CompanySize, {
   speed: number; // 탄 속도 px/s
   damage: number; // 피격 피해 (D87 비율)
 }> = {
-  startup: { name: '스타트업', papersCut: 30, pass: { coding: 58, technical: 50, personality: 45 }, speed: 90, damage: 5 },
+  startup: { name: '스타트업', papersCut: 30, pass: { coding: 58, technical: 53, personality: 46 }, speed: 90, damage: 5 },
   mid: { name: '중견기업', papersCut: 50, pass: { coding: 72, technical: 68, personality: 55 }, speed: 105, damage: 6 },
-  big: { name: '대기업', papersCut: 70, pass: { coding: 76, technical: 80, personality: 60 }, speed: 120, damage: 7 },
+  big: { name: '대기업', papersCut: 67, pass: { coding: 76, technical: 80, personality: 60 }, speed: 120, damage: 7 },
 };
 
 /** 서류 = 가중치의 합, 최대 100. 경험은 expScale배(최대 100), AI 활용은 가산 */
@@ -38,7 +38,7 @@ export const LABS: Record<LabId, { name: string; tags: JobId[] }> = {
  * 합산 = 서류 + 구술×part + 면접×part + 컨택. 면접에서 HP가 0이면 과락.
  */
 export const GRAD = {
-  doc: 0.4, docMax: 40, researchMax: 5, part: 0.3, contact: 3, pass: 90,
+  doc: 0.4, docMax: 40, researchMax: 5, part: 0.3, contact: 3, pass: 92,
   interviewOffset: 30, // 면접의 준비도 = 백분율 - 이 값
   speed: 110, damage: 6,
 };
@@ -58,4 +58,4 @@ export const ROUND_NAMES: Record<RoundId, string> = {
 };
 
 /** 전망(D119)의 기준: 어림 점수와 통과선의 차. 첫 지원의 실제 통과율이 여유 85%↑, 해볼 만함 40~85%, 어려움 40%↓가 되게 쟀다 */
-export const OUTLOOK = { job: { easy: -10, fair: -18 }, grad: { easy: -6, fair: -12 } };
+export const OUTLOOK = { job: { easy: -8, fair: -17 }, grad: { easy: -6, fair: -12 } };

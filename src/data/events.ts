@@ -11,7 +11,7 @@ export const EVENTS: readonly EventDef[] = [
   },
   {
     id: 'laptop', title: '노트북 고장', text: '과제 마감 앞에서 노트북 화면이 깜빡인다.',
-    choices: [{ label: '수리한다', effect: { money: -20 } }, { label: '실습실에서 버틴다', effect: { ap: -1, mental: -5 } }],
+    choices: [{ label: '수리한다', effect: { money: -20 } }, { label: '실습실에서 버틴다', effect: { ap: -1, mental: -5 }, short: { mental: -10 } }],
   },
   {
     id: 'cold', title: '감기', text: '목이 붓고 머리가 무겁다.',
@@ -29,7 +29,7 @@ export const EVENTS: readonly EventDef[] = [
     id: 'ghostMember', title: '팀원 잠수', text: '팀 과제 마감이 코앞인데 한 명이 답이 없다.', from: 2,
     choices: [
       { label: '내가 떠안는다', effect: { project: 8, fatigue: 15, mental: -10 } },
-      { label: '설득한다', effect: { teamwork: 8 }, check: { ability: 'com', min: 8, fail: { mental: -5 } } },
+      { label: '설득한다', effect: { ap: -1, teamwork: 8 }, check: { ability: 'com', min: 8, fail: { ap: -1, mental: -5 } } },
     ],
   },
   {

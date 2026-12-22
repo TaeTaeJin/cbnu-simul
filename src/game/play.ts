@@ -6,7 +6,7 @@ import { BUDDY, FREE_RIDER, SHOP } from '../data/balance';
 import { COURSES } from '../data/courses';
 import { SIZES } from '../data/final';
 import { recordEnding } from './dexStore';
-import { buddyLine, riderLine } from './companions';
+import { buddyLine, clubLine, riderLine } from './companions';
 import { label } from './menu';
 import { eventBanner } from './eventCard';
 import { setFace, setHeroGender, setSeason } from './art';
@@ -77,8 +77,8 @@ export function banner(events: GameEvent[], state: GameState, action: Action): s
   const course = action.type === 'assignment' ? assignmentCourse(state) : null;
   const lines = events.flatMap((e) => {
     if (e.type === 'buddy') {
-      const { name, line } = buddyLine(state, course);
-      return [`★ ${name}: "${line}"`, `★ 좋은 동료를 만났다! 부담 ${Math.round((1 - BUDDY.costRate) * 100)}% 감소, 성장 +${Math.round((BUDDY.growthRate - 1) * 100)}%`];
+      const { name, line, intro } = buddyLine(state, course);
+      return [`★ ${name}${intro ? `(${intro})` : ''}: "${line}"`, `★ 좋은 동료를 만났다! 부담 ${Math.round((1 - BUDDY.costRate) * 100)}% 감소, 성장 +${Math.round((BUDDY.growthRate - 1) * 100)}%`];
     }
     if (e.type === 'award') {
       return [`★ ${VACATION_NAME[e.card]} 성과! ${[e.money ? `머니+${e.money}` : '', e.soc ? `사회성+${e.soc}` : ''].filter(Boolean).join(' ')}`];
@@ -87,7 +87,7 @@ export function banner(events: GameEvent[], state: GameState, action: Action): s
       const retaken = e.courses.map((c) => COURSES[c].name).join(', ');
       return [`★ 계절학기: ${[retaken && `재수강 ${retaken}`, e.credits ? `교양 ${e.credits}학점` : ''].filter(Boolean).join(' · ')}`];
     }
-    if (e.type === 'eventResult') return [eventBanner(e.event, e.choice, e.success, state)];
+    if (e.type === 'eventResult') return [eventBanner(e.event, e.choice, e.success, e.short, state)];
     if (e.type === 'retry') return [`★ ${SIZES[e.size].name}(으)로 낮춰 한 번 더 지원합니다`];
     if (e.type === 'momentum') {
       return [`★ 보스전의 기세: 같은 시험의 다른 과목 ${e.bonus > 0 ? '+' : ''}${e.bonus}점`];
@@ -100,6 +100,8 @@ export function banner(events: GameEvent[], state: GameState, action: Action): s
     if (e.type === 'missedAssignment') return [`${COURSES[e.course].name} 과제를 내지 않아 0점`];
     return e.type === 'cheatsheet' ? [`★ 족보 획득: ${COURSES[e.course].name}`] : [];
   });
+  const talk = action.type === 'clubActivity' ? clubLine(state, action.slot === 'dept' ? 0 : 1) : null;
+  if (talk) lines.push(talk);
   return lines.join('\n') || undefined;
 }
 
@@ -113,15 +115,17 @@ export function take(state: GameState, action: Action): ReturnType<typeof reduce
   return result;
 }
 
-export function act(scene: Phaser.Scene, state: GameState, action: Action): void {
+/** carry는 앞 선택의 결과. 방학 카드 두 장처럼 한 화면에 이어 보여 줄 때 쓴다 */
+export function act(scene: Phaser.Scene, state: GameState, action: Action, carry: { message?: string; banner?: string } = {}): void {
   const { state: next, events } = take(state, action);
   const studied = action.type === 'acceptOffer' && 'course' in action;
   const diff = changes(state, next);
   if (action.type === 'buy') diff.push({ text: `${SHOP[action.item].name} 구입`, good: true });
   show(scene, next, {
-    message: (studied ? `${COURSES[action.course].name} 그룹 스터디를 함께 했다. ` : '') + diff.map((c) => c.text).join(' · '),
+    message: [carry.message, (studied ? `${COURSES[action.course].name} 그룹 스터디를 함께 했다. ` : '')
+      + (action.type === 'vacation' ? `${VACATION_NAME[action.card]}: ` : '') + diff.map((c) => c.text).join(' · ')].filter(Boolean).join(' / '),
     pops: diff,
-    banner: banner(events, state, action),
+    banner: [carry.banner, banner(events, state, action)].filter(Boolean).join('\n') || undefined,
     // 동아리를 바꾸는 중에는 목록에 머문다
     sub: action.type === 'joinClub' || action.type === 'leaveClub' ? 'browse'
       : action.type === 'buy' ? 'shop'

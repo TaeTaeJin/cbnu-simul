@@ -1,7 +1,7 @@
 // 최종 전형의 화면(D21, D22, D118, D119). 무엇을 고를 수 있는지는 코어의 availableActions를 따른다.
 import type Phaser from 'phaser';
 import {
-  availableActions, finalRounds, gpa, gradDocument, gradOutlook, jobDocument, jobOutlook, percentile, roundReadiness,
+  availableActions, finalRounds, gpa, gradDocument, gradOutlook, jobDocument, jobOutlook, percentile, reduce, roundReadiness,
 } from '../core';
 import type { Action, CompanySize, JobId, LabId, Outlook, RoundId } from '../core/types';
 import { ENDINGS } from '../data/endings';
@@ -124,7 +124,7 @@ export function finalScreen(scene: Phaser.Scene, data: SceneData): void {
     label(scene, 480, top + 16 + i * 18, done ? `${run.scores[i]}점` : need, done ? '#8fe0a0' : '#ffc4cf').setOrigin(1, 0);
   });
   const y = top + 24 + rounds.length * 18;
-  label(scene, 160, y, `준비도 ${Math.round(roundReadiness(state, id))} · 멘탈 ${Math.round(state.mental)}`);
+  label(scene, 160, y, `준비도 ${Math.round(roundReadiness(state, id))} · 시작 멘탈 ${Math.round(reduce(state, { type: 'next' }).state.battle!.hp)}`);
   if (run.lab) label(scene, 160, y + 36, '면접에서 멘탈이 바닥나면 합계와 상관없이 불합격', '#ffb3b3');
   label(scene, 160, y + 18, run.lab
     ? `서류 ${gradDocument(state).score} + 두 전형×${GRAD.part}${state.labContact ? ` + 컨택 ${GRAD.contact}` : ''} ≥ ${GRAD.pass} 합격`

@@ -4,6 +4,7 @@ import { activityBlock, activityNeeds, availableActions, bossOutlook, creditPlan
 import type { ActivityId, CareerId, GameState, TrackId } from '../core/types';
 import { ACTIVITIES, type ActivityDef } from '../data/activities';
 import { METHODS } from '../data/methods';
+import { ROUND_TIPS } from './help';
 import { label, menu, panel, type MenuItem } from './menu';
 import { ABILITY, CAREER, CLUB, EXP, TRACK, semesterName } from './names';
 import { act, type SceneData } from './play';
@@ -57,7 +58,8 @@ function header(scene: Phaser.Scene, data: SceneData, lines: string[]): number {
 export function creditLine(state: GameState): string {
   const { earned, remaining, perSemester, semestersLeft } = creditPlan(state);
   if (!remaining) return `이수 ${earned}학점, 졸업 학점을 채웠습니다.`;
-  return `졸업까지 ${remaining}학점 (남은 ${semestersLeft}학기, 학기당 ${perSemester})`;
+  const left = semestersLeft === 1 ? '마지막 한 학기' : `남은 ${semestersLeft}학기, 학기당 ${perSemester}`;
+  return `졸업까지 ${remaining}학점 (${left}) · 계절학기로도 채웁니다`;
 }
 
 /** 하나를 골라야 다음으로 가는 화면 */
@@ -84,7 +86,7 @@ export function semesterStart(scene: Phaser.Scene, data: SceneData): void {
   }
   const careers = (Object.keys(CAREER) as CareerId[]).filter((career) => actions.some((a) => a.type === 'setCareer' && a.career === career));
   if (state.semester === 6 && state.career === null) {
-    return choose(scene, data, '진로를 선언하세요. 4-2 첫 턴까지 바꿀 수 있습니다.', careers.map((career) => ({
+    return choose(scene, data, `진로를 선언하세요. 4-2 첫 턴까지 바꿀 수 있습니다.\n${ROUND_TIPS}`, careers.map((career) => ({
       text: `${CAREER[career]}\n${CAREER_HELP[career]}`, help: CAREER_HELP[career], run: run({ type: 'setCareer', career }),
     })));
   }
@@ -102,7 +104,7 @@ export function semesterStart(scene: Phaser.Scene, data: SceneData): void {
     const { name, ap, turns, boss } = ACTIVITIES[id];
     const outlook = bossOutlook(state, id);
     const lack = activityNeeds(state, id).filter((n) => n.now < n.need)
-      .map((n) => `${n.id === 'gpa' ? '평점' : EXP[n.id]} ${n.need} 필요(지금 ${n.id === 'gpa' ? n.now.toFixed(2) : Math.floor(n.now)})`).join(', ');
+      .map((n) => `${n.id === 'gpa' ? '평점' : EXP[n.id]} ${n.id === 'gpa' ? n.now.toFixed(2) : Math.floor(n.now)}/${n.need}`).join(' · ');
     const chance = outlook ? `합격 ${outlook.pass} · 예상 준비도 ${Math.round(outlook.readiness)}` : '';
     const note = block === 'joined' ? '참여함' : block ? lack || BLOCK[block]
       : chance ? `AP-${ap} · ${turns}턴 · ${chance}` : `AP-${ap} · ${turns}턴`;

@@ -16,19 +16,19 @@ function wall(c: PatternContext, dir: Dir, speed: number, gap: number): Bullet[]
   const span = spanOf(dir, c.box);
   const count = Math.ceil((span * 2) / 12) + 1;
   return Array.from({ length: count }, (_, i) => -1 + (2 * i) / (count - 1))
-    .filter((lane) => Math.abs(lane * span - gap) >= 30)
+    .filter((lane) => Math.abs(lane * span - gap) >= 48)
     .map((lane) => entry(dir, lane, c.box, speed, '▮'));
 }
 
 /** 코딩테스트: 두 방향의 벽이 번갈아 온다. 틈이 따로라 다음 틈까지의 길을 미리 잡는다. */
 export const codingTest: Pattern = {
-  period: 1.33,
+  period: 0.85,
   spawn: (c) => {
     const dir = dirOf(c, c.beat);
     const span = spanOf(dir, c.box);
-    const at = laneOf(dir, c.pencil, c.box) * span + (c.random() < 0.5 ? -40 : 40);
+    const at = laneOf(dir, c.pencil, c.box) * span + (c.random() < 0.5 ? -58 : 58);
     const gap = Math.max(-span + 32, Math.min(span - 32, at));
-    return wall(c, dir, c.speed * 0.75, gap);
+    return wall(c, dir, c.speed * 0.4, gap);
   },
 };
 
@@ -75,14 +75,14 @@ export const oralExam: Pattern = {
 
 /** 면접: 논문 뭉치가 함께 흔들리며 다가온다. 뭉치 사이로 빠진다. */
 export const labInterview: Pattern = {
-  period: 1.6,
+  period: 0.85,
   spawn: (c) => {
     const dir = dirOf(c, c.beat);
     const lane = c.beat % 2 ? clampLane(laneOf(dir, c.pencil, c.box), 0.7) : c.random() * 1.4 - 0.7;
     const d = DIR[dir];
-    const center = entry(dir, lane, c.box, c.speed * 0.65, '▮');
+    const center = entry(dir, lane, c.box, c.speed * 0.58, '▮');
     const wobble = { amp: 10, freq: 5, age: 0 };
-    return [-0.5, 0.5].flatMap((i) => [0, 1].map((row): Bullet => ({
+    return [-0.5, 0.5].flatMap((i) => [0].map((row): Bullet => ({
       ...center,
       x: center.x - d.y * i * 11 - d.x * row * 12,
       y: center.y + d.x * i * 11 - d.y * row * 12,

@@ -8,11 +8,11 @@ import { METHODS } from '../../data/methods';
 import { setSeason } from '../art';
 import { addCampus } from '../campus';
 import { effectsOn, STILL } from '../effects';
-import { topCompanion } from '../companions';
+import { topClub, topCompanion } from '../companions';
 import { drawEnding, ENDING_ART } from '../endingArt';
 import { finalScreen } from '../finalScreens';
 import { label, menu, panel } from '../menu';
-import { JOB, shortName } from '../names';
+import { CLUB, JOB, shortName } from '../names';
 import { act, type SceneData } from '../play';
 import { sfx } from '../sound';
 import { openRecords } from './records';
@@ -120,7 +120,9 @@ export class Ending extends Phaser.Scene {
       state.finalRun?.retried ? '떨어지고 다시 지원' : '',
     ].filter(Boolean).join(' · ') || '큰 고비 없이 지나왔다');
     const friend = topCompanion(state);
-    if (friend) line('자주 함께한 동료', `${friend.name} (팀 과목 ${friend.times}번)`);
+    const club = topClub(state);
+    const people = [friend ? `${friend.name} ${friend.times}번` : '', club ? `${CLUB[club.club]} ${club.times}번` : ''].filter(Boolean);
+    if (people.length) line('함께한 사람과 동아리', people.join(' · '));
   }
 }
 

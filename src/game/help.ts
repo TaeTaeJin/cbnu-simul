@@ -5,6 +5,7 @@ import {
   ASSIGNMENT, CAFFEINE, CHEATSHEET, CLUBS, CLUB_FATIGUE, COST, EFFECT, FATIGUE_STAGES, GROUP_STUDY,
   LEISURE_MONEY, MENHERA, MOOD_STAGES, PLACE, READINESS, SHOP, TURN, TUTOR_NEEDS, WORK,
 } from '../data/balance';
+import { JOB_ROUNDS, ROUND_NAMES } from '../data/final';
 import { ABILITY, EXP, JOB, WORK_NAME } from './names';
 import type { JobId } from '../core/types';
 
@@ -146,3 +147,16 @@ export const ACTION_HELP = {
   decline: two('제안을 거절합니다.', '바뀌는 수치는 없습니다.'),
   back: two('이전 메뉴로 갑니다. (Esc)', '바뀌는 수치는 없습니다.'),
 };
+
+/** 상점 버튼의 둘째 줄 */
+export const SHOP_SHORT: Record<ShopItemId, string> = {
+  meal: `피로${SHOP.meal.fatigue}`,
+  book: `개발 +${percent(SHOP.book.devBonus!)}`,
+  lecture: `코딩+${SHOP.lecture.coding}`,
+  energyBar: `멘탈+${SHOP.energyBar.hp}`,
+  earplugs: '피해 감소',
+  summary: `준비+${SHOP.summary.readiness}`,
+};
+
+/** 최종 전형마다 무엇이 준비도를 올리는지(D138) */
+export const ROUND_TIPS = `전형 준비: ${JOB_ROUNDS.map((r) => `${ROUND_NAMES[r.round]}은 ${r.exps.map((e) => EXP[e]).join('·')}`).join(' / ')}`;

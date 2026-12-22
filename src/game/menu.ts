@@ -118,7 +118,11 @@ export function menu(
     boxes.forEach((box, n) => box.setStrokeStyle(2, n === focus ? 0xffd94f : 0xb8536f));
   }
   function activate(i: number): void {
-    if (!usable(i) || covered.has(scene)) return;
+    if (covered.has(scene)) return;
+    if (!usable(i)) {
+      if (items[i]) tip.show(helpOf(items[i])); // 꺼진 이유
+      return;
+    }
     select(i);
     sfx('click');
     pressed(scene.game.canvas, leftOf(i % cols), y + Math.floor(i / cols) * (h + gap), widthOf(i % cols), h);
