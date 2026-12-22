@@ -18,7 +18,7 @@ function states(seed: number, steps: number): GameState[] {
 }
 
 /** 본문을 바꾸고 체크섬을 다시 맞춘다. */
-function forge(raw: string, change: (data: Record<string, unknown>) => void, version = '6') {
+function forge(raw: string, change: (data: Record<string, unknown>) => void, version = '7') {
   const data = JSON.parse(atob(raw.split('.')[2].replace(/-/g, '+').replace(/_/g, '/')));
   change(data);
   const body = btoa(JSON.stringify(data)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -82,7 +82,7 @@ describe('거부', () => {
   test('형식', () => {
     for (const value of ['', 'abc', '1.zz.zz', `${raw} `]) expect(reason(value)).toBe('format');
     const broken = 'AAAA';
-    expect(reason(`6.${checksum(`cbnu-simul6.${broken}`)}.${broken}`)).toBe('format');
+    expect(reason(`7.${checksum(`cbnu-simul7.${broken}`)}.${broken}`)).toBe('format');
   });
 
   test('손으로 고치면 체크섬', () => {
@@ -90,7 +90,7 @@ describe('거부', () => {
   });
 
   test('모르는 버전', () => {
-    expect(reason(forge(raw, () => {}, '7'))).toBe('version');
+    expect(reason(forge(raw, () => {}, '8'))).toBe('version');
   });
 
   test.each<[string, unknown]>([

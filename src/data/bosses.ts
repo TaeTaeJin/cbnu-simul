@@ -1,4 +1,4 @@
-import type { AbilityId, EventBossId, ExamId, SpecialId } from '../core/types';
+import type { AbilityId, EventBossId, ExamId, RoundId, SpecialId } from '../core/types';
 
 /** 전략: 풀이 피해의 damage배 + 다음 풀이 boost배(족보가 있으면 cheatsheetBoost배) + 과목별 효과. 보스전당 1번 (D63, D82) */
 export const PLAN = { damage: 0.6, boost: 1.5, cheatsheetBoost: 2 };
@@ -39,7 +39,8 @@ export interface Boss {
   course: string; // COURSES의 id. 선택 보스는 ''
   exam: ExamId;
   event?: EventBossId; // 선택 보스 (D25)
-  ability?: AbilityId; // 선택 보스만. 시험 보스는 과목의 능력치를 쓴다
+  round?: RoundId; // 최종 전형 (D21, D22). 속도와 피해는 data/final.ts의 규모별 값
+  ability?: AbilityId; // 선택·전형 보스만. 시험 보스는 과목의 능력치를 쓴다
   name: string;
   pattern: string;
   patternName: string;
@@ -129,6 +130,26 @@ export const BOSSES: readonly Boss[] = [
   {
     course: '', exam: 'final', event: 'contest', ability: 'cre', name: '공모전', pattern: 'contestBoard',
     patternName: '심사 게시판', weakness: '한 장 요약', speed: 90, damage: 6, directions: [1, 2, 2], special: 'divide',
+  },
+  {
+    course: '', exam: 'final', round: 'coding', ability: 'ps', name: '코딩테스트', pattern: 'codingTest',
+    patternName: '시간 제한', weakness: '예외 입력', speed: 105, damage: 6, directions: [1, 2, 3], special: 'trace',
+  },
+  {
+    course: '', exam: 'final', round: 'technical', ability: 'ps', name: '기술면접', pattern: 'technicalInterview',
+    patternName: '꼬리 질문', weakness: '모르는 것을 아는 척', speed: 105, damage: 6, directions: [1, 2, 3], special: 'divide',
+  },
+  {
+    course: '', exam: 'final', round: 'personality', ability: 'com', name: '인성면접', pattern: 'personalityInterview',
+    patternName: '압박 질문', weakness: '외운 답', speed: 105, damage: 6, directions: [1, 2, 3], special: 'ask',
+  },
+  {
+    course: '', exam: 'final', round: 'oral', ability: 'log', name: '전공구술', pattern: 'oralExam',
+    patternName: '칠판 앞', weakness: '기초 정의', speed: 105, damage: 6, directions: [1, 2, 3], special: 'weakness',
+  },
+  {
+    course: '', exam: 'final', round: 'interview', ability: 'com', name: '면접', pattern: 'labInterview',
+    patternName: '지원 동기', weakness: '논문 한 편', speed: 105, damage: 6, directions: [1, 2, 3], special: 'ask',
   },
 ];
 

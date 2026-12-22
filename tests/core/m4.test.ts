@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { GRADUATION, GRADUATION_CREDITS } from '../../src/data/balance';
+import { ACTIVITIES } from '../../src/data/activities';
+import { BUDDY, EVENT_REWARD, EXP_SOFT, GRADUATION, GRADUATION_CREDITS } from '../../src/data/balance';
 import { COURSES } from '../../src/data/courses';
-import { availableActions, creditPlan, creditsOf, decodeSave, encodeSave, newGame, reduce } from '../../src/core';
+import { assignmentCourse, availableActions, creditPlan, creditsOf, decodeSave, encodeSave, newGame, reduce } from '../../src/core';
 import type { Action, CourseRecord, GameEvent, GameState, TrackId } from '../../src/core';
 
 const act = (s: GameState, ...actions: Action[]) =>
@@ -175,5 +176,44 @@ describe('번아웃 휴학 (D31)', () => {
     const second = act(tired(1), next);
     expect(act(second, next)).toMatchObject({ phase: 'ending', ending: 'burnout' });
     expect(act(tired(1, 50), next).burnout).toBe(0);
+  });
+});
+
+describe('M4 리뷰', () => {
+  const failed = (...rows: [string, number][]) => rows.map(([id, score]) => record(id, score));
+
+  test('마지막 계절학기는 전필 F부터 재수강하고, 전필 F가 남으면 학점과 관계없이 유예', () => {
+    const history = [...passed(GRADUATION_CREDITS), ...failed(['discrete_math', 20], ['data_structures', 20])];
+    const two = [...failed(['oss_intro', 20]), ...passed(GRADUATION_CREDITS), record('capstone_2', 20)];
+    const after = act(graded(7, { track: 'sw', history: two }), next);
+    expect(after.phase).toBe('seasonal');
+    expect(after.history.find((h) => h.course === index('capstone_2'))!.retake).toBe(true);
+    const three = [...history.filter((h) => h.course > index('writing_speech')), ...failed(['capstone_2', 20], ['capstone_1', 20], ['algorithms', 20])];
+    expect(act(graded(7, { track: 'sw', history: [...passed(GRADUATION_CREDITS).slice(30), ...three] }), next).ending).toBe('deferred');
+  });
+
+  test('SW 3-1의 턴1 과제는 운영체제, 턴2는 시스템분석및설계', () => {
+    const s = register(act(at(4, { track: 'sw' }), next));
+    const without = { ...s, courses: s.courses.filter((p) => !COURSES[p.course].team || COURSES[p.course].reqFor === 'sw') };
+    expect(COURSES[assignmentCourse(without)!].id).toBe('operating_systems');
+    expect(COURSES[assignmentCourse({ ...without, phase: 'turn2' })!].id).toBe('system_analysis');
+  });
+
+  test('선택 보스의 프로젝트 보상도 160 위에서는 덜 오른다', () => {
+    let s = act({ ...newGame(1), semester: 2, phase: 'turn1', exp: { ...newGame(1).exp, project: 170 }, activities: [{ id: 'hackathon', turns: 1 }] }, next);
+    while (s.battle) s = act(s, s.battle.step === 'command' ? { type: 'battle', command: 'solve' } : { type: 'dodge', hits: 0, shards: 5 });
+    expect(s.exp.project).toBeCloseTo(170 + EVENT_REWARD.project * EXP_SOFT.rate);
+  });
+
+  test('공모전·해커톤·외부 프로젝트는 좋은 동료를 만나면 피로 절반, 성장 +30%', () => {
+    const base: GameState = { ...newGame(1), semester: 2, phase: 'semesterStart', postings: ['externalProject'], exp: { ...newGame(1).exp, project: 100, network: 100 } };
+    let buddy: GameState | undefined;
+    for (let rng = 0; !buddy; rng++) {
+      const s = act({ ...base, rng }, { type: 'joinActivity', activity: 'externalProject' });
+      if (s.activities[0].buddy) buddy = s;
+    }
+    expect(load(encodeSave(buddy))).toEqual(buddy);
+    const done = act({ ...buddy, phase: 'turn1', activities: [{ id: 'externalProject', turns: 1, buddy: true }] }, next);
+    expect(done.exp.project).toBeCloseTo(100 + ACTIVITIES.externalProject.reward!.exp!.project! * BUDDY.growthRate);
   });
 });

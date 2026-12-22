@@ -168,7 +168,7 @@ describe('공부 장소와 족보 (D27)', () => {
     const gain = (after: GameState) => course(after, 'discrete_math').readiness! - before;
     const s = act(member, room);
     expect(s).toMatchObject({ mental: 58, exp: { network: 3 } });
-    expect([6, 16]).toContain(gain(s));
+    expect([6, 13]).toContain(gain(s));
     expect(ratio(member, room, (_, after) => gain(after) === 6)).toBeCloseTo(0.3, 1);
   });
 

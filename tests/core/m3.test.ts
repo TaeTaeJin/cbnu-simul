@@ -368,7 +368,7 @@ describe('저장 버전 2 → 3', () => {
     expect(s.courses.every((p) => !p.blank)).toBe(true);
     expect(act(s, { type: 'next' }).battle).not.toBeNull();
     expect(load(encodeSave(s))).toEqual(s);
-    expect(encodeSave(s).startsWith('6.')).toBe(true);
+    expect(encodeSave(s).startsWith('7.')).toBe(true);
   });
 
   test('이미 판정한 시험 단계의 저장은 보스전 없이 이어진다', () => {

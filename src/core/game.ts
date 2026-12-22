@@ -1,20 +1,23 @@
 import {
   AP, ASSIGNMENT, BOND, BUDDY, CAFFEINE, CHEATSHEET, CLUBS, CLUB_FATIGUE, COST, EFFECT, ELECTIVES, FATIGUE_STAGES,
   BATTLE, READINESS, GROUP_STUDY, LEISURE_MONEY, MENHERA, PLACE, SHOP, START, TRAIT_BONUS, TURN,
-  TUTOR_NEEDS, VACATION, EXP_MAX, EXP_SOFT, ABILITY, BURNOUT, EVENT_REWARD, FREE_RIDER, METHOD_DRAW, POSTINGS, GRADUATION, GRADUATION_CREDITS, VACATION_DRAW, VACATION_PICKS, WINTER_BONUS, WORK, MOOD_STAGES, SPECIAL_CARDS,
+  TUTOR_NEEDS, VACATION, ABILITY, BURNOUT, EVENT_REWARD, FREE_RIDER, METHOD_DRAW, POSTINGS, GRADUATION, GRADUATION_CREDITS, VACATION_DRAW, VACATION_PICKS, WINTER_BONUS, WORK, MOOD_STAGES, SPECIAL_CARDS,
 } from '../data/balance';
 import { ACTIVITIES } from '../data/activities';
 import { COURSES, isMajor } from '../data/courses';
+import { LABS, SIZES } from '../data/final';
 import { METHODS } from '../data/methods';
 import { battleActions, battleCommand, battleDodge, bossOf, createBattle, endPractice, useItem, validDodge } from './battle';
 import { earnedCredits, gpa, gradePoint } from './grade';
 import { record } from './log';
+import { failFinal, finishGame } from './ending';
+import { gradDocument, jobDocument, specialOffers } from './final';
 import { assignmentPenalty, crunch } from './method';
 import { next } from './rng';
-import { changeMental } from './stats';
+import { changeMental, gainExp } from './stats';
 import type {
   AbilityId, Action, AssignmentMode, ClubId, ClubSlot, CourseProgress, ExpId, GameEvent, GameState, ItemId, JobId, Phase,
-  Place, ActivityId, CreditPlan, EndingId, MethodId, ShopItemId, VacationBlock, VacationId, WorkId,
+  Place, ActivityId, CompanySize, LabId, CreditPlan, EndingId, MethodId, ShopItemId, VacationBlock, VacationId, WorkId,
 } from './types';
 
 export const ABILITIES: AbilityId[] = ['ps', 'log', 'lrn', 'com', 'soc', 'cre', 'foc', 'sta'];
@@ -34,6 +37,7 @@ const INFRA_JOBS: JobId[] = ['be', 'devops', 'sys', 'emb'];
 export const ITEMS: ItemId[] = ['book', 'energyBar', 'earplugs', 'summary'];
 
 const METHOD_IDS = Object.keys(METHODS) as MethodId[];
+const BUDDY_ACTIVITIES: ActivityId[] = ['hackathon', 'contest', 'externalProject'];
 const ACTIVITY_IDS = Object.keys(ACTIVITIES) as ActivityId[];
 const has = (s: GameState, id: MethodId) => s.methods.includes(id);
 /** 고른 공부법이면 그 수치, 아니면 0 */
@@ -91,6 +95,8 @@ export function newGame(seed: number): GameState {
     activities: [],
     failed: [],
     hackathonWon: false,
+    finalRun: null,
+    delegated: 0,
     labContact: false,
     ending: null,
     history: [],
@@ -133,7 +139,10 @@ export function assignmentCourse(s: GameState): number | null {
 function assignedIn(s: GameState, turn: 'turn1' | 'turn2'): number | null {
   // 팀 과목 전선을 듣는 학기의 턴1 과제는 그 과목(여러 개면 앞의 것)에 붙는다(D60). courses는 index 순이다.
   if (turn === 'turn1') {
-    const team = s.courses.find(({ course, retake }) => !retake && COURSES[course].team && COURSES[course].kind === 'elec');
+    const team = s.courses.find(({ course, retake }) => { // 자기 전공의 전필은 전선이 아니다
+      const c = COURSES[course];
+      return !retake && c.team && c.kind === 'elec' && !(s.track && c.reqFor === s.track);
+    });
     if (team) return team.course;
   }
   const exam = turn === 'turn1' ? 'mid' : 'final';
@@ -176,13 +185,14 @@ const clubActions = (s: GameState): Action[] =>
     .map((club): Action => ({ type: 'joinClub', club }));
 
 export function availableActions(s: GameState): Action[] {
-  if (s.phase === 'ending' || s.phase === 'finalBoss') return [];
+  if (s.phase === 'ending') return [];
   if (s.battle) return battleActions(s);
   if (s.phase === 'create') {
     const genders = (['m', 'f'] as const).map((gender): Action => ({ type: 'setGender', gender }));
     return [...genders, { type: 'next' }];
   }
   if (s.phase === 'seasonal') return [{ type: 'next' }];
+  if (s.phase === 'finalBoss') return finalActions(s);
   // 전공 없이 3학년이 된 옛 저장은 여기서 먼저 고른다
   if (s.phase === 'semesterStart' && s.semester > 3 && !s.track) {
     return (['ai', 'sw'] as const).map((track): Action => ({ type: 'chooseTrack', track }));
@@ -361,10 +371,6 @@ export function efficiency(s: GameState): number {
 const changeFatigue = (s: GameState, delta: number) => {
   s.fatigue = clamp(s.fatigue + delta, 0, 100);
 };
-const gainExp = (s: GameState, id: ExpId, amount: number) => {
-  const free = clamp(EXP_SOFT.from - s.exp[id], 0, amount);
-  s.exp[id] = Math.min(EXP_MAX, s.exp[id] + free + (amount - free) * EXP_SOFT.rate);
-};
 const gainTag = (s: GameState, id: JobId, amount: number) => {
   s.jobTags[id] = Math.min(100, s.jobTags[id] + amount);
 };
@@ -372,11 +378,13 @@ const gainAbility = (s: GameState, id: AbilityId) => {
   s.abilities[id] = Math.min(ABILITY.max, s.abilities[id] + 1);
 };
 /** 학기별 문턱을 넘은 분량은 덜 오른다(D103). */
-function gainReadiness(s: GameState, p: CourseProgress, amount: number) {
+function gainReadiness(s: GameState, p: CourseProgress, amount: number, place?: Place) {
   if (p.readiness === null) return;
   const soft = READINESS.soft[s.semester];
   const free = soft ? clamp(soft.from - p.readiness, 0, amount) : amount;
-  p.readiness = Math.min(100, p.readiness + free + (amount - free) * (soft?.rate ?? 1));
+  // 도서관 공부는 문턱 위에서도 깎이지 않는다
+  const rate = soft && Math.max(soft.rate, place ? PLACE[place].softRate : 0);
+  p.readiness = Math.min(100, p.readiness + free + (amount - free) * (rate ?? 1));
 }
 
 /** 태그가 맞는 과목(없으면 무작위) 준비도 +5 */
@@ -436,7 +444,7 @@ function study(
     const { main: focused, other } = EFFECT.focusStudy;
     const amount = main === null ? EFFECT.studyAll.readiness
       : p.course === main ? focused + boost(s, 'deepFocus') : other;
-    gainReadiness(s, p, amount * eff * rate);
+    gainReadiness(s, p, amount * eff * rate, place);
   }
   changeMental(s, spot.mental);
 }
@@ -626,6 +634,24 @@ function apply(s: GameState, action: Action, events: GameEvent[]) {
     case 'skipPractice':
       return endPractice(s, true, events);
 
+    case 'acceptSpecial':
+      return finishGame(s, action.ending, events);
+
+    case 'declineSpecial':
+      s.finalRun!.step = 'apply';
+      return;
+
+    case 'applyJob':
+      Object.assign(s.finalRun!, { step: 'papers', job: action.job, size: action.size });
+      return showDocument(s, events);
+
+    case 'applyGrad': {
+      Object.assign(s.finalRun!, { step: 'ready', lab: action.lab });
+      const doc = gradDocument(s);
+      events.push({ type: 'papers', score: doc.score, cut: null, pass: true });
+      return;
+    }
+
     case 'chooseTrack':
       s.track = action.track;
       return;
@@ -639,9 +665,14 @@ function apply(s: GameState, action: Action, events: GameEvent[]) {
       s.methodCards = [];
       return;
 
-    case 'joinActivity':
-      s.activities.push({ id: action.activity, turns: ACTIVITIES[action.activity].turns });
+    case 'joinActivity': {
+      const { activity } = action;
+      // 공모전·해커톤·외부 프로젝트는 좋은 동료를 만날 수 있다(D59)
+      const buddy = BUDDY_ACTIVITIES.includes(activity) && random(s) < buddyChance(s);
+      if (buddy) events.push({ type: 'buddy' });
+      s.activities.push({ id: activity, turns: ACTIVITIES[activity].turns, ...(buddy ? { buddy: true as const } : {}) });
       return;
+    }
   }
 }
 
@@ -685,6 +716,7 @@ function doAssignment(s: GameState, mode: AssignmentMode, eff: number, events: G
   gainExp(s, 'ai', ASSIGNMENT[mode].ai * eff);
   s.ap -= ASSIGNMENT[mode].ap;
   s.assignmentDone = mode;
+  if (mode === 'delegate') s.delegated += 1;
   changeFatigue(s, ASSIGNMENT[mode].fatigue * (buddy ? BUDDY.costRate : 1) + (mate === 'rider' ? FREE_RIDER.fatigue : 0));
 }
 
@@ -794,9 +826,17 @@ export function creditPlan(s: GameState): CreditPlan {
 /** F 과목. 오래된 것부터 */
 const failedRecords = (s: GameState) => s.history.filter((h) => failedScore(h.score));
 
+/** 그 전공에서 반드시 통과해야 하는 과목 */
+const isRequired = (s: GameState, course: number) =>
+  COURSES[course].kind === 'req' || (s.track !== null && COURSES[course].reqFor === s.track);
+/** 계절학기에서 재수강할 과목: 전필부터, 오래된 순서로 */
+const seasonalTargets = (s: GameState) => failedRecords(s)
+  .sort((a, b) => Number(isRequired(s, b.course)) - Number(isRequired(s, a.course)))
+  .slice(0, GRADUATION.seasonalRetakes);
+
 /** 계절학기: F가 있으면 재수강(시험 없이 판정, 최고 B+), 없으면 교양 학점(D108). */
 function seasonal(s: GameState, credits: number, events: GameEvent[]) {
-  const retaken = failedRecords(s).slice(0, GRADUATION.seasonalRetakes);
+  const retaken = seasonalTargets(s);
   const { base, ability, spread, min } = GRADUATION.retake;
   for (const h of retaken) {
     const score = base + s.abilities[COURSES[h.course].ability] * ability + (random(s) * 2 - 1) * spread;
@@ -807,22 +847,61 @@ function seasonal(s: GameState, credits: number, events: GameEvent[]) {
   events.push({ type: 'seasonal', courses: retaken.map((h) => h.course), credits: added });
 }
 
-function finishGame(s: GameState, ending: EndingId, events: GameEvent[]) {
-  s.ending = ending;
-  s.phase = 'ending';
-  events.push({ type: 'ending', ending });
+/** 졸업 판정을 지나면 최종 전형. 특별 제안이 있으면 먼저 묻는다 (D118) */
+export function startFinal(s: GameState) {
+  s.phase = 'finalBoss';
+  s.finalRun = {
+    step: specialOffers(s).length ? 'offer' : 'apply',
+    job: null, size: null, lab: null, round: 0, scores: [], retried: false,
+  };
+}
+
+function finalActions(s: GameState): Action[] {
+  const run = s.finalRun;
+  if (!run) return [];
+  if (run.step === 'offer') {
+    return [...specialOffers(s).map((ending): Action => ({ type: 'acceptSpecial', ending })), { type: 'declineSpecial' }];
+  }
+  if (run.step !== 'apply') return [{ type: 'next' }];
+  if ((s.career ?? 'job') === 'grad') return (Object.keys(LABS) as LabId[]).map((lab): Action => ({ type: 'applyGrad', lab }));
+  return JOBS.flatMap((job) => (Object.keys(SIZES) as CompanySize[])
+    .map((size): Action => ({ type: 'applyJob', job, size })));
+}
+
+/** 서류 결과를 알리고, 통과하면 첫 전형 앞으로 (취업) */
+function showDocument(s: GameState, events: GameEvent[]) {
+  const run = s.finalRun!;
+  const doc = jobDocument(s, run.job!, run.size!);
+  events.push({ type: 'papers', score: doc.score, cut: doc.cut, pass: doc.score >= doc.cut! });
+}
+
+function advanceFinal(s: GameState, events: GameEvent[]) {
+  const run = s.finalRun!;
+  if (run.step === 'ready') {
+    run.step = 'battle';
+    s.battle = createBattle(s, null);
+    return;
+  }
+  const doc = jobDocument(s, run.job!, run.size!);
+  if (doc.score >= doc.cut!) {
+    run.step = 'ready';
+    return;
+  }
+  failFinal(s, events);
+  if (s.phase === 'finalBoss') showDocument(s, events); // 낮춘 규모의 서류
 }
 
 /** 4-2 성적 뒤: 마지막 계절학기로 F를 만회하고 모자란 학점을 채운다. 그래도 모자라면 졸업 유예(D108). */
 function graduate(s: GameState, events: GameEvent[]) {
-  const failed = failedRecords(s).slice(0, GRADUATION.seasonalRetakes);
+  const failed = seasonalTargets(s);
+  // 마지막 계절학기로도 전필 F가 남으면 학점과 관계없이 유예(D108)
+  if (failedRecords(s).filter((h) => isRequired(s, h.course)).length > failed.length) {
+    return finishGame(s, 'deferred', events);
+  }
   const recovered = failed.reduce((sum, h) => sum + COURSES[h.course].credits, 0);
   const missing = GRADUATION_CREDITS - creditsOf(s) - recovered;
   if (missing > GRADUATION.lastSeasonal) return finishGame(s, 'deferred', events);
-  if (!failed.length && missing <= 0) {
-    s.phase = 'finalBoss';
-    return;
-  }
+  if (!failed.length && missing <= 0) return startFinal(s);
   if (failed.length) seasonal(s, 0, events);
   if (missing > 0) {
     s.seasonalCredits += missing;
@@ -876,8 +955,9 @@ function advance(s: GameState, events: GameEvent[]) {
       s.phase = 'vacation';
       return drawVacation(s);
     case 'seasonal':
-      s.phase = 'finalBoss';
-      return;
+      return startFinal(s);
+    case 'finalBoss':
+      return advanceFinal(s, events);
     case 'vacation':
       return leaveVacation(s, events);
   }
@@ -941,7 +1021,7 @@ function startTurn(s: GameState, phase: 'turn1' | 'turn2', events: GameEvent[]) 
   const base = clamp(AP.base + Math.floor(s.abilities.sta / AP.staPer), AP.base, AP.max);
   s.ap = Math.max(AP.floor, base - penalty) + (moodStage(s)?.ap ?? 0) + (has(s, 'nightOwl') ? 1 : 0); // D88, D89
   s.ap = Math.max(0, s.ap - reservedAp(s)); // 대외활동이 먼저 가져간다(D25)
-  for (const a of s.activities) changeFatigue(s, ACTIVITIES[a.id].fatigue);
+  for (const a of s.activities) changeFatigue(s, ACTIVITIES[a.id].fatigue * (a.buddy ? BUDDY.costRate : 1));
   s.usedCaffeine = false;
   s.assignmentDone = null;
   s.bought = { meal: false, lecture: false };
@@ -972,13 +1052,14 @@ function progressActivities(s: GameState, events: GameEvent[]) {
     const { exp, ability, pass } = def.judge!;
     const score = Math.round((s.exp[exp] * 0.6 + s.abilities[ability] * 2 + random(s) * 20 - 10) * 100) / 100;
     const success = score >= pass;
+    const growth = a.buddy ? BUDDY.growthRate : 1;
     if (success) {
-      for (const [id, amount] of Object.entries(def.reward?.exp ?? {})) gainExp(s, id as ExpId, amount);
-      gainTag(s, s.jobTrait, def.reward?.tag ?? 0);
+      for (const [id, amount] of Object.entries(def.reward?.exp ?? {})) gainExp(s, id as ExpId, amount * growth);
+      gainTag(s, s.jobTrait, (def.reward?.tag ?? 0) * growth);
       s.money += def.reward?.money ?? 0;
       if (a.id === 'researcher' && s.semester === 6) s.labContact = true;
     } else {
-      gainExp(s, def.fail, EVENT_REWARD.failExp);
+      gainExp(s, def.fail, EVENT_REWARD.failExp * growth);
       s.failed.push(a.id);
     }
     events.push({ type: 'activityEnd', activity: a.id, success, score });

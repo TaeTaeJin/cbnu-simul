@@ -39,8 +39,9 @@ export const WORK: Record<WorkId, { money: number; fatigue: number }> = {
 export const TUTOR_NEEDS = { lrn: 8, gpa: 3.5 }; // 둘 중 하나
 
 export const PLACE = {
-  library: { mental: -8, network: 0 },
-  clubRoom: { mental: 8, network: 3, slack: 0.3, slackRate: 0.3, rate: 0.8 },
+  // softRate: 문턱(READINESS.soft)을 넘은 뒤에 공부가 오르는 비율의 최솟값. 1이면 감속이 없다. 높은 점수는 도서관, 관계와 멘탈은 동아리방
+  library: { mental: -8, network: 0, softRate: 1 },
+  clubRoom: { mental: 8, network: 3, slack: 0.3, slackRate: 0.3, rate: 0.65, softRate: 0 },
 } as const;
 /** 족보 확률 = base + 인맥×perNetwork. 중앙 동아리만 가입했으면 절반(D58) */
 export const CHEATSHEET = { base: 0.15, perNetwork: 0.0025, bonus: 15 };

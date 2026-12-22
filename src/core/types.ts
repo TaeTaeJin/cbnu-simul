@@ -58,7 +58,32 @@ export type MethodId = // 공부법 (D111). 뒤에만 추가한다
 export type EndingId = // D23, D49, D118
   | 'jobStartup' | 'jobMid' | 'jobBig' | 'grad' | 'founder' | 'professor' | 'clubLegend'
   | 'jobFail' | 'gradFail' | 'burnout' | 'deferred';
-export interface Activity { id: ActivityId; turns: number } // turns: 남은 턴. 0이면 선택 보스를 치를 차례
+export type CompanySize = 'startup' | 'mid' | 'big';
+export type LabId = 'ai' | 'sys' | 'se' | 'sec'; // AI, 시스템, SW공학, 네트워크·보안 (D22)
+export type RoundId = 'coding' | 'technical' | 'personality' | 'oral' | 'interview';
+export type SpecialEndingId = 'founder' | 'professor' | 'clubLegend';
+/**
+ * 최종 전형의 진행. offer 특별 제안 → apply 지원 → papers 서류 결과(취업)
+ * → ready 다음 전형 앞 → battle 보스전 → (다음 ready 또는 ending)
+ */
+export interface FinalRun {
+  step: 'offer' | 'apply' | 'papers' | 'ready' | 'battle';
+  job: JobId | null;
+  size: CompanySize | null;
+  lab: LabId | null;
+  round: number; // 이번(다음) 전형의 순번
+  scores: number[]; // 끝낸 전형의 보스 점수
+  retried: boolean; // 규모를 낮춰 다시 지원했다 (D21)
+}
+/** 서류 점수와 통과선 (D119) */
+export interface DocumentScore {
+  parts: { id: 'tag' | 'project' | 'coding' | 'gpa' | 'teamwork' | 'ai' | 'percent' | 'research'; value: number }[];
+  score: number;
+  cut: number | null; // 대학원 서류는 통과선 없이 합산한다
+}
+export type Outlook = 'easy' | 'fair' | 'hard'; // 여유, 해볼 만함, 어려움
+export interface Dex { seen: EndingId[]; clears: number }
+export interface Activity { id: ActivityId; turns: number; buddy?: true } // turns: 남은 턴. 0이면 선택 보스를 치를 차례
 export interface CreditPlan {
   earned: number; // 이수 학점 (계절학기 포함)
   remaining: number; // 졸업까지 남은 학점
@@ -175,6 +200,8 @@ export interface GameState {
   hackathonWon: boolean; // 해커톤 90점 이상 (창업 엔딩)
   labContact: boolean; // 4-1에 학부연구생을 했다 (대학원 가산)
   ending: EndingId | null; // phase가 ending일 때
+  finalRun: FinalRun | null; // phase가 finalBoss일 때
+  delegated: number; // 과제를 AI에 전부 맡긴 횟수 (D54)
   history: CourseRecord[];
 }
 
@@ -202,6 +229,10 @@ export type Action =
   | { type: 'setCareer'; career: CareerId } // 4-1 시작부터 4-2 첫 턴까지
   | { type: 'pickMethod'; method: MethodId }
   | { type: 'joinActivity'; activity: ActivityId } // 학기 시작의 공고
+  | { type: 'acceptSpecial'; ending: SpecialEndingId } // 특별 제안을 받아들이면 바로 엔딩 (D118)
+  | { type: 'declineSpecial' }
+  | { type: 'applyJob'; job: JobId; size: CompanySize }
+  | { type: 'applyGrad'; lab: LabId }
   | { type: 'battleItem'; item: BattleItemId }
   | { type: 'dodge'; hits: number; shards: number }
   | { type: 'skipPractice' } // 모의시험 건너뛰기
@@ -230,4 +261,7 @@ export type GameEvent =
   | { type: 'momentum'; exam: ExamId; bonus: number } // 보스전의 기세가 다른 과목에 더해졌다 (D112)
   | { type: 'activityEnd'; activity: ActivityId; success: boolean; score: number }
   | { type: 'seasonal'; courses: number[]; credits: number } // 계절학기: 재수강한 과목, 더한 교양 학점
-  | { type: 'ending'; ending: EndingId }; // 과제를 안 내서 0점 (D80)
+  | { type: 'ending'; ending: EndingId }
+  | { type: 'papers'; score: number; cut: number | null; pass: boolean }
+  | { type: 'stageEnd'; round: RoundId; score: number; pass: boolean }
+  | { type: 'retry'; size: CompanySize }; // 한 단계 낮은 규모로 다시 지원한다 // 과제를 안 내서 0점 (D80)

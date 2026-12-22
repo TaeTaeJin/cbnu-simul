@@ -1,14 +1,16 @@
 // docs/04 §10: <버전>.<체크섬>.<base64url(JSON)>. JSON은 ASCII뿐이라 btoa로 충분하다.
 import { COURSES } from '../data/courses';
 import { ACTIVITIES } from '../data/activities';
+import { ENDINGS } from '../data/endings';
+import { LABS, SIZES } from '../data/final';
 import { ABILITY, CLUBS, EXP_MAX } from '../data/balance';
 import { METHODS } from '../data/methods';
 import { parseChoices } from './log';
-import { ABILITIES, drawVacation, EXPS, ITEMS, JOBS, MODES, startBattle, VACATIONS } from './game';
+import { ABILITIES, drawVacation, EXPS, ITEMS, JOBS, MODES, startBattle, startFinal, VACATIONS } from './game';
 import type {
-  ActivityId, CareerId, EndingId, MethodId, TrackId, CentralClubId, ClubId, DeptClubId, GameState, OfferId, Phase } from './types';
+  ActivityId, CareerId, CompanySize, EndingId, FinalRun, LabId, MethodId, TrackId, CentralClubId, ClubId, DeptClubId, GameState, OfferId, Phase } from './types';
 
-const VERSION = 6; // 2: 성별(gn), 방학 후보(vc). 3: 소지품(iv), 이번 턴 구매(bt), 백지 제출(cu의 7번째). 4: 고른 방학 카드(vp), 선택 기록(lg). 5: 모의시험(md). 6: M4(tr, cr, sc, bn, mt, mc, pt, ac, af, fl, en, cu의 8번째)
+const VERSION = 7; // 2: 성별(gn), 방학 후보(vc). 3: 소지품(iv), 이번 턴 구매(bt), 백지 제출(cu의 7번째). 4: 고른 방학 카드(vp), 선택 기록(lg). 5: 모의시험(md). 6: M4(tr, cr, sc, bn, mt, mc, pt, ac, af, fl, en, cu의 8번째). 7: M5(fr, dg)
 const SALT = 'cbnu-simul';
 // 아래 배열은 번호로 저장한다. 뒤에만 추가한다.
 const PHASES: Phase[] = [
@@ -49,10 +51,16 @@ export function encodeSave(s: GameState): string {
     mt: s.methods.map((id) => METHOD_IDS.indexOf(id)),
     mc: s.methodCards.map((id) => METHOD_IDS.indexOf(id)),
     pt: s.postings.map((id) => ACTIVITY_IDS.indexOf(id)),
-    ac: s.activities.map((a) => [ACTIVITY_IDS.indexOf(a.id), a.turns]),
+    ac: s.activities.map((a) => [ACTIVITY_IDS.indexOf(a.id), a.turns, Number(a.buddy === true)]),
     af: s.failed.map((id) => ACTIVITY_IDS.indexOf(id)),
     fl: [s.hackathonWon, s.labContact].map(Number),
-    en: s.ending ? ENDINGS.indexOf(s.ending) : -1,
+    en: s.ending ? ENDING_IDS.indexOf(s.ending) : -1,
+    fr: s.finalRun ? [
+      STEPS.indexOf(s.finalRun.step), s.finalRun.job ? JOBS.indexOf(s.finalRun.job) : -1,
+      s.finalRun.size ? SIZE_IDS.indexOf(s.finalRun.size) : -1, s.finalRun.lab ? LAB_IDS.indexOf(s.finalRun.lab) : -1,
+      s.finalRun.round, s.finalRun.scores, Number(s.finalRun.retried),
+    ] : 0,
+    dg: s.delegated,
     ps: s.personality === 'intro' ? 1 : 0,
     cb: [s.clubs.dept, s.clubs.central].map((c) => (c ? CLUB_IDS.indexOf(c) : -1)),
     cd: [s.clubDone.dept, s.clubDone.central].map(Number),
@@ -172,13 +180,15 @@ function read(d: Record<string, unknown>): GameState {
     methodCards: list(d.mc, 0, 3).map((v) => pick(METHOD_IDS, v)),
     postings: list(d.pt, 0, 2).map((v) => pick(ACTIVITY_IDS, v)),
     activities: list(d.ac, 0, ACTIVITY_IDS.length).map((row) => {
-      const [id, turns] = list(row, 2);
-      return { id: pick(ACTIVITY_IDS, id), turns: int(turns, 0, 4) };
+      const [id, turns, buddy] = list(row, 3);
+      return { id: pick(ACTIVITY_IDS, id), turns: int(turns, 0, 4), ...(flag(buddy) ? { buddy: true as const } : {}) };
     }),
     failed: list(d.af, 0, ACTIVITY_IDS.length).map((v) => pick(ACTIVITY_IDS, v)),
     hackathonWon: flag(list(d.fl, 2)[0]),
     labContact: flag(list(d.fl, 2)[1]),
-    ending: optional(ENDINGS, d.en),
+    ending: optional(ENDING_IDS, d.en),
+    finalRun: d.fr === 0 ? null : finalRun(d.fr),
+    delegated: int(d.dg, 0, 100),
     history: list(d.hs, 0, 100).map((row) => {
       const [c, value, retake] = list(row, 3);
       return { course: course(c), score: score(value), retake: flag(retake) };
@@ -190,20 +200,35 @@ const TRACKS: TrackId[] = ['ai', 'sw'];
 const CAREERS: CareerId[] = ['job', 'grad'];
 const METHOD_IDS = Object.keys(METHODS) as MethodId[];
 const ACTIVITY_IDS = Object.keys(ACTIVITIES) as ActivityId[];
-// 뒤에만 추가한다
-const ENDINGS: EndingId[] = [
-  'jobStartup', 'jobMid', 'jobBig', 'grad', 'founder', 'professor', 'clubLegend', 'jobFail', 'gradFail', 'burnout',
-  'deferred',
-];
+const ENDING_IDS = ENDINGS.map((e) => e.id);
+const STEPS: FinalRun['step'][] = ['offer', 'apply', 'papers', 'ready', 'battle'];
+const SIZE_IDS = Object.keys(SIZES) as CompanySize[];
+const LAB_IDS = Object.keys(LABS) as LabId[];
+
+function finalRun(x: unknown): FinalRun {
+  const [step, job, size, lab, round, scores, retried] = list(x, 7);
+  return {
+    step: pick(STEPS, step),
+    job: optional(JOBS, job),
+    size: optional(SIZE_IDS, size),
+    lab: optional(LAB_IDS, lab),
+    round: int(round, 0, 3),
+    scores: list(scores, 0, 3).map((v) => num(v, 0, 100)),
+    retried: flag(retried),
+  };
+}
 
 /** 옛 버전의 JSON을 지금 형식으로 채운다. 1: 성별·방학 후보 없음, 2: 소지품·백지 제출 없음, 3: 고른 방학 카드·선택 기록 없음, 4: 모의시험 없음. */
 function migrate(version: number, d: Record<string, unknown>): Record<string, unknown> {
   const v2 = version === 1 ? { ...d, gn: 0, vc: [] } : d;
-  if (version >= 6) return v2;
+  const m5 = { fr: 0, dg: 0 };
+  if (version >= 7) return v2;
+  const widen = (rows: unknown, ...values: number[]) =>
+    (Array.isArray(rows) ? rows.map((row) => (Array.isArray(row) ? [...row, ...values] : row)) : rows);
+  if (version === 6) return { ...v2, ...m5, ac: widen(v2.ac, 0) };
   // 6에서 늘어난 값. 수강 행의 재수강 표시는 아래에서 붙인다
   const m4 = { tr: -1, cr: -1, sc: 0, bn: 0, mt: [], mc: [], pt: [], ac: [], af: [], fl: [0, 0], en: -1 };
-  const widen = (cu: unknown, ...values: number[]) =>
-    (Array.isArray(cu) ? cu.map((row) => (Array.isArray(row) ? [...row, ...values] : row)) : cu);
+  Object.assign(v2, m5);
   if (version === 5) return { ...v2, ...m4, cu: widen(v2.cu, 0) };
   if (version === 4) return { ...v2, ...m4, md: 0, cu: widen(v2.cu, 0) };
   const v4: Record<string, unknown> = { ...v2, ...m4, vp: [], lg: [], md: 0 };
@@ -213,6 +238,8 @@ function migrate(version: number, d: Record<string, unknown>): Record<string, un
 
 function load(version: number, data: Record<string, unknown>): GameState {
   const state = read(migrate(version, data));
+  // M4에서 전형 직전까지 간 판
+  if (state.phase === 'finalBoss' && !state.finalRun) startFinal(state);
   // 버전 1의 방학 중 저장은 후보를 지금 뽑는다
   if (version === 1 && state.phase === 'vacation') drawVacation(state);
   startBattle(state); // 보스전은 저장하지 않고 다시 만든다
@@ -224,7 +251,7 @@ export function decodeSave(raw: string): DecodeResult {
   if (!match) return { ok: false, reason: 'format' };
   const [, version, sum, body] = match;
   if (checksum(`${SALT}${version}.${body}`) !== sum) return { ok: false, reason: 'checksum' };
-  if (!['1', '2', '3', '4', '5', String(VERSION)].includes(version)) return { ok: false, reason: 'version' };
+  if (!['1', '2', '3', '4', '5', '6', String(VERSION)].includes(version)) return { ok: false, reason: 'version' };
   try {
     const data = JSON.parse(atob(body.replace(/-/g, '+').replace(/_/g, '/')));
     return { ok: true, state: load(Number(version), data) };
