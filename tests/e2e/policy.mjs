@@ -13,7 +13,7 @@ export async function buildCore() {
   mkdirSync(CACHE, { recursive: true });
   const entry = resolve(CACHE, 'entry.ts');
   const from = (path) => JSON.stringify(resolve(ROOT, 'src', path));
-  writeFileSync(entry, `export * from ${from('core')}; export { COURSES } from ${from('data/courses')}; export * as names from ${from('game/names')};`);
+  writeFileSync(entry, `export * from ${from('core')}; export { COURSES } from ${from('data/courses')}; export { SHOP } from ${from('data/balance')}; export * as names from ${from('game/names')};`);
   await build({
     root: ROOT, configFile: false, publicDir: false, logLevel: 'error',
     build: { outDir: resolve(CACHE, 'core'), minify: false, lib: { entry, formats: ['es'], fileName: () => 'core.js' } },
@@ -22,6 +22,23 @@ export async function buildCore() {
 export const loadCore = () => import(pathToFileURL(CORE).href);
 
 export const finished = (s) => s.semester === LAST_SEMESTER && s.phase === 'grades';
+
+/** 보스전(D82). 소지품은 첫 턴에 다 쓰고, 전략은 쓸 수 있는 첫 턴에 쓴다. 회피 결과는 루트의 skill로 정한다. */
+export const dodgeResult = (r) => ({ hits: (r.skill ?? [2, 4])[0], shards: (r.skill ?? [2, 4])[1] });
+function fight(s, r, find) {
+  if (s.battle.step === 'dodge') return { type: 'dodge', ...dodgeResult(r) };
+  if (r.blank) return find('battle', (a) => a.command === 'giveUp');
+  return find('battleItem')
+    ?? (r.plan !== false && s.battle.turn < 3 ? find('battle', (a) => a.command === 'plan') : undefined)
+    ?? find('battle', (a) => a.command === 'solve');
+}
+
+/** 방학 방침: 앞에 있는 카드부터 고른다. 카드 이름 하나만 주면 그 카드 다음에 쉬는 쪽을 고른다 */
+const VACATION_PLANS = {
+  rest: ['rest', 'travel', 'volunteer'],
+  project: ['project', 'hackathon', 'contest', 'opensource'],
+  study: ['books', 'paper', 'cert'],
+};
 
 /** 루트 r이 지금 고를 행동. memo는 한 판 동안 유지하는 빈 객체. */
 export function decide({ availableActions, COURSES }, s, r, memo) {
@@ -47,7 +64,12 @@ export function decide({ availableActions, COURSES }, s, r, memo) {
     if (taken < (s.semester === 1 ? (r.team ? 1 : 0) : 2) && wanted.length) return wanted[0];
   }
   if (s.phase === 'create' && r.gender && s.gender !== r.gender) return find('setGender', (a) => a.gender === r.gender);
-  if (s.phase === 'vacation') return find('vacation', (a) => a.card === (r.vacation ?? 'rest')) ?? find('vacation');
+  if (s.phase === 'vacation') {
+    const plan = VACATION_PLANS[r.vacation ?? 'rest'] ?? [r.vacation, ...VACATION_PLANS.rest];
+    for (const card of plan) if (find('vacation', (a) => a.card === card)) return find('vacation', (a) => a.card === card);
+    return find('vacation') ?? find('next'); // 고를 카드가 없으면 넘어간다
+  }
+  if (s.battle) return fight(s, r, find);
   if (!s.phase.startsWith('turn')) return find('next');
 
   const low = s.courses.filter((p) => p.readiness !== null).sort((a, b) => a.readiness - b.readiness)[0]?.course;
@@ -62,6 +84,11 @@ export function decide({ availableActions, COURSES }, s, r, memo) {
     return (r.offer !== false && accept) || find('declineOffer');
   }
   if (r.caf && find('caffeine')) return find('caffeine');
+  // 1-1에는 보스전이 없어 소지품을 사지 않는다
+  for (const item of s.semester ? r.buy ?? [] : []) {
+    const wanted = item === 'lecture' ? find('buy', (a) => a.item === item && job(a)) : find('buy', (a) => a.item === item);
+    if (wanted && (item !== 'meal' || s.fatigue >= 20)) return wanted;
+  }
   if (s.mental < (r.care ?? 35) && find('rest')) return find('rest');
   if (memo.studied < (r.study ?? 0) && study()) {
     memo.studied += 1;

@@ -75,7 +75,9 @@ interface GameState {
   jobTags: Record<JobId, number>;
   jobTrait: JobId;
   gender: 'm' | 'f';                        // 그림만 달라진다 (D74)
-  vacationCards: VacationId[];              // 방학 후보 3장. vacation phase에서만 채워진다 (D79)
+  vacationCards: VacationId[];              // 방학 후보 5장. vacation phase에서만 채워진다 (D90)
+  vacationPicked: VacationId[];             // 이번 방학에 이미 고른 카드
+  log: string[];                            // 선택 기록(D91). index = 학기*3 + (턴1 0, 턴2 1, 방학 2)
   personality: 'extro' | 'intro';
   major: 'ai' | 'sw' | null;               // 2-2 종료 시 (D14)
   career: 'job' | 'grad' | null;           // 4-1 선언 (D4)
@@ -134,28 +136,34 @@ Grades → Vacation → Register (다음 학기)
 
 ## 7. 보스전 구조
 
-턴 규칙은 core, 탄막 실행은 game이 맡는다.
+턴 규칙은 core(`src/core/battle/`), 탄막 실행은 game이 맡는다.
 
 ```ts
-// core. 모두 reduce로만 바뀐다(D83)
-GameState.battle: Battle | null;                   // midterm·final에 보스가 있으면 채워지고, 끝나면 null
+// 모두 reduce로만 바뀐다(D83)
+GameState.battle: Battle | null;   // midterm·final에 보스 과목이 있으면 채워지고, 끝나면 null
 Action: { type: 'battle', command: 'solve' | 'plan' | 'giveUp' }
-      | { type: 'battleItem', item: BattleItem }
-      | { type: 'dodge', hits: number; shards: number }   // 화면이 탄막을 끝내고 넘긴다
-dodgeSpec(state): DodgeSpec | null;                // 이번 회피의 탄막 조건
+      | { type: 'battleItem', item: 'energyBar' | 'earplugs' | 'summary' }
+      | { type: 'dodge', hits: number; shards: number }   // 화면이 탄막을 끝내고 넘긴다. 0~9, 0~5
+Event:  attack { command, damage } | damaged { amount }
+      | battleEnd { course, exam, score, reason: 'cleared' | 'turns' | 'down' | 'blank' }  // 화면은 여기서 저장
+dodgeSpec(state): DodgeSpec | null; // 회피 단계에서만
 
 interface DodgeSpec {
   pattern: string; seed: number;
-  boxWidth: number; boxHeight: number;             // 준비도 높을수록 넓음
-  bulletSpeed: number;                             // 준비도 높을수록 느림
-  durationMs: number;                              // 7000 (D63)
-  directions: 1 | 2 | 3;                           // 탄 방향 단계 (D64)
+  boxWidth: number; boxHeight: number;   // 준비도 높을수록 넓음
+  bulletSpeed: number; bulletRate: number;
+  directions: 1 | 2 | 3;                 // 탄 방향 단계 (D64)
+  preview: boolean;                      // 손으로 추적
+  durationMs: number;                    // 7000 (D63)
+  hitDamage: number; maxHits: number; maxShards: number;
 }
 ```
 
-- 흐름: 커맨드 선택 → 내 공격 → `dodgeSpec` → 탄막 → `applyDodge` → 턴 수 차감. HP 0 또는 턴 제한 도달 시 종료.
+- 흐름: 커맨드 → `dodgeSpec` → 탄막 → `dodge` → 다음 턴. HP 0, 3턴 소진, 보스 HP 0, 백지 제출에서 끝난다.
+- 시작은 `state.rng`를 읽기만 하고, 보스전 중의 난수는 `battle.rng`를 쓴다. 멘탈·소지품·족보·`state.rng`는 끝날 때 한 번에 바뀐다. 그래서 저장에는 `battle`이 없고, 불러올 때 같은 보스전을 다시 만든다.
+- 보스 데이터(패턴 id, 속도, 피해, 방향, 전략)는 `src/data/bosses.ts`, 공식 계수와 조각·박스 상수는 `src/data/balance.ts`의 `BATTLE`.
 - 탄막 패턴은 `src/game/battle/patterns/`에 `(t, 시드 난수, spec) → 생성할 탄 목록` 함수로 둔다. 고정 시간 간격(1/60초)으로 갱신해 프레임률에 영향받지 않게 한다.
-- 과목별 패턴 id 목록은 `src/data`에 두고 어떤 패턴을 쓸지는 core가 고른다. 족보가 있으면 첫 패턴 이름과 약점을 미리 보여준다.
+- 어떤 패턴을 쓸지는 core가 `dodgeSpec.pattern`으로 정한다. 족보가 있으면 첫 패턴 이름과 약점을 미리 보여준다.
 - 충돌은 원-원 거리 검사, 탄은 객체 풀. 피격 후 짧은 무적 시간.
 - 조작은 방향키/WASD, 메뉴는 마우스+키보드. 난이도 옵션 없음(D38).
 - 탭이 가려지면 일시정지한다.
@@ -212,6 +220,8 @@ M2에서 실제로 저장하는 키(`src/core/save.ts`)는 위에서 `mj, cr, bo
 | cd, ca | 이번 턴 동아리 활동 여부 `[학부, 중앙]`, 이번 학기 활동 여부 |
 | ad | 이번 턴 과제 방식: 0 아직 안 함, 1 직접, 2 AI 보조, 3 전적 위임 (D68) |
 | gn, vc | 성별(0 남, 1 여), 방학 후보 카드 index (버전 2) |
+| iv, bt | 소지품 index, 이번 턴 구매 `[식사, 강의]` (버전 3). `cu`의 7번째는 백지 제출 (버전 3) |
+| vp, lg | 이번 방학에 고른 카드 index, 선택 기록 문자열 배열 (버전 4). 기록은 종류 1글자 + 대상 1글자(`src/core/log.ts`) |
 | of | 친구의 제안(D59), 없으면 -1. 공고 카드는 M4에서 다른 키를 쓴다 |
 | cu | 수강 `[과목, 준비도, 평소, 과제, 중간, 기말]` |
 
@@ -230,6 +240,8 @@ M2에서 실제로 저장하는 키(`src/core/save.ts`)는 위에서 `mj, cr, bo
 
 `cbnu_dex`는 66바이트. 최악에서도 4096바이트의 약 52%다. 코어 테스트가 최악 상태의 `name=value`가 **3500바이트 이하**인지 검사한다. 필드를 늘리면 이 테스트로 확인한다.
 
+M3.5(선택 기록 추가) 측정: 턴마다 AP 14를 가장 긴 기록(39글자)으로 채우고 성적 64과목이면 3243바이트, 같은 상태에서 기록이 없으면 2273바이트다. 성적을 100개로 채운 인위적인 상태는 3867바이트로 넘는다. 과목은 64개라 재수강(M4) 전에는 생기지 않는다. 무작위 플레이 100판의 최대는 1312바이트다.
+
 ### 10.4 체크섬
 
 - FNV-1a 32비트, 입력은 `고정 salt + 버전 + "." + base64 본문`.
@@ -240,7 +252,7 @@ M2에서 실제로 저장하는 키(`src/core/save.ts`)는 위에서 `mj, cr, bo
 
 - `migrations[n]: (json_vn) => json_v(n+1)`을 순서대로 적용한 뒤 최신 형식으로 다시 저장한다.
 - 현재보다 높은 버전이면 덮어쓰지 않고 새로고침을 안내한다.
-- 현재 버전은 2. 1→2는 성별 남, 방학 후보 없음으로 채운다. 방학 중이던 저장은 불러올 때 `state.rng`로 후보를 뽑는다. 다음 자동 저장부터 2로 쓴다. fixture는 `tests/core/m25.test.ts`.
+- 현재 버전은 4. 3→4는 고른 방학 카드·선택 기록 없음. 방학 중이던 저장의 후보 3장은 그대로 두고 여름이면 2장을 고른다. 1→2는 성별 남, 방학 후보 없음. 방학 중이던 저장은 불러올 때 `state.rng`로 후보를 뽑는다. 2→3은 소지품·구매 없음, 백지 제출 아님. 이미 판정한 시험에는 보스전이 열리지 않는다. 다음 자동 저장부터 4로 쓴다. fixture는 `tests/core/m25.test.ts`, `m3.test.ts`, `m35.test.ts`.
 - 이전 버전 저장 문자열을 테스트 fixture로 남긴다. data 배열의 순서를 바꾸지 않는다.
 
 ### 10.6 쿠키 속성
@@ -260,7 +272,7 @@ cbnu_save=...; Path=/<저장소>/; Max-Age=34560000; SameSite=Lax; Secure
 
 ### 10.7 자동 저장 시점
 
-`state.phase`가 바뀔 때마다 저장한다. 행동 하나마다 저장할지는 비용이 작으므로 M4에서 함께 적용해도 된다. 보스전 중에는 저장하지 않으며, 저장된 `phase`가 `midterm`/`final`이면 그 보스전을 처음부터 시작한다.
+`state.phase`가 바뀔 때마다 저장한다. 행동 하나마다 저장할지는 비용이 작으므로 M4에서 함께 적용해도 된다. 보스전 중에는 저장하지 않으며, 저장된 `phase`가 `midterm`/`final`이고 보스 과목의 점수가 비어 있으면 그 보스전을 처음부터 시작한다.
 
 ## 11. 테스트
 

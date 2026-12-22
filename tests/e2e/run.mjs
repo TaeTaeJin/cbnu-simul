@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { checkBalance } from './balance.mjs';
 import { playAll } from './browser.mjs';
 import { buildCore, loadCore, metrics, simulate } from './policy.mjs';
-import { COVER, ROUTES, SEED } from './routes.mjs';
+import { COVER, REAL, ROUTES, SEED } from './routes.mjs';
 import { actionKey } from './ui.mjs';
 
 const args = process.argv.slice(2);
@@ -55,7 +55,7 @@ for (const [axis, options] of Object.entries(balance.best)) {
 for (const answer of balance.answers) fail(`모든 목표에서 이기는 선택: ${answer}`);
 
 if (!has('--no-browser')) {
-  const all = { ...ROUTES, ...COVER };
+  const all = { ...REAL, ...ROUTES, ...COVER };
   const listed = args[args.indexOf('--routes') + 1]?.split(',');
   // 기본은 바뀐 루트와 대표 3개(마우스·새로고침, 버튼 전수, 기본)
   const ids = has('--all') ? Object.keys(all) : has('--routes') ? listed : [...new Set(['R05', 'R10', 'R01', ...changed])];
@@ -64,7 +64,7 @@ if (!has('--no-browser')) {
     if (!all[id]) throw new Error(`없는 루트: ${id}`);
     return [id, all[id]];
   })), (r) => {
-    console.log(`  ${r.errors.length ? '✗' : '✓'} ${r.id} ${r.name}: 행동 ${r.actions}, 버튼 ${r.clicks}, 대조 ${r.checks}, 버튼 전수 ${r.audits}, 이어하기 ${r.reloads}`);
+    console.log(`  ${r.errors.length ? '✗' : '✓'} ${r.id} ${r.name}: 행동 ${r.actions}, 버튼 ${r.clicks}, 대조 ${r.checks}, 버튼 전수 ${r.audits}, 이어하기 ${r.reloads}${r.dodges ? `, 실제 회피(피격/조각) ${r.dodges.join(' ')}` : ''}`);
     r.errors.slice(0, 5).forEach(fail);
   });
   const total = (key) => results.reduce((sum, r) => sum + r[key], 0);

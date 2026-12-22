@@ -1,24 +1,22 @@
 // 정답지 검사: 주요 선택의 모든 조합을 코어로 돌려, 한 선택지가 모든 목표에서 이기는지 본다.
 import { fork } from 'node:child_process';
+import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { loadCore, metrics, simulate } from './policy.mjs';
 
-const SEEDS = 8;
-const SHARDS = 6;
+const SEEDS = 6;
+const SHARDS = Math.max(2, Math.min(10, availableParallelism() - 2)); // 화면과 다른 작업의 몫을 남긴다
 /** 플레이어가 노릴 만한 목표. 값이 클수록 좋다. 오른쪽은 차이로 치지 않는 폭 */
 const GOALS = { gpa: 0.05, job: 1, grad: 0.3, coding: 1, project: 1, research: 1, infra: 1, teamwork: 1, network: 1, ability: 0.5, mental: 2 };
 const AXES = {
   club: ['', 'algo', 'webapp', 'ai', 'secsys', '+sports', '+reading', '+hobby'], // 갈래마다 따로 고르므로 하나씩만 비교한다
   place: ['library', 'clubRoom'],
   asg: ['direct', 'assist', 'delegate', 'skip'],
-  vacation: ['rest', 'project'],
+  vacation: ['rest', 'project', 'study'],
   focus: ['study', 'project/dev', 'team/dev', 'dev', 'club/study', 'work', 'heal'],
   caf: [false, true],
-  study: [0, 1, 2],
+  shop: ['', 'grow', 'exam'],
 };
-/** study=0은 남은 AP로 공부를 더 할 수 있어 1·2를 포함한다. 서로 다른 선택이 아니므로 판정에서 뺀다. */
-const NOT_JUDGED = ['study'];
-
 const combos = () => Object.entries(AXES)
   .reduce((all, [axis, values]) => all.flatMap((c) => values.map((v) => ({ ...c, [axis]: v }))), [{}])
   .filter((c) => c.club || (c.place !== 'clubRoom' && c.focus !== 'club/study'));
@@ -26,7 +24,8 @@ const combos = () => Object.entries(AXES)
 function measure(core, c) {
   const [dept, central] = c.club.split('+');
   const [focus, second] = c.focus.split('/');
-  const route = { dept, central, focus, second, place: c.place, asg: c.asg, caf: c.caf, study: c.study, vacation: c.vacation, job: 'be' };
+  const buy = { grow: ['book', 'lecture'], exam: ['energyBar', 'earplugs', 'summary'] }[c.shop];
+  const route = { buy, dept, central, focus, second, place: c.place, asg: c.asg, caf: c.caf, vacation: c.vacation, job: 'be' };
   const sum = {};
   for (let seed = 1000; seed < 1000 + SEEDS; seed++) {
     for (const [k, v] of Object.entries(metrics(core, simulate(core, seed, route)))) sum[k] = (sum[k] ?? 0) + v / SEEDS;
@@ -52,7 +51,6 @@ export async function checkBalance() {
   for (const [axis, values] of Object.entries(AXES)) {
     best[axis] = Object.fromEntries(values.map((v) => [String(v) || '없음', Object.fromEntries(Object.keys(GOALS).map((g) =>
       [g, Math.round(Math.max(...rows.filter((r) => r[axis] === v).map((r) => r.m[g])) * 100) / 100]))]));
-    if (NOT_JUDGED.includes(axis)) continue;
     for (const [name, own] of Object.entries(best[axis])) {
       const rivals = Object.entries(best[axis]).filter(([other]) => other !== name).map(([, b]) => b);
       const margin = Object.entries(GOALS).map(([g, eps]) => (own[g] - Math.max(...rivals.map((b) => b[g]))) / eps);

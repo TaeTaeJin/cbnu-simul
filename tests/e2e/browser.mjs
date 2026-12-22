@@ -5,9 +5,9 @@ import { homedir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { build } from 'vite';
-import { CACHE, ROOT, decide, finished } from './policy.mjs';
+import { CACHE, ROOT, decide, dodgeResult, finished } from './policy.mjs';
 import { SEED } from './routes.mjs';
-import { BROWSE, BROWSE_NEXT, NOT_ACTIONS, SUBMENUS, actionKey, buttonPath, matches } from './ui.mjs';
+import { BATTLE_SUBMENUS, BROWSE, BROWSE_NEXT, NOT_ACTIONS, SUBMENUS, actionKey, buttonPath, matches } from './ui.mjs';
 
 const SAVE = 'cbnu_save';
 const newest = (dir, pick) => (existsSync(dir) ? readdirSync(dir).filter((n) => pick.test(n)).sort().reverse().map((n) => join(dir, n)) : []);
@@ -39,6 +39,7 @@ function readScene() {
   const scene = window.__g?.scene.getScenes(true)[0];
   const list = scene?.children.list;
   if (!list || list.length < 3 || list[0].e2eSeen) return null;
+  if (scene.sys.settings.data.state?.battle?.step === 'dodge') return null; // 회피가 끝나면 읽는다
   const buttons = [];
   const clipped = [];
   list.forEach((c, i) => {
@@ -59,10 +60,10 @@ function readScene() {
 
 class Player {
   constructor(page, core, mouse, onView) {
-    Object.assign(this, { page, core, mouse, onView, clicks: 0, tutorials: 0, guide: false });
+    Object.assign(this, { page, core, mouse, onView, clicks: 0, tutorials: 0, bossGuides: 0, guide: false, real: false });
   }
   async read() {
-    const handle = await this.page.waitForFunction(readScene);
+    const handle = await this.page.waitForFunction(readScene, undefined, { timeout: this.real ? 30000 : 10000 });
     this.view = await handle.jsonValue();
     this.onView(this.view);
     return this.view;
@@ -80,6 +81,7 @@ class Player {
       await this.page.keyboard.press(String(i + 1));
     } else {
       for (let k = 0; k < buttons.length; k++) await this.page.keyboard.press('ArrowRight');
+      for (let k = buttons.length - 1; k > i; k--) await this.page.keyboard.press('ArrowLeft'); // 끝에서 되돌아온다
       await this.page.keyboard.press('Enter');
     }
     this.clicks += 1;
@@ -89,6 +91,10 @@ class Player {
       const last = this.view.buttons.some((b) => matches(b.text, '시작하기'));
       this.tutorials += last || !this.guide ? 1 : 0;
       return this.press(!this.guide ? '건너뛰기' : last ? '시작하기' : '다음');
+    }
+    if (this.view.scene === 'battle' && this.view.buttons.some((b) => matches(b.text, '알겠어요'))) {
+      this.bossGuides += 1;
+      return this.press('알겠어요');
     }
     return this.view;
   }
@@ -101,6 +107,7 @@ class Player {
     if (isOffer && this.view.sub === 'offer') path.shift();
     else if (this.view.sub === 'browse' && state.phase === 'semesterStart') path.splice(0, 1, ...(action.type === 'next' ? [BROWSE_NEXT] : []));
     else await this.toRoot();
+    if (this.view.scene === 'battle' && this.view.sub === 'result') await this.press('계속');
     for (const label of path) await this.press(label);
   }
   /** 모든 메뉴를 열어 켜진 버튼을 모은다. 끝나면 첫 메뉴로 돌아온다. */
@@ -112,6 +119,10 @@ class Player {
       if (scene === 'clubFair' && BROWSE.some((m) => matches(label, m))) {
         await this.press(label);
         found.push(...(await this.enabledPaths([label])).filter((p) => !matches(p[1], BROWSE_NEXT)));
+      } else if (scene === 'battle' && !trail.length && BATTLE_SUBMENUS.some((m) => matches(label, m))) {
+        await this.press(label);
+        found.push(...(await this.enabledPaths([label])));
+        await this.press('돌아가기');
       } else if (scene === 'campus' && SUBMENUS.some((m) => matches(label, m)) && trail.length < 2 && !(trail[0] && matches(trail[0], '동아리'))) {
         await this.press(label);
         found.push(...(await this.enabledPaths([...trail, label])));
@@ -134,6 +145,29 @@ async function audit(player, core, state) {
   return `버튼과 규칙이 다름 (학기 ${state.semester} ${state.phase}) 없는 버튼 ${JSON.stringify(missing)}, 남는 버튼 ${JSON.stringify(extra)}`;
 }
 
+/** 회피가 끝난 화면의 상태를 만드는 [피격, 조각]을 찾는다. 규칙 엔진으로 만들 수 없는 상태면 null. */
+function matchDodge(core, state, shown) {
+  const want = JSON.stringify(shown);
+  for (let hits = 0; hits < 12; hits++) {
+    for (let shards = 0; shards <= 5; shards++) {
+      const next = core.reduce(state, { type: 'dodge', hits, shards }).state;
+      if (next !== state && JSON.stringify(next) === want) return { hits, shards, next };
+    }
+  }
+  return null;
+}
+
+/** 회피하는 동안 방향키를 번갈아 누른다. */
+async function wiggle(page, until) {
+  const keys = ['ArrowLeft', 'KeyW', 'ArrowRight', 'KeyS', 'KeyA', 'ArrowDown', 'KeyD', 'ArrowUp'];
+  for (let i = 0; !until.done; i++) {
+    const key = keys[i % keys.length];
+    await page.keyboard.down(key);
+    await page.waitForTimeout(350);
+    await page.keyboard.up(key);
+  }
+}
+
 async function playRoute(browser, url, core, id, route, covered) {
   const o = route.browser ?? {};
   const result = { id, name: route.name, actions: 0, clicks: 0, checks: 0, audits: 0, reloads: 0, errors: [], clipped: new Set() };
@@ -151,8 +185,11 @@ async function playRoute(browser, url, core, id, route, covered) {
       return array;
     };
   }, seed);
+  /** 탄막을 바로 끝낼 결과를 넣는다. 새로고침하면 다시 넣어야 한다. */
+  const inject = () => (o.real ? undefined : page.evaluate((value) => window.__g.registry.set('dodgeResult', value), dodgeResult(route)));
   const player = new Player(page, core, o.mouse, (view) => view.clipped.forEach((t) => result.clipped.add(`${view.scene}/${view.sub} ${t}`)));
   player.guide = id === 'R01';
+  player.real = Boolean(o.real);
   let state = core.newGame(seed);
   const compare = (where) => {
     result.checks += 1;
@@ -161,14 +198,17 @@ async function playRoute(browser, url, core, id, route, covered) {
   try {
     await page.goto(url);
     await player.read();
+    await inject();
     await player.press('새 게임');
     // 인트로(D70): R01은 끝까지 넘겨 보고 나머지는 건너뛴다
     for (let i = 0; player.view.scene === 'intro' && i < 10; i++) await player.press(id === 'R01' ? '다음' : '건너뛰기');
     compare('새 게임');
     const memo = {};
     let audited = '';
+    let entered = null; // 보스전에 들어갈 때의 상태
+    let restarted = false;
     while (!finished(state)) {
-      const step = `${state.semester}${state.phase}`;
+      const step = `${state.semester}${state.phase}${state.battle?.turn ?? ''}`;
       if (o.audit && audited !== step) {
         audited = step;
         const problem = await audit(player, core, state);
@@ -178,12 +218,38 @@ async function playRoute(browser, url, core, id, route, covered) {
       const fresh = o.cover ? core.availableActions(state).filter((a) => a.type !== 'next' && !covered.has(actionKey(a))) : [];
       const action = fresh.find((a) => /Offer/.test(a.type)) ?? fresh.find((a) => a.type !== 'assignment') ?? fresh[0] ?? decide(core, state, route, memo);
       covered.add(actionKey(action));
-      await player.perform(action, state);
       const before = state;
       state = core.reduce(state, action).state;
+      const dodging = state.battle?.step === 'dodge';
+      const moving = { done: false };
+      const keys = dodging && o.real ? wiggle(page, moving) : null;
+      try {
+        await player.perform(action, before);
+      } finally {
+        moving.done = true;
+        await keys;
+      }
+      if (dodging && o.real) {
+        const found = matchDodge(core, state, player.view.state);
+        if (!found) throw new Error('탄막 결과가 규칙 엔진과 다름');
+        (result.dodges ??= []).push(`${found.hits}/${found.shards}`);
+        state = found.next;
+      } else if (dodging) state = core.reduce(state, { type: 'dodge', ...dodgeResult(route) }).state;
       result.actions += 1;
       compare(JSON.stringify(action));
-      if (state.phase !== before.phase) {
+      if (state.battle && !before.battle) entered = state;
+      // 보스전 도중 새로고침하면 같은 보스전이 처음부터(D83)
+      if (o.reload && !restarted && state.battle?.turn === 2) {
+        restarted = true;
+        await page.reload();
+        await player.read();
+        await inject();
+        await player.press('이어하기');
+        state = entered;
+        result.reloads += 1;
+        compare('보스전 도중 이어하기');
+      }
+      if (state.phase !== before.phase || (before.battle && !state.battle)) {
         const cookie = (await context.cookies()).find((c) => c.name === SAVE);
         const saved = cookie && core.decodeSave(cookie.value);
         result.checks += 1;
@@ -191,6 +257,7 @@ async function playRoute(browser, url, core, id, route, covered) {
         if (o.reload && result.actions % 3 === 0 && !finished(state)) {
           await page.reload();
           await player.read();
+          await inject();
           await player.press('이어하기');
           result.reloads += 1;
           compare('이어하기');
@@ -204,6 +271,7 @@ async function playRoute(browser, url, core, id, route, covered) {
     await page.screenshot({ path: resolve(CACHE, 'shots', `${id}.png`) }).catch(() => {});
   }
   if (!result.errors.length && player.tutorials !== 1) result.errors.push(`튜토리얼이 ${player.tutorials}번 나옴(1번이어야 함)`);
+  if (!result.errors.length && player.bossGuides !== 1) result.errors.push(`보스전 안내가 ${player.bossGuides}번 나옴(1번이어야 함)`);
   result.clicks = player.clicks;
   result.final = JSON.stringify(state);
   result.clipped = [...result.clipped];
