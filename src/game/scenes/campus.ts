@@ -12,6 +12,7 @@ import { ACTIVITIES } from '../../data/activities';
 import { COURSES } from '../../data/courses';
 import { blocked } from '../blocked';
 import { addCampus } from '../campus';
+import { COMPANIONS, companionOf } from '../companions';
 import { CLIP, drawClip } from '../clips';
 import { POINT } from '../cursor';
 import { effectsOn, toggleEffects } from '../effects';
@@ -212,10 +213,11 @@ export class Campus extends Phaser.Scene {
       const offered = team
         ? jobs((job) => ({ type: 'acceptOffer', job }), ACTION_HELP.offerJob)
         : majors.map((course) => button(shortName(COURSES[course].name), ACTION_HELP.groupStudy(COURSES[course].name), { type: 'acceptOffer', course }));
+      const friend = COMPANIONS[companionOf(state, state.log.length)].name;
       return {
         title: team
-          ? `★ 친구: "같이 팀 프로젝트 하자!"  AP-${COST.offerTeam}, 좋은 동료 확정. 직군을 고르면 수락.`
-          : `★ 친구: "같이 스터디 하자!"  AP-${COST.offerStudy}, 준비도+${GROUP_STUDY.readiness}, 멘탈+${GROUP_STUDY.mental}, 인맥+${GROUP_STUDY.network}. 과목을 고르면 수락.`,
+          ? `★ ${friend}: "같이 팀 프로젝트 하자!"  AP-${COST.offerTeam}, 좋은 동료 확정. 직군을 고르면 수락.`
+          : `★ ${friend}: "같이 스터디 하자!"  AP-${COST.offerStudy}, 준비도+${GROUP_STUDY.readiness}, 멘탈+${GROUP_STUDY.mental}, 인맥+${GROUP_STUDY.network}. 과목을 고르면 수락.`,
         items: [...offered, button('거절하기', ACTION_HELP.decline, { type: 'declineOffer' })],
         back: '', // 돌아가기는 결정을 미룬다. 턴이 끝나면 사라진다
       };
@@ -473,6 +475,7 @@ export class Campus extends Phaser.Scene {
     // 직군 태그는 할 일 아래에 따로 둔다(D105). 성향 직군은 ★
     panel(this, 8, todoBottom + 4, 228, 58);
     label(this, 16, todoBottom + 6, '직군 태그  ★성향', '#ffd94f');
+    areas.push({ x: 14, y: todoBottom + 6, w: 216, h: 13, help: '★성향: 처음에 정해진 타고난 직군입니다.\n그 직군의 성장에 어울리는 능력치가 더해져 있습니다.' });
     (Object.keys(JOB) as (keyof typeof JOB)[]).forEach((job, i) => {
       const mine = job === state.jobTrait;
       const x = 14 + (i % 2) * 112;

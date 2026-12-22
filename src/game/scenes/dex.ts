@@ -5,7 +5,7 @@ import { ENDINGS } from '../../data/endings';
 import { addCampus } from '../campus';
 import { loadDex } from '../dexStore';
 import { drawEnding, ENDING_ART } from '../endingArt';
-import { effectsOn, STILL } from '../effects';
+import { STILL } from '../effects';
 import { label, menu, panel } from '../menu';
 import { show } from '../play';
 
@@ -28,12 +28,11 @@ export class Dex extends Phaser.Scene {
       if (known) {
         // 엔딩 그림을 작게 줄여 붙인다
         const key = `dex-${id}`;
-        if (!this.textures.exists(key)) {
-          const texture = this.textures.createCanvas(key, ENDING_ART.w / 4, ENDING_ART.h / 4)!;
-          texture.context.scale(0.25, 0.25);
-          drawEnding(texture.context, id, effectsOn() ? STILL : STILL);
-          texture.refresh();
-        }
+        if (this.textures.exists(key)) this.textures.remove(key); // 성별을 바꾸면 모습도 바뀐다
+        const texture = this.textures.createCanvas(key, ENDING_ART.w / 4, ENDING_ART.h / 4)!;
+        texture.context.scale(0.25, 0.25);
+        drawEnding(texture.context, id, STILL);
+        texture.refresh();
         this.add.image(x + 73, y + 4, key).setOrigin(0.5, 0);
         label(this, x + 73, y + 70, name, '#ffd94f').setOrigin(0.5);
       } else {

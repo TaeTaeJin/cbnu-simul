@@ -19,7 +19,7 @@ export class ClubFair extends Phaser.Scene {
 
   create(data: SceneData): void {
     const { state, message, banner, sub } = data;
-    addCampus(this, state.menhera, 60, 250);
+    addCampus(this, state.menhera, 60, 250, 'campus', false);
     if (state.phase === 'semesterStart' && sub !== 'browse') return semesterStart(this, data);
     const fair = state.phase === 'clubFair';
     panel(this, 8, 8, 624, 82);

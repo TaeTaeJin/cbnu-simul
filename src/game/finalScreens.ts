@@ -56,7 +56,7 @@ export function finalScreen(scene: Phaser.Scene, data: SceneData): void {
     const doc = gradDocument(state);
     const top = header(scene, data, '대학원 지원', [
       `서류 ${doc.score}점 / 40 · 전공 성적 백분율 ${percentile(state)} · 연구 ${Math.round(state.exp.research)}`,
-      `서류와 전공구술·면접의 합 ${GRAD.pass}점이면 합격입니다. 연구실을 고르세요.`,
+      `서류·전공구술·면접의 합${state.labContact ? `(+학부연구생 컨택 ${GRAD.contact})` : ''}이 ${GRAD.pass}점이면 합격. 연구실을 고르세요.`,
     ]);
     const items = (Object.keys(LABS) as LabId[]).map((lab): MenuItem => {
       const { name, tags } = LABS[lab];
@@ -125,7 +125,7 @@ export function finalScreen(scene: Phaser.Scene, data: SceneData): void {
   const y = top + 24 + rounds.length * 18;
   label(scene, 160, y, `준비도 ${Math.round(roundReadiness(state, id))} · 멘탈 ${Math.round(state.mental)}`);
   label(scene, 160, y + 18, run.lab
-    ? `서류 ${gradDocument(state).score} + 두 전형 ×${GRAD.part} ≥ ${GRAD.pass}이면 합격`
+    ? `서류 ${gradDocument(state).score} + 두 전형×${GRAD.part}${state.labContact ? ` + 컨택 ${GRAD.contact}` : ''} ≥ ${GRAD.pass} 합격`
     : '전형 사이에 멘탈을 조금 되찾습니다.', '#ffc4cf');
   menu(scene, [{ text: `${ROUND_NAMES[id]} 시작`, help: '보스전이 시작됩니다. 시험처럼 3턴입니다.', run: run_({ type: 'next' }) }], 230, 320, 180, 28);
 }

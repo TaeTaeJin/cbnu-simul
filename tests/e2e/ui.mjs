@@ -8,7 +8,7 @@ const NEXT = {
 /** Campus에서 하위 메뉴를 여는 버튼 */
 export const SUBMENUS = ['공부', '도서관', '동아리방', '짧은 복습', '개발·프로젝트', '개발 공부', '개인 프로젝트', '팀 프로젝트', '동아리', '과제', '알바', '휴식·운동', '친구의 제안', '턴 마치기', '상점', '유료 강의'];
 /** 보스전에서 하위 메뉴를 여는 버튼 */
-export const BATTLE_SUBMENUS = ['소지품', '백지 제출'];
+export const BATTLE_SUBMENUS = ['소지품', '백지 제출', '발표 포기', '기권', '면접 포기'];
 /** 학기 시작에서 동아리 목록을 여는 버튼. 목록에서는 돌아가지 않고 BROWSE_NEXT로 나간다. */
 export const BROWSE = ['동아리 바꾸기', '둘러보기'];
 export const BROWSE_NEXT = '수강신청하러 가기';
@@ -19,10 +19,11 @@ export const NOT_ACTIONS = ['돌아가기', '다시 뽑기', '도움말', '선�
 const finalNext = ({ finalRun: { step, lab, round } }, ROUND_NAMES, JOB_ROUNDS) =>
   (step === 'ready' ? `${ROUND_NAMES[lab ? ['oral', 'interview'][round] : JOB_ROUNDS[round].round]} 시작` : '계속');
 
-export function buttonPath({ names, COURSES, SHOP, METHODS, ACTIVITIES, LABS, ROUND_NAMES, JOB_ROUNDS, assignmentCourse }, a, s) {
+export function buttonPath({ names, COURSES, SHOP, METHODS, ACTIVITIES, BOSSES, guide, LABS, ROUND_NAMES, JOB_ROUNDS, assignmentCourse }, a, s) {
   const job = names.JOB[a.job];
   const course = COURSES[a.course]?.name;
   // Campus의 버튼은 띄어쓰기 없는 긴 과목명을 줄여 쓴다(scenes/campus.ts의 buttonName)
+  const quit = s.battle && guide.TONE[guide.toneOf(BOSSES[s.battle.boss])].quit; // 보스마다 말투가 다르다(D130)
   const short = course && names.shortName(course);
   // 학기 시작은 유지할지 바꿀지 먼저 묻는다(D77)
   const joined = s.clubs.dept || s.clubs.central;
@@ -53,7 +54,7 @@ export function buttonPath({ names, COURSES, SHOP, METHODS, ACTIVITIES, LABS, RO
     work: () => ['알바', names.WORK_NAME[a.work]],
     caffeine: () => ['카페인'],
     buy: () => ['상점', SHOP[a.item].name, ...(a.job ? [job] : [])],
-    battle: () => ({ solve: ['풀이'], rush: ['몰아 풀기'], check: ['검토'], plan: ['전략'], giveUp: ['백지 제출', '백지 제출 확정'] })[a.command],
+    battle: () => ({ solve: ['풀이'], rush: ['몰아 풀기'], check: ['검토'], plan: ['전략'], giveUp: [quit, `${quit} 확정`] })[a.command],
     skipPractice: () => ['모의시험 건너뛰기'],
     battleItem: () => ['소지품', SHOP[a.item].name],
     assignment: () => ['과제', MODE[a.mode]],

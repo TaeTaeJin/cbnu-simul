@@ -1,6 +1,6 @@
 // 학기 시작(D4, D25, D77, D111). 고를 것(전공·공부법·진로)을 차례로 묻고, 다 고르면 공고와 동아리를 보여 준다.
 import type Phaser from 'phaser';
-import { activityBlock, availableActions, creditPlan } from '../core';
+import { activityBlock, activityNeeds, availableActions, bossOutlook, creditPlan } from '../core';
 import type { ActivityId, CareerId, GameState, TrackId } from '../core/types';
 import { ACTIVITIES, type ActivityDef } from '../data/activities';
 import { METHODS } from '../data/methods';
@@ -100,11 +100,16 @@ export function semesterStart(scene: Phaser.Scene, data: SceneData): void {
   const items: MenuItem[] = state.postings.map((id) => {
     const block = activityBlock(state, id);
     const { name, ap, turns, boss } = ACTIVITIES[id];
-    const note = block === 'joined' ? '참여함' : block ? BLOCK[block] : `AP-${ap} · ${turns}턴${boss ? ' · 심사' : ''}`;
+    const outlook = bossOutlook(state, id);
+    const lack = activityNeeds(state, id).filter((n) => n.now < n.need)
+      .map((n) => `${n.id === 'gpa' ? '평점' : EXP[n.id]} ${n.need} 필요(지금 ${n.id === 'gpa' ? n.now.toFixed(2) : Math.floor(n.now)})`).join(', ');
+    const chance = outlook ? `합격 ${outlook.pass} · 예상 준비도 ${Math.round(outlook.readiness)}` : '';
+    const note = block === 'joined' ? '참여함' : block ? lack || BLOCK[block]
+      : chance ? `AP-${ap} · ${turns}턴 · ${chance}` : `AP-${ap} · ${turns}턴`;
     return {
       text: `공고: ${name}\n${note}`,
-      help: activityHelp(id),
-      why: block ? BLOCK[block] : undefined,
+      help: [activityHelp(id), chance && `심사 ${chance}`].filter(Boolean).join('\n'),
+      why: block ? lack || BLOCK[block] : undefined,
       enabled: block === null,
       run: run({ type: 'joinActivity', activity: id }),
     };

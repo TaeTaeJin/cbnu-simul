@@ -32,7 +32,7 @@ export class Vacation extends Phaser.Scene {
   }
 
   create({ state, message, banner }: SceneData): void {
-    addCampus(this, state.menhera, 60, 250);
+    addCampus(this, state.menhera, 60, 250, 'campus', false);
     const winter = state.semester % 2 === 1;
     const season = winter ? '겨울' : '여름';
     const left = vacationPicksLeft(state);

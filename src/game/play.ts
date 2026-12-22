@@ -6,6 +6,8 @@ import { BUDDY, FREE_RIDER, SHOP } from '../data/balance';
 import { COURSES } from '../data/courses';
 import { SIZES } from '../data/final';
 import { recordEnding } from './dexStore';
+import { buddyLine, riderLine } from './companions';
+import { label } from './menu';
 import { setFace, setHeroGender, setSeason } from './art';
 import { clipOf, faceOf, reactionOf, seasonOf, type Clip } from './look';
 import { VACATION_NAME } from './names';
@@ -33,15 +35,48 @@ export function dress(state: GameState): void {
   setFace(faceOf(state));
 }
 
-export function show(scene: Phaser.Scene, state: GameState, extra: Omit<SceneData, 'state'> = {}): void {
-  dress(state);
-  scene.scene.start(route(state.phase, state.battle !== null), { message: undefined, banner: undefined, sub: undefined, place: undefined, pops: undefined, tutorial: undefined, clip: undefined, from: undefined, ...extra, state });
+const RESULT_MARK = '◆';
+
+/** 대외활동의 결과는 다음 화면에 눈에 띄는 상자로 띄운다(D126). 버튼을 가리지 않게 누를 수 없는 그림이고, 입력이 오면 사라진다 */
+function highlight(target: Phaser.Scene, text: string | undefined): void {
+  const lines = (text ?? '').split('\n').filter((l) => l.startsWith(RESULT_MARK));
+  if (!lines.length) return;
+  target.events.once('create', () => {
+    const height = 34 + lines.length * 18;
+    const parts = [
+      target.add.rectangle(320, 130, 420, height, 0xfffdf3).setStrokeStyle(4, 0xd8404a),
+      label(target, 320, 130 - height / 2 + 14, '대외활동 결과', '#b3213f', 16).setOrigin(0.5),
+      label(target, 320, 138, lines.join('\n'), '#2c0a16').setOrigin(0.5).setAlign('center'),
+    ];
+    parts.forEach((p) => p.setDepth(20));
+    const close = () => parts.forEach((p) => p.destroy());
+    const timer = target.time.delayedCall(6000, close);
+    const dismiss = () => {
+      timer.remove();
+      close();
+      target.input.off('pointerdown', dismiss);
+      target.input.keyboard!.off('keydown', dismiss);
+    };
+    target.input.once('pointerdown', dismiss);
+    target.input.keyboard!.once('keydown', dismiss);
+    target.events.once('shutdown', () => timer.remove());
+  });
 }
 
-export function banner(events: GameEvent[]): string | undefined {
+export function show(scene: Phaser.Scene, state: GameState, extra: Omit<SceneData, 'state'> = {}): void {
+  dress(state);
+  const key = route(state.phase, state.battle !== null);
+  highlight(scene.scene.get(key), extra.banner);
+  scene.scene.start(key, { message: undefined, banner: undefined, sub: undefined, place: undefined, pops: undefined, tutorial: undefined, clip: undefined, from: undefined, ...extra, state });
+}
+
+/** state와 action은 동료를 고르는 데 쓴다(D129) */
+export function banner(events: GameEvent[], state: GameState, action: Action): string | undefined {
+  const slot = 'course' in action && typeof action.course === 'number' ? action.course : state.log.length;
   const lines = events.flatMap((e) => {
     if (e.type === 'buddy') {
-      return [`★ 좋은 동료를 만났다! 부담 ${Math.round((1 - BUDDY.costRate) * 100)}% 감소, 성장 +${Math.round((BUDDY.growthRate - 1) * 100)}%`];
+      const { name, line } = buddyLine(state, slot);
+      return [`★ ${name}: "${line}"`, `★ 좋은 동료를 만났다! 부담 ${Math.round((1 - BUDDY.costRate) * 100)}% 감소, 성장 +${Math.round((BUDDY.growthRate - 1) * 100)}%`];
     }
     if (e.type === 'award') {
       return [`★ ${VACATION_NAME[e.card]} 성과! ${[e.money ? `머니+${e.money}` : '', e.soc ? `사회성+${e.soc}` : ''].filter(Boolean).join(' ')}`];
@@ -55,9 +90,10 @@ export function banner(events: GameEvent[]): string | undefined {
       return [`★ 보스전의 기세: 같은 시험의 다른 과목 ${e.bonus > 0 ? '+' : ''}${e.bonus}점`];
     }
     if (e.type === 'freeRider') {
-      return [`무임승차 팀원을 만났다… 피로+${FREE_RIDER.fatigue}, 성장 -${Math.round((1 - FREE_RIDER.growth) * 100)}%`];
+      const { name, line } = riderLine(state, slot);
+      return [`${name}: "${line}"`, `무임승차 팀원을 만났다… 피로+${FREE_RIDER.fatigue}, 성장 -${Math.round((1 - FREE_RIDER.growth) * 100)}%`];
     }
-    if (e.type === 'activityEnd') return [`${ACTIVITIES[e.activity].name} ${e.success ? '성공!' : '실패'} (${Math.round(e.score)}점)`];
+    if (e.type === 'activityEnd') return [`${RESULT_MARK} ${ACTIVITIES[e.activity].name} ${e.success ? '성공!' : '실패'} (${Math.round(e.score)}점)`];
     if (e.type === 'missedAssignment') return [`${COURSES[e.course].name} 과제를 내지 않아 0점`];
     return e.type === 'cheatsheet' ? [`★ 족보 획득: ${COURSES[e.course].name}`] : [];
   });
@@ -82,7 +118,7 @@ export function act(scene: Phaser.Scene, state: GameState, action: Action): void
   show(scene, next, {
     message: (studied ? `${COURSES[action.course].name} 그룹 스터디를 함께 했다. ` : '') + diff.map((c) => c.text).join(' · '),
     pops: diff,
-    banner: banner(events),
+    banner: banner(events, state, action),
     // 동아리를 바꾸는 중에는 목록에 머문다
     sub: action.type === 'joinClub' || action.type === 'leaveClub' ? 'browse'
       : action.type === 'buy' ? 'shop'

@@ -13,7 +13,7 @@ export async function buildCore() {
   mkdirSync(CACHE, { recursive: true });
   const entry = resolve(CACHE, 'entry.ts');
   const from = (path) => JSON.stringify(resolve(ROOT, 'src', path));
-  writeFileSync(entry, `export * from ${from('core')}; export { COURSES } from ${from('data/courses')}; export { SHOP } from ${from('data/balance')}; export { METHODS } from ${from('data/methods')}; export { ACTIVITIES } from ${from('data/activities')}; export { BOSSES } from ${from('data/bosses')}; export { LABS, ROUND_NAMES, JOB_ROUNDS } from ${from('data/final')}; export * as names from ${from('game/names')};`);
+  writeFileSync(entry, `export * from ${from('core')}; export { COURSES } from ${from('data/courses')}; export { SHOP } from ${from('data/balance')}; export { METHODS } from ${from('data/methods')}; export { ACTIVITIES } from ${from('data/activities')}; export { BOSSES } from ${from('data/bosses')}; export { LABS, ROUND_NAMES, JOB_ROUNDS } from ${from('data/final')}; export * as guide from ${from('game/battle/guide')}; export * as names from ${from('game/names')};`);
   await build({
     root: ROOT, configFile: false, publicDir: false, logLevel: 'error',
     build: { outDir: resolve(CACHE, 'core'), minify: false, lib: { entry, formats: ['es'], fileName: () => 'core.js' } },

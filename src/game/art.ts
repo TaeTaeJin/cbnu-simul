@@ -1,6 +1,10 @@
 // docs/report/index.html 프로토타입의 캠퍼스 그림을 옮긴 임시 그래픽. 2px 격자 (D39).
 import type { Face, Season } from './look';
 
+/** 상자에 반쯤 가려지는 화면에서는 간판 글씨를 그리지 않는다 */
+let signShown = true;
+export const setSign = (shown: boolean): void => void (signShown = shown);
+
 export type G = CanvasRenderingContext2D;
 
 export function px(g: G, color: string, x: number, y: number, w: number, h: number): void {
@@ -138,11 +142,13 @@ export function drawCampus(g: G, t: number): void {
   px(g, '#e8d9c5', bx + 126, 184, 48, 62);
   px(g, '#3b5c6e', bx + 132, 192, 36, 54);
   px(g, '#e8d9c5', bx + 148, 192, 4, 54);
-  px(g, '#54162a', bx + 88, 72, 124, 18);
-  g.font = '12px Galmuri11, sans-serif';
-  g.textAlign = 'center';
-  g.fillStyle = '#ffe9ec';
-  g.fillText('소프트웨어학부', Math.round(bx + 150), 85);
+  if (signShown) {
+    px(g, '#54162a', bx + 88, 72, 124, 18);
+    g.font = '12px Galmuri11, sans-serif';
+    g.textAlign = 'center';
+    g.fillStyle = '#ffe9ec';
+    g.fillText('소프트웨어학부', Math.round(bx + 150), 85);
+  }
 
   px(g, look.ground[0], 0, 240, 640, 120);
   px(g, look.ground[1], 0, 240, 640, 6);

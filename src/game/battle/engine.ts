@@ -16,6 +16,9 @@ const EDGE = 8; // 연필이 갈 수 있는 상자 안쪽 여백
 const SHARD_MARGIN = 12;
 const TAIL = 0.7; // 마지막에는 새 탄과 조각이 나오지 않는다
 export const PREVIEW = 0.5; // 손으로 추적은 이 시간 앞까지의 탄을 미리 만든다
+// 스치기·지우개(D128)
+export const GRAZE = { distance: HIT_DISTANCE + 9, perShard: 5, spark: 0.25 };
+export const ERASE_RADIUS = 44;
 
 export interface Vec {
   x: number;
@@ -50,6 +53,7 @@ export interface Bullet {
   curve?: number; // 진행 방향이 도는 속도(rad/s)
   surge?: { amp: number; freq: number; age: number }; // 속도가 1±amp배로 출렁인다
   split?: { after: number; angles: number[]; keep?: number }; // after초 뒤 갈라진다. keep은 다시 갈라질 횟수
+  grazed?: true; // 스치기는 탄마다 한 번
 }
 
 export interface PatternContext {
@@ -79,6 +83,8 @@ export interface Dodge {
   shards: number;
   hits: number;
   invincible: number;
+  grazes: number; // 스친 탄 수
+  sparks: { x: number; y: number; t: number }[]; // 스친 자리의 불꽃(그림용)
   waves: Dir[][];
   /** 아직 나오지 않은 발사. 손으로 추적(preview)은 PREVIEW초 앞까지 만들어 보여 준다. */
   pending: { at: number; bullets: Bullet[] }[];
@@ -128,7 +134,7 @@ export function createDodge(spec: DodgeSpec): Dodge {
     bullets: [],
     shard: null,
     shards: 0,
-    hits: 0,
+    hits: 0, grazes: 0, sparks: [],
     invincible: 0,
     waves: [],
     pending: [],
@@ -311,7 +317,14 @@ export function step(d: Dodge, input: Vec): void {
         return false;
       }
     }
-    if (d.invincible <= 0 && Math.hypot(b.x - d.pencil.x, b.y - d.pencil.y) < HIT_DISTANCE) {
+    const gap = Math.hypot(b.x - d.pencil.x, b.y - d.pencil.y);
+    if (spec.graze && d.invincible <= 0 && !b.grazed && gap >= HIT_DISTANCE && gap < GRAZE.distance) {
+      b.grazed = true;
+      d.grazes++;
+      d.sparks.push({ x: (b.x + d.pencil.x) / 2, y: (b.y + d.pencil.y) / 2, t: d.t });
+      if (d.grazes % GRAZE.perShard === 0 && d.shards < spec.maxShards) d.shards++;
+    }
+    if (d.invincible <= 0 && gap < HIT_DISTANCE) {
       d.hits++;
       d.invincible = INVINCIBLE;
       return false;
@@ -321,14 +334,16 @@ export function step(d: Dodge, input: Vec): void {
     return !away || (b.x > -30 && b.x < w + 30 && b.y > -30 && b.y < h + 30);
   });
   d.bullets.push(...born);
+  if (d.sparks.length) d.sparks = d.sparks.filter((s) => d.t - s.t < GRAZE.spark);
 
   if (d.shard) {
     if (Math.hypot(d.shard.x - d.pencil.x, d.shard.y - d.pencil.y) < SHARD.pickRadius) {
       d.shard = null;
       d.shards++;
+      if (spec.eraser) d.bullets = d.bullets.filter((b) => Math.hypot(b.x - d.pencil.x, b.y - d.pencil.y) >= ERASE_RADIUS);
       d.shardWait = SHARD.respawnMs / 1000;
     }
-  } else if (d.shards < spec.maxShards && d.t < end - TAIL) {
+  } else if (d.shards < spec.maxShards && d.t < end - TAIL) { // 스치기로 다 차면 더 나오지 않는다
     d.shardWait -= DT;
     if (d.shardWait <= 0) d.shard = placeShard(d);
   }

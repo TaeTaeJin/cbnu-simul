@@ -196,6 +196,17 @@ export function drawDodge(g: G, d: Dodge, t: number): void {
       px(g, '#2f9e6b', left + Math.max(4, Math.min(w - 4, b.x)) - 3, top + Math.max(4, Math.min(h - 4, b.y)) - 3, 6, 6);
     }
   }
+  for (const s of d.sparks) { // 스친 자리의 불꽃
+    const far = 3 + (d.t - s.t) * 30;
+    for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) px(g, '#e0a92c', left + s.x + dx * far - 1, top + s.y + dy * far - 1, 3, 3);
+  }
+  for (const b of d.bullets) { // 상자 밖에서 뜸을 들이는 탄은 들어올 자리에 깜빡이는 표시를 낸다
+    if (!b.red || !b.wait || b.wait <= 0 || Math.floor(t * 10) % 2) continue;
+    const x = left + Math.max(5, Math.min(w - 5, b.x));
+    const y = top + Math.max(8, Math.min(h - 8, b.y));
+    px(g, '#d8404a', x - 2, y - 7, 5, 9);
+    px(g, '#d8404a', x - 2, y + 4, 5, 3);
+  }
   g.restore();
   if (d.invincible <= 0 || Math.floor(d.invincible * 12) % 2) drawPencil(g, left + d.pencil.x, top + d.pencil.y, t);
   for (const dir of warnings(d)) {

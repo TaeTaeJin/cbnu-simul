@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { creditsOf, gpa, letterGrade } from '../../core';
-import type { GameState } from '../../core/types';
+import type { EndingId, GameState } from '../../core/types';
 import { COURSES } from '../../data/courses';
 import { ENDINGS, JOB_LINES, LAB_LINES } from '../../data/endings';
 import { GRADUATION_CREDITS } from '../../data/balance';
@@ -8,6 +8,7 @@ import { METHODS } from '../../data/methods';
 import { setSeason } from '../art';
 import { addCampus } from '../campus';
 import { effectsOn, STILL } from '../effects';
+import { topCompanion } from '../companions';
 import { drawEnding, ENDING_ART } from '../endingArt';
 import { finalScreen } from '../finalScreens';
 import { label, menu, panel } from '../menu';
@@ -15,6 +16,14 @@ import { JOB, shortName } from '../names';
 import { act, type SceneData } from '../play';
 import { sfx } from '../sound';
 import { openRecords } from './records';
+
+/** 다시 해 보고 싶게 하는 마지막 문장 */
+const AFTER: Partial<Record<EndingId, string>> = {
+  jobFail: '이번에 막힌 문제는 다음에 아는 문제가 된다.',
+  gradFail: '읽다 만 논문에는 아직 책갈피가 꽂혀 있다.',
+  burnout: '푹 자고 나면 하고 싶은 것이 다시 보일 것이다.',
+  deferred: '남은 한 학기는 새 시간표를 짤 기회다.',
+};
 
 /** 4-2 성적 뒤의 모든 화면: 마지막 계절학기, 최종 전형, 엔딩 (D108, D115, D118). */
 export class Ending extends Phaser.Scene {
@@ -27,7 +36,7 @@ export class Ending extends Phaser.Scene {
   create(data: SceneData): void {
     const { state } = data;
     this.draw = undefined;
-    addCampus(this, state.menhera, 60, 250);
+    addCampus(this, state.menhera, 60, 250, 'campus', false);
     if (state.phase === 'seasonal') return this.seasonal(data);
     if (state.phase === 'finalBoss') return finalScreen(this, data);
     this.ending(state);
@@ -41,6 +50,7 @@ export class Ending extends Phaser.Scene {
     panel(this, 100, 24, 440, 260);
     label(this, 320, 52, '마지막 계절학기', '#ffd94f', 24).setOrigin(0.5);
     label(this, 320, 92, '4-2가 끝난 겨울, 남은 것을 채웠습니다.\n이제 졸업할 수 있습니다.').setOrigin(0.5).setAlign('center');
+    label(this, 320, 160, curriculum(state)).setOrigin(0.5);
     label(this, 320, 180, `이수 학점 ${creditsOf(state)} / ${GRADUATION_CREDITS} · 누적 평점 ${gpa(state.history).toFixed(2)} / 4.5`, '#ffd94f').setOrigin(0.5);
     label(this, 320, 224, banner ?? '', '#ffc4cf', 12, 424).setOrigin(0.5).setAlign('center');
     menu(this, [
@@ -75,7 +85,7 @@ export class Ending extends Phaser.Scene {
     paint((effectsOn() ? this.game.loop.time / 1000 : STILL) * 1000);
 
     panel(this, 8, 262, 624, 52);
-    const story = [text, extra, hopeful ? '다음에는 다른 길을 걸어 볼 수 있습니다.' : ''].filter(Boolean).join(' ');
+    const story = [text, extra, AFTER[id] ?? ''].filter(Boolean).join(' ');
     label(this, 320, 288, story, '#fff0f2', 12, 600).setOrigin(0.5).setAlign('center');
 
     this.summary(state);
@@ -88,20 +98,14 @@ export class Ending extends Phaser.Scene {
   }
 
   private summary(state: GameState): void {
-    panel(this, 302, 50, 330, 208);
+    panel(this, 302, 50, 330, 210);
     let y = 55;
     const line = (title: string, body: string) => {
       label(this, 310, y, title, '#ffc4cf');
       const words = label(this, 310, y + 14, body, '#fff0f2', 12, 316).setLineSpacing(1);
-      y += words.height + 19;
+      y += words.height + 17;
     };
-    // 졸업에 필요한 갈래별 이수 (F는 뺀다)
-    const passed = state.history.filter((h) => h.score === null || letterGrade(h.score) !== 'F').map((h) => COURSES[h.course]);
-    const isReq = (c: (typeof COURSES)[number]) => c.kind === 'req' || (state.track !== null && c.reqFor === state.track);
-    const required = COURSES.filter(isReq).length;
-    const count = (kind: 'elec' | 'gen') => passed.filter((c) => c.kind === kind && !isReq(c)).length;
-    line(`평점 ${gpa(state.history).toFixed(2)} / 4.5 · 이수 ${creditsOf(state)}학점`,
-      `전필 ${passed.filter(isReq).length}/${required} · 전선 ${count('elec')}과목 · 교양 ${count('gen')}과목`);
+    line(`평점 ${gpa(state.history).toFixed(2)} / 4.5 · 이수 ${creditsOf(state)}학점`, curriculum(state));
     const tag = (Object.keys(JOB) as (keyof typeof JOB)[]).sort((a, b) => state.jobTags[b] - state.jobTags[a])[0];
     const feats = [state.hackathonWon ? '해커톤 90점 이상' : '', state.labContact ? '학부연구생' : ''].filter(Boolean);
     line('진로 준비', `프로젝트 ${Math.round(state.exp.project)} · 코딩 ${Math.round(state.exp.coding)} · ${JOB[tag]} 태그 ${Math.round(state.jobTags[tag])}${feats.length ? `\n${feats.join(' · ')}` : ''}`);
@@ -115,5 +119,16 @@ export class Ending extends Phaser.Scene {
       retakes ? `재수강 ${retakes}과목` : '',
       state.finalRun?.retried ? '떨어지고 다시 지원' : '',
     ].filter(Boolean).join(' · ') || '큰 고비 없이 지나왔다');
+    const friend = topCompanion(state);
+    if (friend) line('자주 함께한 동료', `${friend.name} (팀 과목 ${friend.times}번)`);
   }
+}
+
+/** 졸업에 필요한 갈래별 이수(F는 뺀다) */
+function curriculum(state: GameState): string {
+  const passed = state.history.filter((h) => h.score === null || letterGrade(h.score) !== 'F').map((h) => COURSES[h.course]);
+  const isReq = (c: (typeof COURSES)[number]) => c.kind === 'req' || (state.track !== null && c.reqFor === state.track);
+  const count = (kind: 'elec' | 'gen') => passed.filter((c) => c.kind === kind && !isReq(c)).length;
+  const required = COURSES.filter(isReq).length;
+  return `전필 ${passed.filter(isReq).length}/${required} · 전선 ${count('elec')}과목 · 교양 ${count('gen')}과목`;
 }
