@@ -1,0 +1,220 @@
+// 실제 브라우저에서 루트를 플레이하며 행동마다 화면의 상태를 규칙 엔진과 대조한다.
+import { existsSync, readdirSync, readFileSync, mkdirSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { homedir } from 'node:os';
+import { extname, join, resolve } from 'node:path';
+import { chromium } from 'playwright-core';
+import { build } from 'vite';
+import { CACHE, ROOT, decide, finished } from './policy.mjs';
+import { SEED } from './routes.mjs';
+import { NOT_ACTIONS, SUBMENUS, actionKey, buttonPath, matches } from './ui.mjs';
+
+const SAVE = 'cbnu_save';
+const newest = (dir, pick) => (existsSync(dir) ? readdirSync(dir).filter((n) => pick.test(n)).sort().reverse().map((n) => join(dir, n)) : []);
+
+/** CHROME_PATH, 이미 받아 둔 크로미움 순서. 없으면 playwright-core의 기본 위치를 쓴다. */
+function findBrowser() {
+  const cached = newest(join(homedir(), '.cache/ms-playwright'), /^chromium_headless_shell/)
+    .map((dir) => join(dir, 'chrome-headless-shell-linux64/chrome-headless-shell'));
+  return [process.env.CHROME_PATH, ...cached].find((path) => path && existsSync(path));
+}
+
+/** 점검용으로 빌드해 정적 서버로 띄운다. */
+async function serve() {
+  const dir = resolve(CACHE, 'app');
+  await build({ root: ROOT, mode: 'e2e', logLevel: 'error', build: { outDir: dir, emptyOutDir: true } });
+  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+  const server = createServer((req, res) => {
+    const path = new URL(req.url, 'http://x').pathname.replace(/^\/cbnu-simul\//, '/');
+    const file = join(dir, path === '/' ? 'index.html' : path);
+    if (!file.startsWith(dir) || !existsSync(file)) return res.writeHead(404).end();
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
+  });
+  await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
+  return { url: `http://127.0.0.1:${server.address().port}/cbnu-simul/`, close: () => server.close() };
+}
+
+/** 브라우저 안에서 실행: 새로 그려진 장면의 버튼과 상태를 읽는다. */
+function readScene() {
+  const scene = window.__g?.scene.getScenes(true)[0];
+  const list = scene?.children.list;
+  if (!list || list.length < 3 || list[0].e2eSeen) return null;
+  const buttons = [];
+  const clipped = [];
+  list.forEach((c, i) => {
+    if (c.type === 'Rectangle' && c.input) {
+      const text = list[i + 1];
+      buttons.push({ text: text.text.replace(/^\d\. /, '').replace(/^✓ /, ''), x: c.x + c.width / 2, y: c.y + c.height / 2, on: c.alpha > 0.5 });
+      // 글자 상자에는 위아래 여백이 있어 조금 넘는 것은 허용한다
+      if (text.height > c.height + 4 || text.width > c.width) clipped.push(`버튼 넘침: ${text.text}`);
+    } else if (c.type === 'Text') {
+      const left = c.x - c.displayOriginX;
+      const top = c.y - c.displayOriginY;
+      if (left < -1 || left + c.width > 641 || top < -1 || top + c.height > 362) clipped.push(`화면 밖: ${c.text}`);
+    }
+  });
+  const data = scene.sys.settings.data;
+  return { scene: scene.scene.key, sub: data.sub ?? '', state: data.state, buttons, clipped: clipped.map((t) => t.replace(/\n/g, ' / ')) };
+}
+
+class Player {
+  constructor(page, core, mouse, onView) {
+    Object.assign(this, { page, core, mouse, onView, clicks: 0 });
+  }
+  async read() {
+    const handle = await this.page.waitForFunction(readScene);
+    this.view = await handle.jsonValue();
+    this.onView(this.view);
+    return this.view;
+  }
+  async press(label) {
+    const { buttons, scene, sub } = this.view;
+    const i = buttons.findIndex((b) => matches(b.text, label));
+    if (!buttons[i]?.on) throw new Error(`버튼 ${i < 0 ? '없음' : '꺼짐'}: ${label} (${scene}/${sub})`);
+    await this.page.evaluate(() => { window.__g.scene.getScenes(true)[0].children.list[0].e2eSeen = true; });
+    if (this.mouse) {
+      await this.page.waitForTimeout(320); // 장면 시작 직후의 클릭은 게임이 무시한다
+      const box = await this.page.locator('canvas').boundingBox();
+      await this.page.mouse.click(box.x + (buttons[i].x * box.width) / 640, box.y + (buttons[i].y * box.height) / 360);
+    } else if (i < 9) {
+      await this.page.keyboard.press(String(i + 1));
+    } else {
+      for (let k = 0; k < buttons.length; k++) await this.page.keyboard.press('ArrowRight');
+      await this.page.keyboard.press('Enter');
+    }
+    this.clicks += 1;
+    return this.read();
+  }
+  async toRoot() {
+    while (this.view.scene === 'campus' && this.view.sub) await this.press('돌아가기');
+  }
+  async perform(action, state) {
+    const isOffer = action.type === 'acceptOffer' || action.type === 'declineOffer';
+    const path = buttonPath(this.core, action, state);
+    if (isOffer && this.view.sub === 'offer') path.shift();
+    else await this.toRoot();
+    for (const label of path) await this.press(label);
+  }
+  /** 모든 메뉴를 열어 켜진 버튼을 모은다. 끝나면 첫 메뉴로 돌아온다. */
+  async enabledPaths(trail = []) {
+    const found = [];
+    const { scene, buttons } = this.view;
+    for (const label of buttons.filter((b) => b.on).map((b) => b.text.split('\n')[0])) {
+      if (NOT_ACTIONS.some((n) => matches(label, n))) continue;
+      if (scene === 'campus' && SUBMENUS.some((m) => matches(label, m)) && trail.length < 2 && !(trail[0] && matches(trail[0], '동아리'))) {
+        await this.press(label);
+        found.push(...(await this.enabledPaths([...trail, label])));
+        await this.press('돌아가기');
+      } else found.push([...trail, label]);
+    }
+    return found;
+  }
+}
+
+/** 켜진 버튼과 가능한 행동이 정확히 같은지. 다르면 설명을 돌려준다. */
+async function audit(player, core, state) {
+  await player.toRoot();
+  const shown = await player.enabledPaths();
+  const wanted = core.availableActions(state).map((a) => buttonPath(core, a, state));
+  const same = (a, b) => a.length === b.length && a.every((label, i) => matches(label, b[i]));
+  const missing = wanted.filter((w) => !shown.some((s) => same(s, w)));
+  const extra = shown.filter((s) => !wanted.some((w) => same(s, w)));
+  if (!missing.length && !extra.length && shown.length === wanted.length) return null;
+  return `버튼과 규칙이 다름 (학기 ${state.semester} ${state.phase}) 없는 버튼 ${JSON.stringify(missing)}, 남는 버튼 ${JSON.stringify(extra)}`;
+}
+
+async function playRoute(browser, url, core, id, route, covered) {
+  const o = route.browser ?? {};
+  const result = { id, name: route.name, actions: 0, clicks: 0, checks: 0, audits: 0, reloads: 0, errors: [], clipped: new Set() };
+  const context = await browser.newContext({ viewport: o.mouse ? { width: 1920, height: 1080 } : { width: 640, height: 360 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  page.on('pageerror', (e) => result.errors.push(`페이지 오류: ${e.message}`));
+  page.on('console', (m) => m.type() === 'error' && result.errors.push(`콘솔 오류: ${m.text()}`));
+  const seed = route.seed ?? SEED;
+  await page.addInitScript((value) => {
+    const original = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = (array) => {
+      original(array);
+      if (array instanceof Uint32Array && array.length === 1) array[0] = value; // 새 게임의 시드
+      return array;
+    };
+  }, seed);
+  const player = new Player(page, core, o.mouse, (view) => view.clipped.forEach((t) => result.clipped.add(`${view.scene}/${view.sub} ${t}`)));
+  let state = core.newGame(seed);
+  const compare = (where) => {
+    result.checks += 1;
+    if (JSON.stringify(player.view.state) !== JSON.stringify(state)) throw new Error(`화면과 규칙 엔진의 상태가 다름: ${where}`);
+  };
+  try {
+    await page.goto(url);
+    await player.read();
+    await player.press('새 게임');
+    compare('새 게임');
+    const memo = {};
+    let audited = '';
+    while (!finished(state)) {
+      const step = `${state.semester}${state.phase}`;
+      if (o.audit && audited !== step) {
+        audited = step;
+        const problem = await audit(player, core, state);
+        result.audits += 1;
+        if (problem) result.errors.push(problem);
+      }
+      const fresh = o.cover ? core.availableActions(state).filter((a) => a.type !== 'next' && !covered.has(actionKey(a))) : [];
+      const action = fresh.find((a) => /Offer/.test(a.type)) ?? fresh.find((a) => a.type !== 'assignment') ?? fresh[0] ?? decide(core, state, route, memo);
+      covered.add(actionKey(action));
+      await player.perform(action, state);
+      const before = state;
+      state = core.reduce(state, action).state;
+      result.actions += 1;
+      compare(JSON.stringify(action));
+      if (state.phase !== before.phase) {
+        const cookie = (await context.cookies()).find((c) => c.name === SAVE);
+        const saved = cookie && core.decodeSave(cookie.value);
+        result.checks += 1;
+        if (!saved?.ok || JSON.stringify(saved.state) !== JSON.stringify(state)) result.errors.push(`저장이 상태와 다름: ${state.phase}`);
+        if (o.reload && result.actions % 3 === 0 && !finished(state)) {
+          await page.reload();
+          await player.read();
+          await player.press('이어하기');
+          result.reloads += 1;
+          compare('이어하기');
+        }
+      }
+      if (result.actions > 2000) throw new Error('진행이 막힘');
+    }
+  } catch (e) {
+    result.errors.push(e.message.split('\n')[0]);
+    mkdirSync(resolve(CACHE, 'shots'), { recursive: true });
+    await page.screenshot({ path: resolve(CACHE, 'shots', `${id}.png`) }).catch(() => {});
+  }
+  result.clicks = player.clicks;
+  result.final = JSON.stringify(state);
+  result.clipped = [...result.clipped];
+  await context.close();
+  return result;
+}
+
+/** 동시에 3판. 더 늘리면 그래픽 처리가 밀려 오히려 느리다. */
+export async function playAll(core, routes, onResult, parallel = 3) {
+  const site = await serve();
+  const browser = await chromium.launch({ executablePath: findBrowser() });
+  const queue = Object.entries(routes);
+  const covered = new Set();
+  const results = [];
+  try {
+    await Promise.all(Array.from({ length: parallel }, async () => {
+      while (queue.length) {
+        const [id, route] = queue.shift();
+        const result = await playRoute(browser, site.url, core, id, route, covered);
+        results.push(result);
+        onResult(result);
+      }
+    }));
+  } finally {
+    await browser.close();
+    site.close();
+  }
+  return { results, covered };
+}

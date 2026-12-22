@@ -6,12 +6,14 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "e2e": "node tests/e2e/run.mjs"
   },
   "dependencies": {
     "phaser": "3.90.0"
   },
   "devDependencies": {
+    "playwright-core": "1.62.1",
     "typescript": "7.1.2",
     "vite": "8.4.5",
     "vitest": "5.1.2"
