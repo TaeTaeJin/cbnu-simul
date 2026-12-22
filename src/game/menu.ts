@@ -3,6 +3,7 @@ import { POINT } from './cursor';
 import { pressed } from './fx';
 import { icon, type IconName } from './icons';
 import { signs } from './signs';
+import { sfx } from './sound';
 import { tooltip, type TipArea } from './tooltip';
 
 export const FONT = 'Galmuri11';
@@ -119,6 +120,7 @@ export function menu(
   function activate(i: number): void {
     if (!usable(i) || covered.has(scene)) return;
     select(i);
+    sfx('click');
     pressed(scene.game.canvas, leftOf(i % cols), y + Math.floor(i / cols) * (h + gap), widthOf(i % cols), h);
     items[i].run();
   }

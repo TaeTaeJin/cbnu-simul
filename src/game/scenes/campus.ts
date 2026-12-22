@@ -16,7 +16,7 @@ import { CLIP, drawClip } from '../clips';
 import { POINT } from '../cursor';
 import { effectsOn, toggleEffects } from '../effects';
 import type { Clip } from '../look';
-import { ABILITY_HELP, ACTION_HELP, ITEM_HELP, EXP_HELP, GAUGE, JOB_HELP, VALUE_HELP, softNote } from '../help';
+import { ABILITY_HELP, ACTION_HELP, ITEM_HELP, EXP_HELP, GAUGE, JOB_HELP, VALUE_HELP, libraryKeeps, placeNote, softNote } from '../help';
 import { icon, type IconName } from '../icons';
 import { BOSS_GUIDE } from '../battle/guide';
 import { covered, label, menu, onKey, panel, type MenuItem } from '../menu';
@@ -24,14 +24,12 @@ import { ABILITY, CAREER, CLUB, EXP, JOB, PLACE_NAME, WORK_NAME, semesterName, s
 import { act, type SceneData } from '../play';
 import { placeScenery } from '../scenery';
 import { toggleFullscreen } from '../../platform/fullscreen';
+import { cycleSound, soundLabel } from '../sound';
 import { openRecords } from './records';
 import { tutorialSeen } from '../tutorialSeen';
 import { scheduleOverlay } from '../scheduleView';
 import type { Change } from '../summary';
 import { values, type ValueArea } from '../tooltip';
-
-/** 버튼용 과목명. 띄어쓰기 없는 긴 이름은 두 줄에 안 들어가 줄인다. */
-const buttonName = (name: string): string => (name.includes(' ') ? name : shortName(name));
 
 const MOOD = { good: '컨디션 좋음', best: '최상' };
 let sheetOpen = false; // 능력치·경험 표를 펼쳤는가. 다음 화면에서도 유지한다(D93)
@@ -120,10 +118,10 @@ export class Campus extends Phaser.Scene {
     if (sub === 'study') {
       const spot = PLACE.clubRoom;
       return {
-        title: `어디서 공부할까?  도서관: 멘탈${PLACE.library.mental}\n동아리방: 멘탈+${spot.mental}, 인맥+${spot.network}, ${spot.slack * 100}% 확률로 놀게 됨, 족보 기회`,
+        title: `어디서 공부할까?  도서관: 멘탈${PLACE.library.mental}${libraryKeeps(state.semester) ? ', 높은 준비도도 그대로 오름' : ''}\n동아리방: 멘탈+${spot.mental}, 인맥+${spot.network}, ${spot.slack * 100}% 확률로 놀게 됨, 족보 기회`,
         items: [...(Object.keys(PLACE_NAME) as Place[]).map((place): MenuItem => ({
           text: PLACE_NAME[place],
-          help: ACTION_HELP[place],
+          help: [ACTION_HELP[place], placeNote(place, state.semester)].filter(Boolean).join('\n'),
           enabled: actions.some((a) => (a.type === 'focusStudy' || a.type === 'studyAll') && a.place === place),
           why: place === 'clubRoom' && !state.clubs.dept && !state.clubs.central ? '동아리에 가입해야 씁니다' : blocked(state, { type: 'focusStudy' }),
           run: open(`study:${place}`),
@@ -137,7 +135,7 @@ export class Campus extends Phaser.Scene {
       return {
         title: `${PLACE_NAME[place]}: 과목 집중 AP-${COST.focusStudy}, 전 과목 AP-${COST.studyAll}`,
         items: [
-          ...majors.map((course) => button(buttonName(COURSES[course].name), ACTION_HELP.focus(COURSES[course].name, place), { type: 'focusStudy', course, place })),
+          ...majors.map((course) => button(shortName(COURSES[course].name), ACTION_HELP.focus(COURSES[course].name, place), { type: 'focusStudy', course, place })),
           button('전 과목 공부', ACTION_HELP.studyAll(place), { type: 'studyAll', place }),
         ],
         back: 'study',
@@ -146,7 +144,7 @@ export class Campus extends Phaser.Scene {
     if (sub === 'review') {
       return {
         title: `짧은 복습 AP-${COST.review}: 어느 과목? 준비도+${EFFECT.review.readiness}, 피로+${EFFECT.review.fatigue}`,
-        items: majors.map((course) => button(buttonName(COURSES[course].name), ACTION_HELP.review(COURSES[course].name), { type: 'review', course })),
+        items: majors.map((course) => button(shortName(COURSES[course].name), ACTION_HELP.review(COURSES[course].name), { type: 'review', course })),
         back: 'study',
       };
     }
@@ -213,7 +211,7 @@ export class Campus extends Phaser.Scene {
       const team = state.offer === 'teamProject';
       const offered = team
         ? jobs((job) => ({ type: 'acceptOffer', job }), ACTION_HELP.offerJob)
-        : majors.map((course) => button(buttonName(COURSES[course].name), ACTION_HELP.groupStudy(COURSES[course].name), { type: 'acceptOffer', course }));
+        : majors.map((course) => button(shortName(COURSES[course].name), ACTION_HELP.groupStudy(COURSES[course].name), { type: 'acceptOffer', course }));
       return {
         title: team
           ? `★ 친구: "같이 팀 프로젝트 하자!"  AP-${COST.offerTeam}, 좋은 동료 확정. 직군을 고르면 수락.`
@@ -270,6 +268,13 @@ export class Campus extends Phaser.Scene {
           help: '행동 동작, 입자, 막대와 타격 연출을 끄고 켭니다.',
           run: () => {
             toggleEffects();
+            this.scene.restart({ ...data, clip: undefined, pops: undefined, from: undefined });
+          },
+        }, {
+          text: soundLabel(),
+          help: '끔, 작게, 보통, 크게를 차례로 바꿉니다.',
+          run: () => {
+            cycleSound();
             this.scene.restart({ ...data, clip: undefined, pops: undefined, from: undefined });
           },
         }, {

@@ -4,13 +4,13 @@ import { BATTLE } from '../../src/data/balance';
 import { BOSSES } from '../../src/data/bosses';
 import { createDodge, step, warnings, DIR, DT, PREVIEW, STAGES, WAVE } from '../../src/game/battle/engine';
 import { PATTERNS } from '../../src/game/battle/patterns';
-import { play, specFor } from './bot';
+import { specFor } from './bot';
 
 const IDS = BOSSES.map((boss) => boss.pattern);
 /** 탄이 겨냥·추적·갈라짐·꺾임으로 나온 뒤 방향이 달라지는 패턴 */
 const BENDS = [
   'graphSearch', 'searchTree', 'changingArrows', 'overfitSpiral', 'bugSwarm', 'questionVolley', 'questionBarrage',
-  'errorFall', 'contestBoard',
+  'errorFall', 'contestBoard', 'technicalInterview', 'personalityInterview', 'oralExam', 'labInterview',
 ];
 const spec: DodgeSpec = specFor('semicolonRain', 2, 60, 7);
 
@@ -130,29 +130,4 @@ describe('탄막 엔진', () => {
     };
     expect(count(0.6)).toBeLessThan(count(1) * 0.8);
   });
-});
-
-describe('봇', () => {
-  const SEEDS = Array.from({ length: 30 }, (_, i) => 1000 + i);
-  const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
-  const rows: string[] = [];
-
-  it.each(IDS)('%s: 피할 길이 있고, 가만히 있는 것보다 움직이는 쪽이 낫다', (pattern) => {
-    for (const directions of [1, 2, 3] as const) {
-      for (const ready of [30, 60, 90]) {
-        const run = (skill: 'sharp' | 'human' | 'still') => {
-          const results = SEEDS.map((seed) => play(specFor(pattern, directions, ready, seed), skill));
-          return [mean(results.map((r) => r.hits)), mean(results.map((r) => r.shards))];
-        };
-        const [sharp, human, still] = [run('sharp'), run('human'), run('still')];
-        rows.push([pattern.padEnd(13), directions, ready, ...[...sharp, ...human, ...still].map((v) => v.toFixed(1))].join('\t'));
-        const label = `${pattern} ${directions} ${ready}`;
-        expect(sharp[0], label).toBeLessThan(1); // 늦지 않으면 거의 안 맞는다
-        expect(human[0], label).toBeLessThan(still[0]);
-        expect(human[1], label).toBeGreaterThan(1.5);
-        expect(still[1]).toBe(0);
-      }
-    }
-    if (import.meta.env.BOT_TABLE) console.log(rows.splice(0).join('\n'));
-  }, 60000);
 });

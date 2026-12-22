@@ -4,6 +4,8 @@ import type { Action, GameEvent, GameState } from '../core/types';
 import { ACTIVITIES } from '../data/activities';
 import { BUDDY, FREE_RIDER, SHOP } from '../data/balance';
 import { COURSES } from '../data/courses';
+import { SIZES } from '../data/final';
+import { recordEnding } from './dexStore';
 import { setFace, setHeroGender, setSeason } from './art';
 import { clipOf, faceOf, reactionOf, seasonOf, type Clip } from './look';
 import { VACATION_NAME } from './names';
@@ -48,6 +50,7 @@ export function banner(events: GameEvent[]): string | undefined {
       const retaken = e.courses.map((c) => COURSES[c].name).join(', ');
       return [`★ 계절학기: ${[retaken && `재수강 ${retaken}`, e.credits ? `교양 ${e.credits}학점` : ''].filter(Boolean).join(' · ')}`];
     }
+    if (e.type === 'retry') return [`★ ${SIZES[e.size].name}(으)로 낮춰 한 번 더 지원합니다`];
     if (e.type === 'momentum') {
       return [`★ 보스전의 기세: 같은 시험의 다른 과목 ${e.bonus > 0 ? '+' : ''}${e.bonus}점`];
     }
@@ -64,7 +67,10 @@ export function banner(events: GameEvent[]): string | undefined {
 /** 행동을 코어에 보내고, 저장할 때면 저장한다. 보스전 도중에는 저장하지 않는다(D83). */
 export function take(state: GameState, action: Action): ReturnType<typeof reduce> {
   const result = reduce(state, action);
-  if (result.events.some((e) => e.type === 'phase' || e.type === 'battleEnd' || e.type === 'practiceEnd')) showSaveStatus(saveGame(result.state));
+  for (const e of result.events) if (e.type === 'ending') recordEnding(e.ending); // 도감은 진행 저장과 따로(D121)
+  // 최종 전형은 phase가 그대로라 보스전 밖에서는 고를 때마다 저장한다
+  const choosing = result.state.phase === 'finalBoss' && !result.state.battle;
+  if (choosing || result.events.some((e) => e.type === 'phase' || e.type === 'battleEnd' || e.type === 'practiceEnd')) showSaveStatus(saveGame(result.state));
   return result;
 }
 

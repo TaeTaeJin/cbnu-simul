@@ -13,20 +13,24 @@ export const BATTLE_SUBMENUS = ['소지품', '백지 제출'];
 export const BROWSE = ['동아리 바꾸기', '둘러보기'];
 export const BROWSE_NEXT = '수강신청하러 가기';
 /** 규칙 엔진의 행동이 아닌 버튼 */
-export const NOT_ACTIONS = ['돌아가기', '다시 뽑기', '도움말', '선택 기록', '전체 화면', '효과 끄기', '효과 켜기', '보스전 안내', '안내 다시 보기', '소리'];
+export const NOT_ACTIONS = ['돌아가기', '다시 뽑기', '도움말', '선택 기록', '전체 화면', '효과 끄기', '효과 켜기', '보스전 안내', '안내 다시 보기', '소리', '도감'];
 
-export function buttonPath({ names, COURSES, SHOP, METHODS, ACTIVITIES, assignmentCourse }, a, s) {
+/** 최종 전형에서 넘어가는 버튼: 서류 결과는 "계속", 전형 앞은 "{전형} 시작" */
+const finalNext = ({ finalRun: { step, lab, round } }, ROUND_NAMES, JOB_ROUNDS) =>
+  (step === 'ready' ? `${ROUND_NAMES[lab ? ['oral', 'interview'][round] : JOB_ROUNDS[round].round]} 시작` : '계속');
+
+export function buttonPath({ names, COURSES, SHOP, METHODS, ACTIVITIES, LABS, ROUND_NAMES, JOB_ROUNDS, assignmentCourse }, a, s) {
   const job = names.JOB[a.job];
   const course = COURSES[a.course]?.name;
   // Campus의 버튼은 띄어쓰기 없는 긴 과목명을 줄여 쓴다(scenes/campus.ts의 buttonName)
-  const short = course && (course.includes(' ') ? course : names.shortName(course));
+  const short = course && names.shortName(course);
   // 학기 시작은 유지할지 바꿀지 먼저 묻는다(D77)
   const joined = s.clubs.dept || s.clubs.central;
   const browse = s.phase === 'semesterStart' ? [joined ? BROWSE[0] : BROWSE[1]] : [];
   const paths = {
     next: () => (s.phase.startsWith('turn') && assignmentCourse(s) !== null && !s.assignmentDone
       ? ['턴 마치기', '안 내고 마치기']
-      : [s.phase === 'semesterStart' && !joined ? '가입 안 함' : s.phase === 'grades' && s.semester === 7 ? '졸업 판정' : NEXT[s.phase]]),
+      : [s.phase === 'semesterStart' && !joined ? '가입 안 함' : s.phase === 'finalBoss' ? finalNext(s, ROUND_NAMES, JOB_ROUNDS) : s.phase === 'grades' && s.semester === 7 ? '졸업 판정' : NEXT[s.phase]]),
     chooseTrack: () => [a.track === 'ai' ? '인공지능 전공' : '소프트웨어 전공'],
     setCareer: () => {
       const label = a.career === 'grad' ? '대학원' : '취업';
@@ -54,6 +58,10 @@ export function buttonPath({ names, COURSES, SHOP, METHODS, ACTIVITIES, assignme
     battleItem: () => ['소지품', SHOP[a.item].name],
     assignment: () => ['과제', MODE[a.mode]],
     acceptOffer: () => ['친구의 제안', job ?? short],
+    acceptSpecial: () => [names.ENDING_NAME?.[a.ending] ?? { founder: '창업', professor: '교수님의 러브콜', clubLegend: '동아리의 전설' }[a.ending]],
+    declineSpecial: () => ['사양하고'],
+    applyJob: () => [job, { startup: '스타트업', mid: '중견기업', big: '대기업' }[a.size]],
+    applyGrad: () => [LABS[a.lab].name],
     declineOffer: () => ['친구의 제안', '거절하기'],
     toggleElective: () => [course],
     joinClub: () => [...browse, names.CLUB[a.club]],

@@ -5,10 +5,10 @@ import { route } from '../../src/game/route';
 import { summarize } from '../../src/game/summary';
 
 /** 화면이 하는 것처럼 reduce와 route만으로 2-2 성적까지 간다. */
-test('새 게임부터 졸업 판정까지 모든 phase에 화면이 있다', () => {
+test('새 게임부터 엔딩까지 모든 phase에 화면이 있다', () => {
   let state: GameState = newGame(1);
   const seen = new Set([route(state.phase)]);
-  for (let i = 0; i < 1200 && state.phase !== 'finalBoss' && state.phase !== 'ending'; i++) {
+  for (let i = 0; i < 1200 && state.phase !== 'ending'; i++) {
     const actions = availableActions(state);
     const pick: Action = actions.find((a) => a.type === 'next')
       ?? actions.find((a) => a.type === 'pickMethod' || a.type === 'setCareer' || a.type === 'chooseTrack')
@@ -16,12 +16,13 @@ test('새 게임부터 졸업 판정까지 모든 phase에 화면이 있다', ()
       ?? actions.find((a) => a.type === 'vacation')
       ?? actions.find((a) => a.type === 'assignment')
       ?? actions.find((a) => a.type === 'dodge')
+      ?? actions.find((a) => a.type === 'declineSpecial' || a.type === 'applyJob' || a.type === 'applyGrad')
       ?? actions.find((a) => a.type === 'battle' && a.command === 'solve')!;
     state = reduce(state, pick).state;
     seen.add(route(state.phase, state.battle !== null));
   }
-  expect(['finalBoss', 'ending']).toContain(state.phase);
-  expect(state.semester).toBe(7);
+  expect(state.phase).toBe('ending');
+  expect(state.ending).not.toBeNull();
   expect([...seen].sort()).toEqual(['battle', 'campus', 'clubFair', 'create', 'ending', 'exam', 'grades', 'register', 'vacation']);
 });
 

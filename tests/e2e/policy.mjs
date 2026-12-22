@@ -13,7 +13,7 @@ export async function buildCore() {
   mkdirSync(CACHE, { recursive: true });
   const entry = resolve(CACHE, 'entry.ts');
   const from = (path) => JSON.stringify(resolve(ROOT, 'src', path));
-  writeFileSync(entry, `export * from ${from('core')}; export { COURSES } from ${from('data/courses')}; export { SHOP } from ${from('data/balance')}; export { METHODS } from ${from('data/methods')}; export { ACTIVITIES } from ${from('data/activities')}; export * as names from ${from('game/names')};`);
+  writeFileSync(entry, `export * from ${from('core')}; export { COURSES } from ${from('data/courses')}; export { SHOP } from ${from('data/balance')}; export { METHODS } from ${from('data/methods')}; export { ACTIVITIES } from ${from('data/activities')}; export { LABS, ROUND_NAMES, JOB_ROUNDS } from ${from('data/final')}; export * as names from ${from('game/names')};`);
   await build({
     root: ROOT, configFile: false, publicDir: false, logLevel: 'error',
     build: { outDir: resolve(CACHE, 'core'), minify: false, lib: { entry, formats: ['es'], fileName: () => 'core.js' } },
@@ -21,8 +21,8 @@ export async function buildCore() {
 }
 export const loadCore = () => import(pathToFileURL(CORE).href);
 
-/** 최종 보스 앞(M5에서 엔딩까지로 늘린다), 졸업 유예, 번아웃 휴학에서 끝난다 */
-export const finished = (s) => s.phase === 'ending' || s.phase === 'finalBoss';
+/** 한 판은 엔딩에서 끝난다 */
+export const finished = (s) => s.phase === 'ending';
 
 /** 보스전(D82). 소지품은 첫 턴에 다 쓰고, 전략은 쓸 수 있는 첫 턴에 쓴다. 회피 결과는 루트의 skill로 정한다. */
 export const dodgeResult = (r) => ({ hits: (r.skill ?? [2, 4])[0], shards: (r.skill ?? [2, 4])[1] });
@@ -90,6 +90,11 @@ export function decide(core, s, r, memo) {
     return find('vacation') ?? find('next'); // 고를 카드가 없으면 넘어간다
   }
   if (s.battle) return fight(s, r, find);
+  // 최종 전형(M5): 특별 제안은 루트가 바라는 것만 받고, 지원은 정한 곳에 한다
+  if (s.phase === 'finalBoss') {
+    return find('acceptSpecial', (a) => a.ending === r.special) ?? find('declineSpecial')
+      ?? find('applyJob', (a) => a.job === r.job && a.size === (r.size ?? 'mid')) ?? find('applyGrad', (a) => a.lab === (r.lab ?? 'ai')) ?? find('next');
+  }
   if (!s.phase.startsWith('turn')) return find('next');
 
   const low = s.courses.filter((p) => p.readiness !== null).sort((a, b) => a.readiness - b.readiness)[0]?.course;

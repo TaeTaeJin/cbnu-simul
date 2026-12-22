@@ -195,3 +195,66 @@ export const LATE_ART: Record<string, Draw> = {
     if (stage === 0 && beat(t, 3, 2)) text(g, '✦', x + 52, top + 6, '#fff', 16);
   },
 };
+
+/** 최종 전형의 면접관. 옷 색과 소품만 다르게 그린다. */
+function examiner(g: G, t: number, stage: number, x: number, top: number, suit: string, tie: string): void {
+  px(g, suit, x - 34, top + 56, 68, 36);
+  px(g, '#fffaf0', x - 8, top + 56, 16, 22);
+  px(g, tie, x - 3, top + 58, 6, 22);
+  px(g, '#f3c3a2', x - 26, top + 8, 52, 50);
+  px(g, '#3a2a2a', x - 28, top + 2, 56, 12);
+  eyes(g, x, top + 24, 13, stage, '#fffaf0');
+  mouth(g, x, top + 46 + (beat(t, 2, 2) && stage === 0 ? 1 : 0), stage, '#8a2b3a');
+}
+
+Object.assign(LATE_ART, {
+  // 코딩테스트: 줄어드는 제한 시간과 코드
+  codingTest: (g, t, stage, x, top) => {
+    px(g, '#23202e', x - 56, top + 2, 112, 82);
+    px(g, '#8b90a0', x - 12, top + 84, 24, 6);
+    px(g, '#c9ccd4', x - 30, top + 90, 60, 6);
+    px(g, stage === 2 ? '#d8404a' : '#ffd94f', x - 48, top + 10, 96 - ((t * 8) % 96), 6);
+    eyes(g, x, top + 30, 18, stage);
+    mouth(g, x, top + 54, stage);
+    for (let i = 0; i < 4; i++) px(g, ['#9ee6a8', '#8fd0ff', '#f29db0', '#9ee6a8'][i], x - 48 + (i % 2) * 8, top + 66 + i * 4, 30 + ((i * 23) % 50), 2);
+    if (beat(t, 2, 2)) text(g, 'RUN', x + 40, top + 30, '#ffd94f');
+  },
+  // 기술면접: 꼬리를 무는 물음표
+  technicalInterview: (g, t, stage, x, top) => {
+    examiner(g, t, stage, x, top, '#2f3550', '#4a7fd6');
+    for (let i = 0; i < 5 - stage; i++) {
+      const a = t * 1.6 - i * 0.5;
+      text(g, '?', x + Math.cos(a) * 50, top + 36 + Math.sin(a) * 30, '#ffd94f', 22 - i * 3);
+    }
+  },
+  // 인성면접: 웃는 얼굴 뒤의 압박
+  personalityInterview: (g, t, stage, x, top) => {
+    examiner(g, t, stage, x, top, '#5a2b3a', '#ffd94f');
+    for (const side of [-1, 1]) {
+      const push = beat(t, 3, 2) * 4;
+      for (let i = 0; i < 3; i++) px(g, '#f29db0', x + side * (44 - push + i * 4) - 2, top + 26 + i * 8, 6, 6);
+      for (let i = 0; i < 2; i++) px(g, '#f29db0', x + side * (44 - push + i * 4) - 2, top + 50 - i * 8, 6, 6);
+    }
+  },
+  // 전공구술: 칠판과 분필
+  oralExam: (g, t, stage, x, top) => {
+    px(g, '#8a5e44', x - 62, top, 124, 70);
+    px(g, '#2f5548', x - 56, top + 6, 112, 58);
+    text(g, 'O(n log n)', x - 18, top + 24, '#eaf5ea');
+    for (let i = 0; i < 12; i++) if (i <= beat(t, 5, 16)) px(g, '#eaf5ea', x + 14 + Math.cos(i * 0.52) * 24, top + 42 + Math.sin(i * 0.52) * 14, 4, 4);
+    eyes(g, x - 24, top + 34, 10, stage, '#eaf5ea');
+    mouth(g, x - 24, top + 52, stage, '#eaf5ea');
+    px(g, '#c9a77a', x - 62, top + 70, 124, 6);
+    px(g, '#fffaf0', x + 24 + beat(t, 4, 2) * 4, top + 66, 14, 4);
+    px(g, '#4a3a6a', x - 20, top + 76, 40, 18);
+  },
+  // 면접: 논문을 쌓아 둔 연구실 책상
+  labInterview: (g, t, stage, x, top) => {
+    examiner(g, t, stage, x, top, '#4f6f3a', '#d98c4a');
+    px(g, '#8a5e44', x - 62, top + 76, 124, 10);
+    px(g, '#6b4632', x - 54, top + 86, 108, 10);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 6 - stage; i++) px(g, i % 2 ? '#fffdf3' : '#e9e2d0', x + side * 46 - 14 + (i % 2) * 2, top + 72 - i * 6, 28, 5);
+    }
+  },
+} satisfies Record<string, Draw>);

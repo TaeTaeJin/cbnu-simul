@@ -3,10 +3,12 @@ import { PENCIL } from './game/cursor';
 import { spark } from './game/fx';
 import { FONT } from './game/menu';
 import { HEIGHT, WIDTH, screenZoom } from './game/scale';
+import { initSound, music } from './game/sound';
 import { Battle } from './game/scenes/battle';
 import { Campus } from './game/scenes/campus';
 import { ClubFair } from './game/scenes/clubFair';
 import { Create } from './game/scenes/create';
+import { Dex } from './game/scenes/dex';
 import { Ending } from './game/scenes/ending';
 import { Exam } from './game/scenes/exam';
 import { Grades } from './game/scenes/grades';
@@ -35,7 +37,7 @@ async function main(): Promise<void> {
     pixelArt: true,
     roundPixels: true,
     scale: { mode: Phaser.Scale.NONE, zoom: zoom() },
-    scene: [Title, Create, ClubFair, Register, Campus, Exam, Grades, Vacation, Ending, Intro, Battle, Tutorial, Records], // 겹쳐 띄우는 장면은 뒤에 둔다
+    scene: [Title, Create, ClubFair, Register, Campus, Exam, Grades, Vacation, Ending, Dex, Intro, Battle, Tutorial, Records], // 겹쳐 띄우는 장면은 뒤에 둔다
   });
   // E2E 점검용(docs/06). 배포 빌드에서는 이 줄이 사라진다.
   if (import.meta.env.MODE === 'e2e') Object.assign(window, { __g: game });
@@ -45,6 +47,12 @@ async function main(): Promise<void> {
     game.canvas.style.cursor = PENCIL;
   });
   window.addEventListener('pointerdown', (e) => spark(e.clientX, e.clientY));
+  initSound();
+  // 곡은 지금 화면에 맞춘다. 겹쳐 띄운 장면에서는 아래 화면의 곡이 이어진다
+  game.events.on('step', () => {
+    const on = (key: string) => game.scene.isActive(key) || game.scene.isPaused(key);
+    music(on('battle') ? 'battle' : on('ending') || on('dex') ? 'ending' : 'campus');
+  });
   // code는 한글 입력 상태에서도 같다
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFullscreen();

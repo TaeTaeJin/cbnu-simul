@@ -18,9 +18,19 @@ export const WORK_NAME: Record<WorkId, string> = { campus: '교내 근로', cafe
 
 export const semesterName = (semester: number): string => `${Math.floor(semester / 2) + 1}-${(semester % 2) + 1}`;
 
-/** 긴 과목명은 가운데를 줄인다. 끝을 남겨야 (C++)와 (JAVA)가 구별된다. */
-export const shortName = (name: string, max = 11): string =>
-  name.length > max ? `${name.slice(0, max - 7)}…${name.slice(-6)}` : name;
+/** 버튼 한 줄(한글 8자 폭)에 넘치는 과목명의 줄임말. 전체 이름은 설명 상자에 있다. */
+const SHORT: Record<string, string> = {
+  '기초컴퓨터프로그래밍': '기초컴프', '응용컴퓨터프로그래밍': '응용컴프', '오픈소스소프트웨어의이해와실습': '오픈소스SW',
+  '일반교양(1·2·3영역 중 1)': '일반교양', '창의문제해결과 설계': '창의설계', '객체지향 프로그래밍(C++)': '객체지향(C++)',
+  '객체지향 프로그래밍(JAVA)': '객체지향(JAVA)', '인공지능 프로그래밍': 'AI 프로그래밍', '데이터베이스시스템': '데이터베이스',
+  'GAME 개발 이론및실제': 'GAME 개발', '자연어처리와 거대언어모델': '자연어·LLM', '알고리즘과 문제해결기법 Ⅰ': '문제해결기법Ⅰ',
+  '알고리즘과 문제해결기법 Ⅱ': '문제해결기법Ⅱ', '창업산학초청세미나Ⅰ': '창업세미나Ⅰ', '창업산학초청세미나Ⅱ': '창업세미나Ⅱ',
+  '빅데이터시스템설계': '빅데이터설계', '소프트웨어 테스팅': 'SW 테스팅', '정보·컴퓨터교재연구및지도법': '교재연구',
+  '생성형 인공지능': '생성형 AI', '인공지능시스템응용': 'AI시스템응용', '빅데이터분석시각화': '빅데이터시각화',
+  '소프트웨어시스템응용': 'SW시스템응용', '오픈소스 웹소프트웨어': '오픈소스 웹SW', '모델링과 시뮬레이션': '모델링·시뮬', '정보·컴퓨터논리및논술': '논리논술',
+  '정보·컴퓨터교육론': '컴퓨터교육론',
+};
+export const shortName = (name: string): string => SHORT[name] ?? name;
 
 export const VACATION_NAME: Record<VacationId, string> = {
   project: '개인 프로젝트', books: '전공 서적 읽기', rest: '푹 쉬기', work: '아르바이트', bootcamp: '부트캠프',

@@ -1,7 +1,7 @@
 // 사람처럼 화면을 보고 눌러 보는 도구(페르소나 플레이 피드백). 사용법은 docs/06-testing.md
 //   node tests/e2e/persona.mjs serve            서버를 켠다(한 번만)
 //   node tests/e2e/persona.mjs <이름> 1 Enter    키를 차례로 누르고 화면을 찍는다
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -42,6 +42,12 @@ async function run(player, name, list) {
     } else if (verb === 'shot') await shoot();
     else if (verb === 'wait') await page.waitForTimeout(Math.min(5000, Number(value)));
     else if (verb === 'reload') {
+      await page.reload();
+      await page.waitForFunction(() => window.__g?.scene.getScenes(true).length);
+      if (player.skill) await page.evaluate((k) => window.__g.registry.set('dodgeResult', { hits: k[0], shards: k[1] }), player.skill);
+    } else if (verb === 'load') { // load=절대경로: 저장 글이 든 파일로 이어서 한다
+      const cookies = { cbnu_save: readFileSync(value, 'utf8').trim(), cbnu_tutorial: '1', cbnu_battle_guide: '1' };
+      await page.context().addCookies(Object.entries(cookies).map(([name, text]) => ({ name, value: text, url: page.url() })));
       await page.reload();
       await page.waitForFunction(() => window.__g?.scene.getScenes(true).length);
       if (player.skill) await page.evaluate((k) => window.__g.registry.set('dodgeResult', { hits: k[0], shards: k[1] }), player.skill);

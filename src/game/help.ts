@@ -54,7 +54,19 @@ export const VALUE_HELP = {
 /** 그 학기에 준비도가 덜 오르기 시작하는 문턱(D103, D114) */
 export function softNote(semester: number): string {
   const soft = READINESS.soft[semester];
-  return soft ? `이번 학기는 ${soft.from}을 넘으면 ${percent(soft.rate)}만 오릅니다.` : '';
+  if (!soft) return '';
+  const library = libraryKeeps(semester) ? '(도서관 공부는 그대로)' : '';
+  return `이번 학기는 ${soft.from}을 넘으면 ${percent(soft.rate)}만 오릅니다${library}.`;
+}
+
+/** 2-1부터 도서관 공부는 문턱을 넘어도 줄지 않는다(D124) */
+export const libraryKeeps = (semester: number): boolean => semester >= 2 && PLACE.library.softRate >= 1;
+
+/** 장소를 고를 때 덧붙이는 준비도 차이 */
+export function placeNote(place: Place, semester: number): string {
+  const soft = READINESS.soft[semester];
+  if (!soft || !libraryKeeps(semester)) return '';
+  return place === 'library' ? `준비도 ${soft.from}을 넘어도 그대로 오릅니다.` : `준비도 ${soft.from}을 넘으면 ${percent(soft.rate)}만 오릅니다.`;
 }
 
 export const ABILITY_HELP: Record<AbilityId, string> = {
