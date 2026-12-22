@@ -7,7 +7,7 @@ import type {
 
 const SLOTS: LogSlot[] = ['turn1', 'turn2', 'vacation'];
 // 아래 목록은 번호로 저장한다. 뒤에만 추가한다.
-const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+/'; // 과목이 64개다
 const JOB_IDS: JobId[] = ['fe', 'be', 'devops', 'sys', 'emb', 'ai'];
 const CLUB_IDS = Object.keys(CLUBS) as ClubId[];
 const WORK_IDS = Object.keys(WORK) as WorkId[];

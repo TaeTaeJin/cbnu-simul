@@ -76,6 +76,7 @@ describe('모의시험 (D101)', () => {
     const s = act(turn1(), next, next);
     const data = JSON.parse(atob(encodeSave(s).split('.')[2].replace(/-/g, '+').replace(/_/g, '/')));
     delete data.md;
+  data.cu = data.cu.map((row: unknown[]) => row.slice(0, 7)); // 8번째(재수강)는 버전 6부터
     const body = btoa(JSON.stringify(data)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     const loaded = load(`4.${checksum(`cbnu-simul4.${body}`)}.${body}`);
     expect(loaded).toEqual(s);
@@ -109,7 +110,7 @@ describe('공부 선택지 (D107)', () => {
   });
 });
 
-test('문턱을 넘은 준비도는 덜 오른다. 2학년부터는 그대로 (D103)', () => {
+test('문턱을 넘은 준비도는 덜 오른다. 2학년부터의 문턱은 D114', () => {
   const study = (semester: number, readiness: number) => {
     const s = turn1();
     s.semester = semester;
@@ -120,5 +121,6 @@ test('문턱을 넘은 준비도는 덜 오른다. 2학년부터는 그대로 (D
   const { from, rate } = READINESS.soft[0];
   expect(study(0, from - 4)).toBeCloseTo(from + 6 * rate);
   expect(study(0, from + 2)).toBeCloseTo(from + 2 + 10 * rate);
-  expect(study(2, 90)).toBe(100);
+  const later = READINESS.soft[2];
+  expect(study(2, 90)).toBeCloseTo(90 + 10 * later.rate);
 });

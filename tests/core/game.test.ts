@@ -62,17 +62,21 @@ describe('phase 순서', () => {
   function play(until: number): [number, Phase][] {
     let s = newGame(3);
     const seen: [number, Phase][] = [[s.semester, s.phase]];
-    while (s.semester < until && s.phase !== 'finalBoss') {
+    while (s.semester < until && s.phase !== 'finalBoss' && s.phase !== 'ending') {
       const actions = availableActions(s);
-      const a = actions.find((x) => x.type === 'assignment' && x.mode === 'delegate')
+      // 세부전공·진로를 고르고, 전선은 넣을 수 있는 만큼 넣는다
+      const a = actions.find((x) => x.type === 'chooseTrack' && s.track === null)
+        ?? actions.find((x) => x.type === 'setCareer' && s.career === null)
+        ?? actions.find((x) => x.type === 'pickMethod')
+        ?? actions.find((x) => x.type === 'toggleElective' && !s.courses.some((p) => p.course === x.course))
+        ?? actions.find((x) => x.type === 'assignment' && x.mode === 'delegate')
         ?? actions.find((x) => x.type === 'battle' && x.command === 'solve')
         ?? actions.find((x) => x.type === 'dodge')
         ?? actions.find((x) => x.type === 'vacation')
+        ?? actions.find((x) => x.type === 'focusStudy') // 졸업할 만큼은 공부한다
         ?? actions.find((x) => x.type === 'next')!;
       const before = s.phase;
-      // 2-1·2-2는 전선을 2개 골라야 넘어간다
-      const pick = actions.find((x) => x.type === 'toggleElective' && !s.courses.some((p) => p.course === x.course));
-      s = reduce(s, a ?? pick!).state;
+      s = reduce(s, a).state;
       if (s.phase !== before) seen.push([s.semester, s.phase]);
     }
     return seen;
@@ -88,7 +92,7 @@ describe('phase 순서', () => {
     const phases = (sem: number) => all.filter(([s]) => s === sem).map(([, p]) => p);
     const usual = ['semesterStart', 'register', 'turn1', 'midterm', 'turn2', 'final', 'grades'];
     for (let sem = 1; sem < 7; sem++) expect(phases(sem)).toEqual([...usual, 'vacation']);
-    expect(phases(7)).toEqual([...usual, 'finalBoss']);
+    expect(phases(7).filter((p) => p !== 'seasonal')).toEqual([...usual, 'finalBoss']);
   });
 });
 

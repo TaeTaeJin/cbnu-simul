@@ -51,7 +51,7 @@ describe('보스전 흐름 (D82, D83)', () => {
       s = act(fight(s), { type: 'next' });
       expect(s.phase).toBe('grades');
     }
-    expect(seen).toEqual(BOSSES.map((b) => b.name));
+    expect(seen).toEqual(BOSSES.slice(0, 6).map((b) => b.name));
   });
 
   test('보스가 없는 학기는 자동 판정만 한다', () => {
@@ -68,7 +68,7 @@ describe('보스전 흐름 (D82, D83)', () => {
     const events: GameEvent[] = [];
     for (let turn = 1; turn <= 3; turn++) {
       expect(s.battle).toMatchObject({ turn, step: 'command' });
-      expect(availableActions(s).map((a) => a.type)).toEqual(['battle', 'battle', 'battle']);
+      expect(availableActions(s).map((a) => a.type)).toEqual(Array(5).fill('battle')); // 풀이·몰아 풀기·검토·전략·백지
       rejected(s, { type: 'next' });
       rejected(s, dodge());
       expect(dodgeSpec(s)).toBeNull();
@@ -81,7 +81,7 @@ describe('보스전 흐름 (D82, D83)', () => {
     }
     const score = s.courses.find((p) => p.course === id)!.midterm!;
     expect(s.battle).toBeNull();
-    expect(events.at(-1)).toEqual({ type: 'battleEnd', course: id, exam: 'midterm', score, reason: 'turns' });
+    expect(events.find((e) => e.type === 'battleEnd')).toEqual({ type: 'battleEnd', course: id, exam: 'midterm', score, reason: 'turns' });
     expect(availableActions(s)).toEqual([{ type: 'next' }]);
   });
 
@@ -100,7 +100,7 @@ describe('보스전 흐름 (D82, D83)', () => {
     const { state, events } = reduce({ ...s, battle: { ...s.battle!, bossHp: 10 } }, solve);
     expect(state.battle).toBeNull();
     expect(course(state, 'data_structures').midterm).toBe(100);
-    expect(events.at(-1)).toMatchObject({ reason: 'cleared', score: 100 });
+    expect(events.find((e) => e.type === 'battleEnd')).toMatchObject({ reason: 'cleared', score: 100 });
   });
 
   test('HP = max(30, 멘탈). 잃은 HP의 30%가 멘탈에서 빠지고, 0이면 그 점수로 끝난다', () => {
@@ -169,7 +169,7 @@ describe('보스전 흐름 (D82, D83)', () => {
     const s = act(midterm(2), solve, dodge(0, 3));
     expect(s.battle!.bossHp).toBeLessThan(100);
     const { state, events } = reduce(s, giveUp);
-    expect(events.at(-1)).toMatchObject({ reason: 'blank', score: 0 });
+    expect(events.find((e) => e.type === 'battleEnd')).toMatchObject({ reason: 'blank', score: 0 });
     expect(course(state, 'data_structures')).toMatchObject({ midterm: 0, blank: true });
     const done = fight(act(state, { type: 'next' }, { type: 'next' }));
     const perfect = { ...done, courses: done.courses.map((p) => (p.readiness === null ? p : { ...p, prep: 100, assignment: 100, final: 100 })) };
@@ -368,7 +368,7 @@ describe('저장 버전 2 → 3', () => {
     expect(s.courses.every((p) => !p.blank)).toBe(true);
     expect(act(s, { type: 'next' }).battle).not.toBeNull();
     expect(load(encodeSave(s))).toEqual(s);
-    expect(encodeSave(s).startsWith('5.')).toBe(true);
+    expect(encodeSave(s).startsWith('6.')).toBe(true);
   });
 
   test('이미 판정한 시험 단계의 저장은 보스전 없이 이어진다', () => {

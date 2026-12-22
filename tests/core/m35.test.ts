@@ -167,6 +167,7 @@ test('저장 버전 3 → 5: 기록과 고른 카드 없이 이어진다. 방학
   delete data.vp;
   delete data.lg;
   delete data.md;
+  data.cu = data.cu.map((row: unknown[]) => row.slice(0, 7)); // 8번째(재수강)는 버전 6부터
   const body = btoa(JSON.stringify(data)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const loaded = load(`3.${checksum(`cbnu-simul3.${body}`)}.${body}`);
   expect(loaded).toEqual(s);

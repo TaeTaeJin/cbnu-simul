@@ -1,7 +1,7 @@
 export { dodgeSpec } from './battle';
 export {
   assignmentCourse, availableActions, bond, buddyChance, efficiency, isTeamAssignment, moodStage, newGame, reduce,
-  vacationBlock, vacationPicksLeft,
+  activityBlock, creditPlan, creditsOf, reservedAp, vacationBlock, vacationPicksLeft,
 } from './game';
 export { choiceLog } from './log';
 export { earnedCredits, gpa, letterGrade } from './grade';

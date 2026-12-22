@@ -1,45 +1,43 @@
 // 보스전 (D63~D66, D82~D86). 진행 중에는 battle만 바꾸고, 멘탈·소지품·족보·state.rng는 끝날 때 한 번에 반영한다.
 // 그래서 진입 시점의 저장으로 같은 보스전을 다시 만들 수 있다.
-import { ASSIGNMENT, BATTLE, CHEATSHEET, SHOP } from '../../data/balance';
+import { BATTLE, CHEATSHEET, EVENT_REWARD, EXP_MAX, MOMENTUM, SHOP, STYLES } from '../../data/balance';
+import { ACTIVITIES } from '../../data/activities';
+import { METHODS } from '../../data/methods';
+import { assignmentPenalty, crunch } from '../method';
 import { BOSSES, PLAN, PRACTICE, SPECIALS } from '../../data/bosses';
-import { COURSES } from '../../data/courses';
+import { COURSES, type Course } from '../../data/courses';
 import { next } from '../rng';
 import { changeMental } from '../stats';
 import type {
-  Action, Battle, BattleEndReason, BattleItemId, DodgeSpec, ExamId, GameEvent, GameState,
+  Action, Battle, BattleCommand, BattleEndReason, EventBossId, MethodId, CourseProgress, BattleItemId, DodgeSpec, ExamId, GameEvent, GameState,
 } from '../types';
 
 const clamp = (x: number, min: number, max: number) => Math.min(max, Math.max(min, x));
 const round = (x: number) => Math.round(x * 100) / 100;
 
-/** 그 시험에 보스가 있으면 BOSSES의 index, 없으면 -1 */
-export const bossFor = (course: number, exam: ExamId): number =>
-  BOSSES.findIndex((b) => b.course === COURSES[course].id && b.exam === exam);
+/** 그 수강 과목의 시험에 보스가 있으면 BOSSES의 index, 없으면 -1. 재수강과 타 전공 전필은 자동 판정이다. */
+export function bossOf(s: GameState, p: CourseProgress, exam: ExamId): number {
+  const c = COURSES[p.course];
+  if (p.retake || (c.reqFor && c.reqFor !== s.track)) return -1;
+  return BOSSES.findIndex((b) => b.course === c.id && b.exam === exam);
+}
 
-/**
- * midterm·final에서 아직 점수가 없는 보스 과목의 보스전. 없으면 null.
- * assigned는 이번 시험에 해당하는 과제 과목(D68 벌점). state.rng는 읽기만 한다.
- */
-export function createBattle(s: GameState, assigned: number | null): Battle | null {
-  if (s.phase !== 'midterm' && s.phase !== 'final') return null;
-  const exam = s.phase;
-  if (s.semester === 0) return exam === 'final' && !s.mockDone ? practiceBattle(s) : null;
-  const p = s.courses.find((x) => x[exam] === null && x.readiness !== null && bossFor(x.course, exam) >= 0);
-  if (!p) return null;
-  const boss = bossFor(p.course, exam);
-  const cheatsheet = s.cheatsheets.includes(p.course);
-  const penalty = p.course === assigned && s.assignmentDone ? ASSIGNMENT[s.assignmentDone].exam : 0;
-  const hp = clamp(s.mental, BATTLE.minHp, 100);
+const has = (s: GameState, id: MethodId) => s.methods.includes(id);
+
+/** 새 보스전. state.rng는 읽기만 한다. */
+function open(s: GameState, boss: number, course: number, exam: ExamId, readiness: number, cheatsheet: boolean): Battle {
+  const bonus = has(s, 'strongHeart') ? METHODS.strongHeart.value : 0;
+  const hp = clamp(s.mental + bonus, BATTLE.minHp, 100);
   return {
     boss,
-    course: p.course,
+    course,
     exam,
     turn: 1,
     step: 'command',
     bossHp: BATTLE.bossHp,
     hp,
     startHp: hp,
-    readiness: round(clamp(p.readiness! + (cheatsheet ? CHEATSHEET.bonus : 0) - penalty, 0, 100)),
+    readiness: round(clamp(readiness, 0, 100)),
     cheatsheet,
     rng: next((s.rng ^ (boss + 1)) >>> 0)[1],
     seed: 0,
@@ -47,11 +45,36 @@ export function createBattle(s: GameState, assigned: number | null): Battle | nu
     shards: 0,
     boost: 1,
     planUsed: false,
+    plans: 0,
+    style: 'solve',
+    errorBoost: 0,
     special: null,
     earplugs: 0,
     used: [],
     practice: false,
   };
+}
+
+/**
+ * midterm·final에서 아직 점수가 없는 보스 과목의 보스전, 행동 턴에서는 차례가 된 선택 보스. 없으면 null.
+ * assigned는 이번 시험에 해당하는 과제 과목(D68 벌점).
+ */
+export function createBattle(s: GameState, assigned: number | null): Battle | null {
+  if (s.phase === 'turn1' || s.phase === 'turn2') {
+    const due = s.activities.find((a) => a.turns === 0 && ACTIVITIES[a.id].boss);
+    if (!due) return null;
+    const boss = BOSSES.findIndex((b) => b.event === due.id);
+    return open(s, boss, -1, 'final', s.exp.project, false); // 준비도 자리에 프로젝트 경험
+  }
+  if (s.phase !== 'midterm' && s.phase !== 'final') return null;
+  const exam = s.phase;
+  if (s.semester === 0) return exam === 'final' && !s.mockDone ? practiceBattle(s) : null;
+  const p = s.courses.find((x) => x[exam] === null && x.readiness !== null && bossOf(s, x, exam) >= 0);
+  if (!p) return null;
+  const cheatsheet = s.cheatsheets.includes(p.course);
+  const penalty = p.course === assigned ? assignmentPenalty(s) : 0;
+  const readiness = p.readiness! + (cheatsheet ? CHEATSHEET.bonus : 0) + crunch(s) - penalty;
+  return open(s, bossOf(s, p, exam), p.course, exam, readiness, cheatsheet);
 }
 
 /** 1-1 기말 직전의 연습(D101). 상태는 읽기만 한다. */
@@ -62,7 +85,7 @@ function practiceBattle(s: GameState): Battle | null {
     boss: PRACTICE.boss, course: p.course, exam: 'final', turn: 1, step: 'command',
     bossHp: BATTLE.bossHp, hp: 100, startHp: 100, readiness: round(p.readiness!), cheatsheet: false,
     rng: next((s.rng ^ 0x5eed) >>> 0)[1], seed: 0, directions: 1, shards: 0, boost: 1, planUsed: false,
-    special: null, earplugs: 0, used: [], practice: true,
+    plans: 0, style: 'solve', errorBoost: 0, special: null, earplugs: 0, used: [], practice: true,
   };
 }
 
@@ -77,7 +100,7 @@ export function battleActions(s: GameState): Action[] {
   }
   const items = s.items.filter((item): item is BattleItemId => item !== 'book' && !b.used.includes(item));
   return [
-    { type: 'battle', command: 'solve' },
+    ...(['solve', 'rush', 'check'] as const).map((command): Action => ({ type: 'battle', command })),
     ...(plan ? [{ type: 'battle', command: 'plan' } as const] : []),
     { type: 'battle', command: 'giveUp' },
     ...items.map((item): Action => ({ type: 'battleItem', item })),
@@ -87,12 +110,15 @@ export function battleActions(s: GameState): Action[] {
 const maxHits = () => Math.floor(BATTLE.dodgeMs / BATTLE.invincibleMs) + 1;
 
 /** dodge의 값이 가능한 범위인가 (D83) */
-export const validDodge = (hits: number, shards: number) =>
+export const validDodge = (s: GameState, hits: number, shards: number) =>
   Number.isInteger(hits) && hits >= 0 && hits <= maxHits()
-  && Number.isInteger(shards) && shards >= 0 && shards <= BATTLE.shard.max;
+  && Number.isInteger(shards) && shards >= 0 && shards <= maxShards(s);
+
+const maxShards = (s: GameState) => BATTLE.shard.max + (has(s, 'modelAnswer') ? METHODS.modelAnswer.value : 0);
 
 const hitDamage = (b: Battle) => // 모의시험의 피격은 표시만 한다
-  b.practice ? 0 : round(BOSSES[b.boss].damage * (b.earplugs > 0 ? SHOP.earplugs.damage! : 1));
+  b.practice ? 0
+    : round(BOSSES[b.boss].damage * STYLES[b.style].hitDamage * (b.earplugs > 0 ? SHOP.earplugs.damage! : 1));
 
 export function dodgeSpec(s: GameState): DodgeSpec | null {
   const b = s.battle;
@@ -100,20 +126,23 @@ export function dodgeSpec(s: GameState): DodgeSpec | null {
   const boss = BOSSES[b.boss];
   const effect = b.special ? SPECIALS[b.special] : null;
   const box = effect?.box ?? 1;
+  const style = STYLES[b.style];
   return {
     pattern: boss.pattern,
     seed: b.seed,
     boxWidth: round(Math.min(BATTLE.box.maxWidth, (BATTLE.box.width + b.readiness * BATTLE.box.widthPer) * box)),
     boxHeight: round(Math.min(BATTLE.box.maxHeight, (BATTLE.box.height + b.readiness * BATTLE.box.heightPer) * box)),
     bulletSpeed: round((b.practice ? PRACTICE.speed : boss.speed * (BATTLE.speed.base - b.readiness * BATTLE.speed.per))
-      * (effect?.bulletSpeed ?? 1)),
-    bulletRate: effect?.bulletRate ?? 1,
+      * (effect?.bulletSpeed ?? 1) * style.bulletSpeed),
+    bulletRate: round((effect?.bulletRate ?? 1) * style.bulletRate),
     directions: b.directions as DodgeSpec['directions'],
     preview: effect?.preview === true,
-    durationMs: BATTLE.dodgeMs,
+    ...(effect?.calm ? { calm: true } : {}),
+    ...(effect?.shield ? { shield: effect.shield } : {}),
+    durationMs: Math.round(BATTLE.dodgeMs * (effect?.duration ?? 1)),
     hitDamage: hitDamage(b),
     maxHits: maxHits(),
-    maxShards: BATTLE.shard.max,
+    maxShards: maxShards(s),
   };
 }
 
@@ -123,33 +152,42 @@ function random(b: Battle): number {
   return value;
 }
 
-export function battleCommand(s: GameState, command: 'solve' | 'plan' | 'giveUp', events: GameEvent[]) {
+export function battleCommand(s: GameState, command: BattleCommand, events: GameEvent[]) {
   const b = s.battle!;
   if (command === 'giveUp') return finish(s, 'blank', events);
 
   const boss = BOSSES[b.boss];
-  const course = COURSES[b.course];
+  const course = COURSES[b.course] as Course | undefined; // 선택 보스는 과목이 없다
   const { base, ability, readiness, spread } = BATTLE.damage;
-  let damage = (base + s.abilities[course.ability] * ability + b.readiness * readiness)
-    * (BATTLE.difficulty[course.difficulty] ?? 1)
+  let damage = (base + s.abilities[course?.ability ?? boss.ability!] * ability + b.readiness * readiness)
+    * (BATTLE.difficulty[course?.difficulty ?? 1] ?? 1)
     * (1 - spread + random(b) * spread * 2);
   // 조각 보너스는 풀이와 전략 어느 쪽에도 붙고 그때 없어진다. 배수가 겹치면 곱한다(D82)
   damage *= 1 + b.shards * BATTLE.shard.bonus;
   b.shards = 0;
-  if (command === 'solve') {
+  b.style = command === 'plan' ? 'solve' : command;
+  damage *= STYLES[b.style].damage;
+  b.hp = round(Math.max(b.hp, Math.min(b.startHp, b.hp + STYLES[b.style].heal)));
+  if (command !== 'plan') {
+    damage *= (1 + b.errorBoost) * (has(s, 'sharpSolver') ? 1 + METHODS.sharpSolver.value : 1);
+    b.errorBoost = 0;
     damage *= b.boost;
     b.boost = 1;
     b.special = null;
   } else {
     damage *= PLAN.damage;
-    b.planUsed = true;
+    b.plans += 1;
+    b.planUsed = b.plans >= (has(s, 'questionKing') ? METHODS.questionKing.value : 1);
     b.special = boss.special;
-    b.boost = SPECIALS[boss.special].boost ?? (b.cheatsheet ? PLAN.cheatsheetBoost : PLAN.boost);
+    const effect = SPECIALS[boss.special];
+    b.boost = effect.boost ?? (b.cheatsheet ? PLAN.cheatsheetBoost : PLAN.boost);
+    if (effect.bonus) damage += s.exp[effect.bonus.exp] * effect.bonus.per;
   }
   damage = round(Math.min(damage, b.bossHp));
   b.bossHp = round(b.bossHp - damage);
   events.push({ type: 'attack', command, damage });
   if (b.bossHp <= 0) return finish(s, 'cleared', events);
+  if (b.special && SPECIALS[b.special].skipDodge) return endTurn(s, events);
 
   b.step = 'dodge';
   // 메모이제이션은 직전 회피의 시드와 방향을 그대로 쓴다
@@ -161,16 +199,25 @@ export function battleCommand(s: GameState, command: 'solve' | 'plan' | 'giveUp'
 
 export function battleDodge(s: GameState, hits: number, shards: number, events: GameEvent[]) {
   const b = s.battle!;
-  const amount = round(Math.min(b.hp, hits * hitDamage(b)));
+  const taken = Math.max(0, hits - (b.special ? SPECIALS[b.special].shield ?? 0 : 0));
+  const amount = round(Math.min(b.hp, taken * hitDamage(b)));
   b.hp = round(b.hp - amount);
   if (amount > 0) events.push({ type: 'damaged', amount });
-  b.shards = Math.min(BATTLE.shard.max, b.shards + shards);
+  b.shards = Math.min(maxShards(s), b.shards + shards);
+  if (has(s, 'errorNote')) b.errorBoost = round(b.errorBoost + taken * METHODS.errorNote.value);
   b.earplugs = Math.max(0, b.earplugs - 1);
-  b.special = null; // 회피 효과는 이번 회피까지
   if (b.hp <= 0) return finish(s, 'down', events);
+  endTurn(s, events, shards);
+}
+
+/** 회피가 끝났거나 건너뛰었다. shards는 마지막 회피에서 모은 조각 */
+function endTurn(s: GameState, events: GameEvent[], shards = 0) {
+  const b = s.battle!;
+  b.special = null; // 회피 효과는 이번 회피까지
   if (b.turn >= (b.practice ? PRACTICE.turns : BATTLE.turns)) {
     // 마지막 회피의 조각은 다음 풀이가 없어 검산으로 친다(D82)
-    b.bossHp = round(Math.max(0, b.bossHp - shards * BATTLE.shard.check));
+    const check = BATTLE.shard.check * (has(s, 'checker') ? METHODS.checker.value : 1);
+    b.bossHp = round(Math.max(0, b.bossHp - shards * check));
     return finish(s, b.bossHp <= 0 ? 'cleared' : 'turns', events);
   }
   b.turn += 1;
@@ -197,14 +244,47 @@ export function endPractice(s: GameState, skipped: boolean, events: GameEvent[])
 function finish(s: GameState, reason: BattleEndReason, events: GameEvent[]) {
   const b = s.battle!;
   if (b.practice) return endPractice(s, false, events);
-  const p = s.courses.find((x) => x.course === b.course)!;
   const score = reason === 'blank' ? 0 : round(BATTLE.bossHp - b.bossHp);
-  p[b.exam] = score;
-  if (reason === 'blank') p.blank = true;
   changeMental(s, -Math.max(0, b.startHp - b.hp) * BATTLE.mentalLoss);
   s.items = s.items.filter((item) => !(b.used as string[]).includes(item));
-  s.cheatsheets = s.cheatsheets.filter((c) => c !== b.course);
   s.rng = next(s.rng)[1];
   s.battle = null;
   events.push({ type: 'battleEnd', course: b.course, exam: b.exam, score, reason });
+  if (b.course < 0) return finishEvent(s, BOSSES[b.boss].event!, score, events);
+
+  const p = s.courses.find((x) => x.course === b.course)!;
+  p[b.exam] = score;
+  momentum(s, p, b.exam, score, events);
+  if (reason === 'blank') p.blank = true;
+  s.cheatsheets = s.cheatsheets.filter((c) => c !== b.course);
+}
+
+/** 기세(D112): 이미 점수가 나온 같은 시험의 다른 과목에 더한다 */
+function momentum(s: GameState, p: CourseProgress, exam: ExamId, score: number, events: GameEvent[]) {
+  const bonus = round(clamp((score - p.readiness!) * MOMENTUM.rate, -MOMENTUM.max, MOMENTUM.max));
+  const others = s.courses.filter((x) => x !== p && x[exam] !== null);
+  if (!bonus || !others.length) return;
+  for (const x of others) x[exam] = round(clamp(x[exam]! + bonus, 0, 100));
+  events.push({ type: 'momentum', exam, bonus });
+}
+
+/** 선택 보스의 결과 (03 §4) */
+function finishEvent(s: GameState, id: EventBossId, score: number, events: GameEvent[]) {
+  const r = EVENT_REWARD;
+  const success = score >= r.pass;
+  const gain = (exp: 'project', amount: number) => { s.exp[exp] = Math.min(EXP_MAX, s.exp[exp] + amount); };
+  if (success) {
+    gain('project', r.project);
+    s.jobTags[s.jobTrait] = Math.min(100, s.jobTags[s.jobTrait] + r.tag);
+    s.money += r.money;
+  } else {
+    gain('project', r.failExp);
+    s.failed.push(id);
+  }
+  if (id === 'hackathon' && score >= r.win) {
+    s.money += r.winMoney;
+    s.hackathonWon = true;
+  }
+  s.activities = s.activities.filter((a) => a.id !== id);
+  events.push({ type: 'activityEnd', activity: id, success, score });
 }

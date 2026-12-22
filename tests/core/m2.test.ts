@@ -205,7 +205,7 @@ describe('좋은 동료와 제안 (D59)', () => {
   });
 
   test('팀 프로젝트: 혼자면 멘탈 -6, 동료를 만나면 절반에 성장 +30%', () => {
-    const alone = roll(s, team, (e) => !met(e));
+    const alone = roll(s, team, (e) => !met(e) && !e.some((x) => x.type === 'freeRider'));
     const together = roll(s, team, met);
     expect(alone).toMatchObject({ ap: 3, mental: 54, fatigue: 10 });
     expect(alone.exp).toMatchObject({ project: 5, teamwork: 8, coding: 2, network: 4 });
@@ -216,11 +216,11 @@ describe('좋은 동료와 제안 (D59)', () => {
 
   test('팀 과목 과제에서 동료를 만나면 점수 +5, 팀 과목이 아니면 없다', () => {
     // 과제 대상은 보스 과목이라, 팀 과목이 대상인 캡스톤으로 확인한다
-    const p = { course: index('capstone_1'), readiness: 40, prep: 0, assignment: null, midterm: null, final: null, blank: false };
+    const p = { course: index('capstone_1'), readiness: 40, prep: 0, assignment: null, midterm: null, final: null, blank: false, retake: false };
     const t: GameState = { ...s, semester: 6, courses: [p] };
     const direct: Action = { type: 'assignment', mode: 'direct' };
     expect(course(roll(t, direct, met), 'capstone_1')).toMatchObject({ assignment: 81, readiness: 59.5 });
-    expect(course(roll(t, direct, (e) => !met(e)), 'capstone_1')).toMatchObject({ assignment: 76, readiness: 55 });
+    expect(course(roll(t, direct, (e) => !met(e) && !e.some((x) => x.type === 'freeRider')), 'capstone_1')).toMatchObject({ assignment: 76, readiness: 55 });
     expect(ratio(s, direct, met)).toBe(0);
     expect(isTeamAssignment(t)).toBe(true);
     expect(isTeamAssignment(s)).toBe(false);
@@ -346,7 +346,7 @@ describe('수강신청과 성적 (M2-3)', () => {
   });
 
   test('전선을 이수하면 직무 태그가 평점만큼 오른다', () => {
-    const p = { course: index('graphics'), readiness: 100, prep: 100, assignment: 100, midterm: 100, final: 100, blank: false };
+    const p = { course: index('graphics'), readiness: 100, prep: 100, assignment: 100, midterm: 100, final: 100, blank: false, retake: false };
     const s: GameState = { ...newGame(1), semester: 3, phase: 'final', courses: [p] };
     expect(act(s, { type: 'next' }).jobTags.fe).toBe(4);
   });

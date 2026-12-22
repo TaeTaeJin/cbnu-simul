@@ -11,7 +11,8 @@ export type OfferId = 'teamProject' | 'groupStudy'; // D59
 export type Gender = 'm' | 'f'; // 그림만 달라진다 (D74)
 export type VacationId = // 인턴은 M4 (D79, D90)
   | 'project' | 'books' | 'rest' | 'work' | 'bootcamp'
-  | 'hackathon' | 'networking' | 'opensource' | 'contest' | 'cert' | 'travel' | 'volunteer' | 'paper';
+  | 'hackathon' | 'networking' | 'opensource' | 'contest' | 'cert' | 'travel' | 'volunteer' | 'paper'
+  | 'seasonal' | 'capstoneFix'; // 계절학기(D108)와 캡스톤 보완 발표(D44). 뽑는 카드가 아니다
 export type VacationBlock = 'picked' | 'money' | 'coding'; // 방학 카드를 고를 수 없는 이유
 export type MoodId = 'good' | 'best'; // 컨디션 좋음, 최상 (D89)
 export type LogSlot = 'turn1' | 'turn2' | 'vacation';
@@ -40,14 +41,37 @@ export type ExamId = 'midterm' | 'final';
 export type BattleItemId = 'energyBar' | 'earplugs' | 'summary';
 export type ShopItemId = 'meal' | 'book' | 'lecture' | BattleItemId; // D84
 export type ItemId = 'book' | BattleItemId; // 가지고 있을 수 있는 것. 종류마다 1개
-export type SpecialId = 'debug' | 'weakness' | 'trace' | 'forwarding' | 'divide' | 'memo'; // 전략 효과
-export type BattleCommand = 'solve' | 'plan' | 'giveUp'; // 풀이, 전략, 백지 제출
+export type SpecialId = // 전략 효과
+  | 'debug' | 'weakness' | 'trace' | 'forwarding' | 'divide' | 'memo'
+  | 'preempt' | 'prune' | 'ask' | 'normalize' | 'sprint' | 'earlyStop' | 'refactor' | 'demo' | 'backup' | 'showcase';
+export type SolveStyle = 'solve' | 'rush' | 'check'; // 풀이, 몰아 풀기, 검토 (D110)
+export type BattleCommand = SolveStyle | 'plan' | 'giveUp'; // + 전략, 백지 제출
+export type TrackId = 'ai' | 'sw'; // 세부전공 (D14)
+export type CareerId = 'job' | 'grad'; // 진로 (D4)
+export type EventBossId = 'hackathon' | 'contest'; // 선택 보스 (D25)
+export type ActivityId = // 대외활동 공고 (D25). 뒤에만 추가한다
+  | EventBossId | 'clubProject' | 'academic' | 'openSource' | 'externalProject' | 'intern' | 'researcher';
+export type MethodId = // 공부법 (D111). 뒤에만 추가한다
+  | 'errorNote' | 'questionKing' | 'modelAnswer' | 'strongHeart' | 'caffeineBody' | 'earlyBird' | 'nightOwl'
+  | 'summarizer' | 'teamLeader' | 'promptSmith' | 'lastMinute' | 'frugal' | 'walker' | 'checker' | 'deepFocus'
+  | 'sharpSolver';
+export type EndingId = // D23, D49, D118
+  | 'jobStartup' | 'jobMid' | 'jobBig' | 'grad' | 'founder' | 'professor' | 'clubLegend'
+  | 'jobFail' | 'gradFail' | 'burnout' | 'deferred';
+export interface Activity { id: ActivityId; turns: number } // turns: 남은 턴. 0이면 선택 보스를 치를 차례
+export interface CreditPlan {
+  earned: number; // 이수 학점 (계절학기 포함)
+  remaining: number; // 졸업까지 남은 학점
+  semestersLeft: number; // 성적이 아직 안 나온 학기 수
+  perSemester: number; // 학기마다 필요한 학점
+  bySeasonal: boolean; // 남은 학점을 마지막 계절학기만으로 채울 수 있는가
+}
 export type BattleEndReason = 'cleared' | 'turns' | 'down' | 'blank'; // 만점, 턴 소진, HP 0, 백지 제출
 
 /** 진행 중인 보스전(D83). 저장하지 않고, 불러올 때 상태에서 다시 만든다. */
 export interface Battle {
   boss: number; // BOSSES의 index
-  course: number;
+  course: number; // 선택 보스는 -1
   exam: ExamId;
   turn: number; // 1~3
   step: 'command' | 'dodge';
@@ -61,7 +85,10 @@ export interface Battle {
   directions: number; // 이번(또는 직전) 회피의 방향 단계
   shards: number; // 다음 풀이·전략에 얹을 정답 조각
   boost: number; // 전략으로 얻은 다음 풀이 배율. 없으면 1
-  planUsed: boolean;
+  planUsed: boolean; // 전략을 더 쓸 수 없다
+  plans: number; // 전략을 쓴 횟수
+  style: SolveStyle; // 이번 회피에 걸린 풀이 방식
+  errorBoost: number; // 오답 노트로 쌓은 다음 풀이 가산
   special: SpecialId | null; // 이번 회피에 걸린 전략 효과
   earplugs: number; // 귀마개가 남은 적 턴 수
   used: BattleItemId[]; // 이번 보스전에서 쓴 소지품. 끝날 때 없어진다
@@ -78,6 +105,8 @@ export interface DodgeSpec {
   bulletRate: number; // 탄 수 배율
   directions: 1 | 2 | 3; // 1 위·좌·우, 2 아래 추가, 3 대각선 추가 (D64)
   preview: boolean; // 다음 탄을 미리 보여 준다(손으로 추적)
+  calm?: true; // 가속·증식이 없다(정규화, 리팩터링)
+  shield?: number; // 무효가 되는 피격 수(백업 영상). 코어가 피격 수에서 뺀다
   durationMs: number;
   hitDamage: number;
   maxHits: number; // dodge로 보낼 수 있는 최대 피격 수
@@ -92,6 +121,7 @@ export interface CourseProgress {
   midterm: number | null;
   final: number | null;
   blank: boolean; // 백지 제출: 과목 점수 최대 49
+  retake: boolean; // 재수강: 최고 B+, 보스전 없이 자동 판정 (D20)
 }
 
 export interface CourseRecord {
@@ -133,6 +163,18 @@ export interface GameState {
   bought: { meal: boolean; lecture: boolean }; // 이번 턴에 산 것
   battle: Battle | null;
   mockDone: boolean; // 모의시험을 끝냈거나 건너뛰었다(D101)
+  track: TrackId | null; // 2-2 성적에서 고른다
+  career: CareerId | null; // 4-1 시작에 선언
+  seasonalCredits: number; // 계절학기 교양 학점 (D109)
+  burnout: number; // "스트레스 과부하 + 피로 80 이상"으로 끝난 학기가 이어진 수 (D31)
+  methods: MethodId[]; // 고른 공부법
+  methodCards: MethodId[]; // 학기 시작의 후보 3장. 고르면 비워진다
+  postings: ActivityId[]; // 이번 학기 공고. 학기 시작에만 채워진다
+  activities: Activity[]; // 참여 중인 대외활동
+  failed: ActivityId[]; // 지난번에 실패해 다음 공고에서 빠지는 활동
+  hackathonWon: boolean; // 해커톤 90점 이상 (창업 엔딩)
+  labContact: boolean; // 4-1에 학부연구생을 했다 (대학원 가산)
+  ending: EndingId | null; // phase가 ending일 때
   history: CourseRecord[];
 }
 
@@ -156,6 +198,10 @@ export type Action =
   | { type: 'buy'; item: Exclude<ShopItemId, 'lecture'> } // 상점은 AP를 쓰지 않는다
   | { type: 'buy'; item: 'lecture'; job: JobId }
   | { type: 'battle'; command: BattleCommand }
+  | { type: 'chooseTrack'; track: TrackId } // 2-2 성적에서. 골라야 next가 열린다
+  | { type: 'setCareer'; career: CareerId } // 4-1 시작부터 4-2 첫 턴까지
+  | { type: 'pickMethod'; method: MethodId }
+  | { type: 'joinActivity'; activity: ActivityId } // 학기 시작의 공고
   | { type: 'battleItem'; item: BattleItemId }
   | { type: 'dodge'; hits: number; shards: number }
   | { type: 'skipPractice' } // 모의시험 건너뛰기
@@ -175,8 +221,13 @@ export type GameEvent =
   | { type: 'award'; card: VacationId; money: number; soc: number } // 방학 카드의 확률 보상
   | { type: 'cheatsheet'; course: number }
   | { type: 'offer'; offer: OfferId }
-  | { type: 'attack'; command: 'solve' | 'plan'; damage: number }
+  | { type: 'attack'; command: SolveStyle | 'plan'; damage: number }
   | { type: 'damaged'; amount: number }
   | { type: 'battleEnd'; course: number; exam: ExamId; score: number; reason: BattleEndReason } // 저장 시점
   | { type: 'practiceEnd'; score: number; skipped: boolean } // 저장 시점. 성적에는 남지 않는다
-  | { type: 'missedAssignment'; course: number }; // 과제를 안 내서 0점 (D80)
+  | { type: 'missedAssignment'; course: number }
+  | { type: 'freeRider' } // 무임승차 팀원 (D113)
+  | { type: 'momentum'; exam: ExamId; bonus: number } // 보스전의 기세가 다른 과목에 더해졌다 (D112)
+  | { type: 'activityEnd'; activity: ActivityId; success: boolean; score: number }
+  | { type: 'seasonal'; courses: number[]; credits: number } // 계절학기: 재수강한 과목, 더한 교양 학점
+  | { type: 'ending'; ending: EndingId }; // 과제를 안 내서 0점 (D80)

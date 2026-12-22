@@ -68,7 +68,32 @@ export const BOND = { network: 0.6, soc: 2, buddyBase: 0.1, buddyPer: 0.006, off
 export const BUDDY = { costRate: 0.5, growthRate: 1.3, assignmentBonus: 5 };
 export const GROUP_STUDY = { readiness: 15, mental: 5, network: 3 };
 
+/** max는 1·2학년만. 3학년부터는 21학점이 허락하는 만큼 듣는다(D108) */
 export const ELECTIVES = { min: 2, max: 4, maxCredits: 21 };
+
+/** 공고 (D25): 학기 시작에 1장, 인맥이 network 이상이거나 동아리원이면 2장 */
+export const POSTINGS = { network: 40 };
+/** 선택 보스의 보상 (03 §4). win은 해커톤만 */
+export const EVENT_REWARD = {
+  pass: 60, project: 10, tag: 8, money: 20, win: 90, winMoney: 50, failExp: 3,
+};
+/** 무임승차 (D113): 확률 = base - 인연×perBond */
+export const FREE_RIDER = { base: 0.15, perBond: 0.0015, fatigue: 5, growth: 0.8 };
+/** 공부법은 학기 시작에 3장 중 1장 (D111) */
+export const METHOD_DRAW = 3;
+
+/** 졸업과 계절학기 (D20, D41, D44, D99, D108) */
+export const GRADUATION = {
+  retakeCap: 84, // 재수강 최고 B+
+  seasonalRetakes: 2, // 계절학기에서 재수강할 수 있는 과목 수
+  seasonalCredits: 6, // 재수강할 F가 없을 때 듣는 교양 학점(P)
+  lastSeasonal: 9, // 4-2 뒤 마지막 계절학기로 채울 수 있는 학점
+  supplement: 69, // 캡스톤Ⅰ 보완 발표의 점수(C+)
+  /** 계절학기 재수강 점수 = base + 핵심 능력치×ability + U(±spread), min~retakeCap */
+  retake: { base: 55, ability: 2, spread: 5, min: 50 },
+};
+/** 번아웃: 학기가 끝날 때 스트레스 과부하이고 피로가 fatigue 이상인 학기가 semesters번 이어지면 (D31) */
+export const BURNOUT = { fatigue: 80, semesters: 2 };
 
 /**
  * 행동별 증감량(성장 효율·성향 보너스·좋은 동료를 곱하기 전 값). 화면 설명(D72)도 이 값을 읽는다.
@@ -113,7 +138,8 @@ export const ASSIGNMENT = {
  * start: 시작 준비도 가산. soft: 준비도가 from을 넘은 뒤로는 오르는 양이 rate배가 된다.
  */
 export const READINESS: { start: number[]; soft: { from: number; rate: number }[] } = {
-  start: [25, 0], soft: [{ from: 80, rate: 0.2 }, { from: 75, rate: 0.4 }],
+  // 2-1부터의 문턱은 학업형의 보스전 시작 준비도 90 이상을 25% 아래로 두는 값이다(D114)
+  start: [25, 0], soft: [{ from: 80, rate: 0.2 }, { from: 75, rate: 0.4 }, ...Array(6).fill({ from: 70, rate: 0.35 })],
 };
 
 export interface VacationEffect {
@@ -200,7 +226,12 @@ export const VACATION: Record<VacationId, {
     summer: { research: 12, lrn: 1, ai: 3, fatigue: 8 },
     winter: { research: 8, lrn: 1, ai: 2, fatigue: 5 },
   },
+  seasonal: { cost: 30, summer: { fatigue: 10 }, winter: { fatigue: 10 } },
+  capstoneFix: { cost: 0, summer: {}, winter: {} },
 };
+/** 방학마다 뽑는 카드와 별도인 것: 계절학기(D108)와 캡스톤Ⅰ 보완 발표(D44) */
+export const SPECIAL_CARDS: VacationId[] = ['seasonal', 'capstoneFix'];
+
 /** 겨울에는 어떤 카드를 골라도 더해진다 */
 export const WINTER_BONUS: VacationEffect = { mental: 10, fatigue: -10 };
 export const VACATION_DRAW = 5;
@@ -229,6 +260,21 @@ export const BATTLE = {
   speed: { base: 1.3, per: 0.005 }, // 보스 속도 × (base - 준비도×per)
   blankCap: 49, // 백지 제출한 과목의 점수 상한
 };
+
+/** 풀이 방식 (D110). 매 턴 고른다. 전략 턴은 '풀이'로 친다. heal은 잃은 HP를 되찾는 양 */
+export const STYLES = {
+  solve: { damage: 1, heal: 0, bulletRate: 1, bulletSpeed: 1, hitDamage: 1 },
+  rush: { damage: 1.25, heal: 0, bulletRate: 1.35, bulletSpeed: 1.1, hitDamage: 1.4 },
+  check: { damage: 0.75, heal: 8, bulletRate: 0.7, bulletSpeed: 1, hitDamage: 1 },
+};
+/** 기세 (D112): 보스 점수와 그 과목 준비도의 차이의 rate를 같은 시험의 다른 과목에 더한다 */
+export const MOMENTUM = { rate: 0.3, max: 5 };
+/** 경험 지표의 상한 (D114). 직무 태그는 100 */
+export const EXP_MAX = 200;
+/** 경험이 from을 넘은 뒤로는 오르는 양이 rate배 (D114) */
+export const EXP_SOFT = { from: 160, rate: 0.2 };
+/** 능력치 상한 (D114) */
+export const ABILITY = { max: 25 };
 
 /** 상점 (D84). 행동 턴에 AP 없이 산다. */
 export const SHOP: Record<ShopItemId, {

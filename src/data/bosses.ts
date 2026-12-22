@@ -1,4 +1,4 @@
-import type { ExamId, SpecialId } from '../core/types';
+import type { AbilityId, EventBossId, ExamId, SpecialId } from '../core/types';
 
 /** 전략: 풀이 피해의 damage배 + 다음 풀이 boost배(족보가 있으면 cheatsheetBoost배) + 과목별 효과. 보스전당 1번 (D63, D82) */
 export const PLAN = { damage: 0.6, boost: 1.5, cheatsheetBoost: 2 };
@@ -11,6 +11,11 @@ export const SPECIALS: Record<SpecialId, {
   preview?: true;
   boost?: number; // PLAN.boost 대신 쓰는 다음 풀이 배율
   replay?: true; // 직전 회피의 탄막을 그대로
+  duration?: number; // 이번 회피의 시간 배율
+  calm?: true;
+  shield?: number; // 무효가 되는 피격 수
+  skipDodge?: true; // 이번 턴의 회피 생략
+  bonus?: { exp: 'teamwork' | 'project'; per: number }; // 경험만큼 추가 피해
 }> = {
   debug: { name: '디버깅', help: '이번 탄막의 탄이 30% 줄어든다', bulletRate: 0.7 },
   weakness: { name: '진법 변환', help: '약점을 드러낸다. 족보가 없어도 다음 풀이 2배', boost: 2 },
@@ -18,11 +23,23 @@ export const SPECIALS: Record<SpecialId, {
   forwarding: { name: '포워딩', help: '이번 탄막의 탄 속도 -20%', bulletSpeed: 0.8 },
   divide: { name: '분할 정복', help: '이번 탄막의 회피 박스 +25%', box: 1.25 },
   memo: { name: '메모이제이션', help: '직전 탄막이 그대로 다시 나온다. 2턴부터', replay: true },
+  preempt: { name: '선점', help: '이번 회피 시간이 30% 짧아진다', duration: 0.7 },
+  prune: { name: '가지치기', help: '이번 탄막의 탄이 절반이 된다', bulletRate: 0.5 },
+  ask: { name: '질문하기', help: '약점을 드러낸다. 다음 풀이 2배', boost: 2 },
+  normalize: { name: '정규화', help: '이번 탄막의 속도가 일정해진다', calm: true },
+  sprint: { name: '스프린트', help: '다음 풀이를 두 번 쓴 만큼 넣는다', boost: 2 },
+  earlyStop: { name: '조기 종료', help: '이번 회피를 건너뛴다', skipDodge: true },
+  refactor: { name: '리팩터링', help: '이번 탄막이 늘어나지 않는다', calm: true },
+  demo: { name: '데모', help: '협업 경험만큼 추가 피해', bonus: { exp: 'teamwork', per: 0.1 } },
+  backup: { name: '백업 영상', help: '이번 회피의 첫 피격을 무효로 한다', shield: 1 },
+  showcase: { name: '시연 성공', help: '프로젝트 경험만큼 추가 피해', bonus: { exp: 'project', per: 0.1 } },
 };
 
 export interface Boss {
-  course: string; // COURSES의 id
+  course: string; // COURSES의 id. 선택 보스는 ''
   exam: ExamId;
+  event?: EventBossId; // 선택 보스 (D25)
+  ability?: AbilityId; // 선택 보스만. 시험 보스는 과목의 능력치를 쓴다
   name: string;
   pattern: string;
   patternName: string;
@@ -33,7 +50,7 @@ export interface Boss {
   special: SpecialId;
 }
 
-/** 1-2~2-2의 보스 6개(D12). 3~4학년은 M4. */
+/** 시험 보스(D12, D17)와 선택 보스(D25). 3·4학년은 전공에 따라 갈린다. 뒤에만 추가한다. */
 export const BOSSES: readonly Boss[] = [
   {
     course: 'applied_prog', exam: 'midterm', name: '응용컴퓨터프로그래밍', pattern: 'semicolonRain',
@@ -60,6 +77,58 @@ export const BOSSES: readonly Boss[] = [
   {
     course: 'algorithms', exam: 'final', name: '알고리즘 2페이즈', pattern: 'graphSearch',
     patternName: '그래프 탐색 추적탄', weakness: '방문 표시', speed: 125, damage: 6, directions: [1, 2, 3], special: 'memo',
+  },
+  {
+    course: 'operating_systems', exam: 'midterm', name: '운영체제', pattern: 'deadlockWalls',
+    patternName: '교착 상태 벽', weakness: '순환 대기', speed: 120, damage: 6, directions: [1, 2, 3], special: 'preempt',
+  },
+  {
+    course: 'artificial_intelligence', exam: 'final', name: '인공지능', pattern: 'searchTree',
+    patternName: '탐색 트리 분기', weakness: '지역 최적해', speed: 125, damage: 6, directions: [1, 2, 3], special: 'prune',
+  },
+  {
+    course: 'system_analysis', exam: 'final', name: '시스템분석및설계', pattern: 'changingArrows',
+    patternName: '요구사항 변경 화살', weakness: '모호한 요구사항', speed: 120, damage: 6, directions: [1, 2, 3], special: 'ask',
+  },
+  {
+    course: 'machine_learning', exam: 'midterm', name: '머신러닝 1', pattern: 'gradientWaves',
+    patternName: '경사 하강 파도', weakness: '학습률', speed: 125, damage: 6, directions: [1, 2, 3], special: 'normalize',
+  },
+  {
+    course: 'software_engineering', exam: 'midterm', name: '소프트웨어공학 1', pattern: 'milestoneWalls',
+    patternName: '마일스톤 벽', weakness: '무리한 일정', speed: 120, damage: 6, directions: [1, 2, 3], special: 'sprint',
+  },
+  {
+    course: 'machine_learning', exam: 'final', name: '머신러닝 2', pattern: 'overfitSpiral',
+    patternName: '과적합 나선', weakness: '검증 데이터', speed: 130, damage: 6, directions: [1, 2, 3], special: 'earlyStop',
+  },
+  {
+    course: 'software_engineering', exam: 'final', name: '소프트웨어공학 2', pattern: 'bugSwarm',
+    patternName: '버그 증식', weakness: '회귀 버그', speed: 130, damage: 6, directions: [1, 2, 3], special: 'refactor',
+  },
+  {
+    course: 'capstone_1', exam: 'midterm', name: '캡스톤Ⅰ 중간발표', pattern: 'questionVolley',
+    patternName: '질문 공세', weakness: '준비 안 한 질문', speed: 125, damage: 6, directions: [1, 2, 3], special: 'demo',
+  },
+  {
+    course: 'capstone_1', exam: 'final', name: '캡스톤Ⅰ 최종발표', pattern: 'questionBarrage',
+    patternName: '질문 연타', weakness: '꼬리 질문', speed: 130, damage: 6, directions: [1, 2, 3], special: 'demo',
+  },
+  {
+    course: 'capstone_2', exam: 'midterm', name: '캡스톤Ⅱ 시연', pattern: 'errorFall',
+    patternName: '화면 오류 낙하', weakness: '시연 직전의 수정', speed: 135, damage: 6, directions: [1, 2, 3], special: 'backup',
+  },
+  {
+    course: 'capstone_2', exam: 'final', name: '졸업작품전시회', pattern: 'audienceWaves',
+    patternName: '관람객 파도', weakness: '한 줄 설명', speed: 140, damage: 6, directions: [1, 2, 3], special: 'showcase',
+  },
+  {
+    course: '', exam: 'final', event: 'hackathon', ability: 'ps', name: '해커톤', pattern: 'hackathonRush',
+    patternName: '마감 직전', weakness: '범위 줄이기', speed: 90, damage: 6, directions: [1, 2, 2], special: 'debug',
+  },
+  {
+    course: '', exam: 'final', event: 'contest', ability: 'cre', name: '공모전', pattern: 'contestBoard',
+    patternName: '심사 게시판', weakness: '한 장 요약', speed: 90, damage: 6, directions: [1, 2, 2], special: 'divide',
   },
 ];
 
