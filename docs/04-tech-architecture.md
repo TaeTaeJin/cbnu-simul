@@ -145,7 +145,7 @@ Grades → Vacation → Register (다음 학기)
 GameState.battle: Battle | null;   // midterm·final에 보스 과목이 있으면 채워지고, 끝나면 null
 Action: { type: 'battle', command: 'solve' | 'plan' | 'giveUp' }
       | { type: 'battleItem', item: 'energyBar' | 'earplugs' | 'summary' }
-      | { type: 'dodge', hits: number; shards: number }   // 화면이 탄막을 끝내고 넘긴다. 0~9, 0~5
+      | { type: 'dodge', hits: number; shards: number }   // 화면이 탄막을 끝내고 넘긴다. 피격 0~9, 조각 0~상한(스치기가 있으면 2배까지 받아 자른다, D128)
 Event:  attack { command, damage } | damaged { amount }
       | battleEnd { course, exam, score, reason: 'cleared' | 'turns' | 'down' | 'blank' }  // 화면은 여기서 저장
 dodgeSpec(state): DodgeSpec | null; // 회피 단계에서만

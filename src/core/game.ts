@@ -1,5 +1,5 @@
 import {
-  AP, ASSIGNMENT, BOND, BUDDY, CAFFEINE, CHEATSHEET, CLUBS, CLUB_FATIGUE, COST, EFFECT, ELECTIVES, FATIGUE_STAGES,
+  AP, ASSIGNMENT, BOND, BUDDY, CAFFEINE, CAREER_POSTING, CHEATSHEET, CLUBS, CLUB_FATIGUE, COST, EFFECT, ELECTIVES, FATIGUE_STAGES,
   BATTLE, READINESS, GROUP_STUDY, LEISURE_MONEY, MENHERA, PLACE, SHOP, START, TRAIT_BONUS, TURN,
   TUTOR_NEEDS, VACATION, ABILITY, BURNOUT, EVENT_REWARD, FREE_RIDER, METHOD_DRAW, POSTINGS, GRADUATION, GRADUATION_CREDITS, VACATION_DRAW, VACATION_PICKS, WINTER_BONUS, WORK, MOOD_STAGES, SPECIAL_CARDS,
 } from '../data/balance';
@@ -7,7 +7,7 @@ import { ACTIVITIES } from '../data/activities';
 import { COURSES, isMajor } from '../data/courses';
 import { LABS, SIZES } from '../data/final';
 import { METHODS } from '../data/methods';
-import { battleActions, battleCommand, battleDodge, bossOf, createBattle, endPractice, useItem, validDodge } from './battle';
+import { battleActions, battleCommand, battleDodge, bossOf, createBattle, endPractice, eventReadiness, useItem, validDodge } from './battle';
 import { earnedCredits, gpa, gradePoint } from './grade';
 import { record } from './log';
 import { failFinal, finishGame } from './ending';
@@ -281,6 +281,19 @@ export function activityBlock(s: GameState, id: ActivityId): 'joined' | 'club' |
   return null;
 }
 
+/** 공고의 조건과 지금 값(D126). 잠긴 카드를 설명할 때 쓴다 */
+export function activityNeeds(s: GameState, id: ActivityId): { id: ExpId | 'gpa'; need: number; now: number }[] {
+  const { needs } = ACTIVITIES[id];
+  return [
+    ...Object.entries(needs?.exp ?? {}).map(([exp, need]) => ({ id: exp as ExpId, need, now: s.exp[exp as ExpId] })),
+    ...(needs?.gpa !== undefined ? [{ id: 'gpa' as const, need: needs.gpa, now: gpa(s.history) }] : []),
+  ];
+}
+
+/** 선택 보스 공고의 합격선과 지금 도전하면 받을 준비도(D126). 선택 보스가 아니면 null */
+export const bossOutlook = (s: GameState, id: ActivityId): { pass: number; readiness: number } | null =>
+  (ACTIVITIES[id].boss ? { pass: EVENT_REWARD.pass, readiness: eventReadiness(s) } : null);
+
 /** 참여 중인 활동이 이번 턴에 선점하는 AP (D25) */
 export const reservedAp = (s: GameState): number =>
   s.activities.reduce((sum, a) => sum + (a.turns > 0 ? ACTIVITIES[a.id].ap : 0), 0);
@@ -290,14 +303,26 @@ function drawFrom<T>(s: GameState, pool: T[], count: number): T[] {
 }
 
 /** 학기 시작: 공부법 후보와 대외활동 공고 (D25, D111). */
+/** 반드시 뜨는 진로 공고(D126). 진로를 정했으면 그쪽, 아니면 학기마다 번갈아. 지난번에 실패했으면 다른 쪽 */
+function careerPosting(s: GameState): ActivityId | null {
+  if (s.semester < CAREER_POSTING.from) return null;
+  const side = s.career ?? (s.semester % 2 === 0 ? 'job' : 'grad');
+  const first = CAREER_POSTING[side];
+  const other = CAREER_POSTING[side === 'job' ? 'grad' : 'job'];
+  return s.failed.includes(first) && !s.failed.includes(other) ? other : first;
+}
+
 function drawSemester(s: GameState) {
   s.methodCards = drawFrom(s, METHOD_IDS.filter((id) => !has(s, id)), METHOD_DRAW);
-  const count = inClub(s) || s.exp.network >= POSTINGS.network ? 2 : 1;
+  const career = careerPosting(s);
+  const count = career || inClub(s) || s.exp.network >= POSTINGS.network ? 2 : 1;
   const pool = ACTIVITY_IDS.filter((id) => {
     const def = ACTIVITIES[id];
     return (def.from ?? 1) <= s.semester && !s.failed.includes(id) && (!def.club || inClub(s));
   });
-  s.postings = drawFrom(s, pool, count);
+  s.postings = career
+    ? [career, ...drawFrom(s, pool.filter((id) => id !== career), count - 1)]
+    : drawFrom(s, pool, count);
   s.failed = []; // 실패한 활동은 다음 공고 한 번만 빠진다
 }
 
@@ -382,8 +407,8 @@ function gainReadiness(s: GameState, p: CourseProgress, amount: number, place?: 
   if (p.readiness === null) return;
   const soft = READINESS.soft[s.semester];
   const free = soft ? clamp(soft.from - p.readiness, 0, amount) : amount;
-  // 도서관 공부는 문턱 위에서도 깎이지 않는다
-  const rate = soft && Math.max(soft.rate, place ? PLACE[place].softRate : 0);
+  // 2-1부터는 도서관 공부가 문턱 위에서도 깎이지 않는다. 1학년 난이도(D103)는 장소와 상관없다
+  const rate = soft && Math.max(soft.rate, place && s.semester >= 2 ? PLACE[place].softRate : 0);
   p.readiness = Math.min(100, p.readiness + free + (amount - free) * (rate ?? 1));
 }
 
@@ -656,9 +681,16 @@ function apply(s: GameState, action: Action, events: GameEvent[]) {
       s.track = action.track;
       return;
 
-    case 'setCareer':
+    case 'setCareer': {
       s.career = action.career;
+      // 학기 시작의 진로 공고는 고른 진로를 따라 바뀐다(D126)
+      const wanted = s.phase === 'semesterStart' ? careerPosting(s) : null;
+      if (wanted && !s.postings.includes(wanted) && !s.activities.some((a) => a.id === wanted)) {
+        const slot = s.postings.findIndex((id) => id === CAREER_POSTING.job || id === CAREER_POSTING.grad);
+        if (slot >= 0) s.postings[slot] = wanted;
+      }
       return;
+    }
 
     case 'pickMethod':
       s.methods.push(action.method);

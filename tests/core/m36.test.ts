@@ -124,3 +124,17 @@ test('문턱을 넘은 준비도는 덜 오른다. 2학년부터의 문턱은 D1
   const later = READINESS.soft[2];
   expect(study(2, 90)).toBeCloseTo(90 + 10 * later.rate);
 });
+
+test('도서관의 문턱 면제는 2-1부터다. 1학년은 장소와 상관없이 덜 오른다', () => {
+  const study = (semester: number) => {
+    const s = turn1();
+    s.semester = semester;
+    const target = s.courses.find((p) => p.readiness !== null)!;
+    target.readiness = 80;
+    const after = act(s, { type: 'focusStudy', course: target.course, place: 'library' });
+    return after.courses.find((p) => p.course === target.course)!.readiness!;
+  };
+  expect(study(0)).toBeLessThan(100);
+  expect(study(1)).toBeLessThan(100);
+  expect(study(2)).toBe(100);
+});

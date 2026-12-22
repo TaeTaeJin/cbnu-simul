@@ -59,3 +59,6 @@ export function checkRandom(from: number, count: number) {
   }
   expect(longest).toBeLessThanOrEqual(3500);
 }
+
+/** 평소에는 파일당 50판(모두 200판), FULL=1이면 250판(모두 1000판) */
+export const COUNT = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.FULL ? 250 : 50;

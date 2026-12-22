@@ -1,6 +1,6 @@
 // 보스전 (D63~D66, D82~D86). 진행 중에는 battle만 바꾸고, 멘탈·소지품·족보·state.rng는 끝날 때 한 번에 반영한다.
 // 그래서 진입 시점의 저장으로 같은 보스전을 다시 만들 수 있다.
-import { BATTLE, BUDDY, CHEATSHEET, EVENT_REWARD, MOMENTUM, SHOP, STYLES } from '../../data/balance';
+import { BATTLE, BUDDY, CHEATSHEET, EVENT_REWARD, MATCHUP, MOMENTUM, SHOP, STYLES } from '../../data/balance';
 import { ACTIVITIES } from '../../data/activities';
 import { METHODS } from '../../data/methods';
 import { assignmentPenalty, crunch } from '../method';
@@ -27,6 +27,10 @@ export function bossOf(s: GameState, p: CourseProgress, exam: ExamId): number {
 
 const has = (s: GameState, id: MethodId) => s.methods.includes(id);
 
+/** 선택 보스의 준비도: 프로젝트 경험으로 정하고, 경험이 없어도 바닥이 있다(D126) */
+export const eventReadiness = (s: GameState) =>
+  round(Math.min(100, EVENT_REWARD.readinessFloor + s.exp.project * (1 - EVENT_REWARD.readinessFloor / 100)));
+
 /** 새 보스전. state.rng는 읽기만 한다. */
 function open(s: GameState, boss: number, course: number, exam: ExamId, readiness: number, cheatsheet: boolean): Battle {
   const bonus = has(s, 'strongHeart') ? METHODS.strongHeart.value : 0;
@@ -49,6 +53,7 @@ function open(s: GameState, boss: number, course: number, exam: ExamId, readines
     boost: 1,
     planUsed: false,
     plans: 0,
+    revived: false,
     style: 'solve',
     errorBoost: 0,
     special: null,
@@ -73,7 +78,7 @@ export function createBattle(s: GameState, assigned: number | null): Battle | nu
     const due = s.activities.find((a) => a.turns === 0 && ACTIVITIES[a.id].boss);
     if (!due) return null;
     const boss = BOSSES.findIndex((b) => b.event === due.id);
-    return open(s, boss, -1, 'final', s.exp.project, false); // 준비도 자리에 프로젝트 경험
+    return open(s, boss, -1, 'final', eventReadiness(s), false);
   }
   if (s.phase !== 'midterm' && s.phase !== 'final') return null;
   const exam = s.phase;
@@ -94,7 +99,7 @@ function practiceBattle(s: GameState): Battle | null {
     boss: PRACTICE.boss, course: p.course, exam: 'final', turn: 1, step: 'command',
     bossHp: BATTLE.bossHp, hp: 100, startHp: 100, readiness: round(p.readiness!), cheatsheet: false,
     rng: next((s.rng ^ 0x5eed) >>> 0)[1], seed: 0, directions: 1, shards: 0, boost: 1, planUsed: false,
-    plans: 0, style: 'solve', errorBoost: 0, special: null, earplugs: 0, used: [], practice: true,
+    plans: 0, revived: false, style: 'solve', errorBoost: 0, special: null, earplugs: 0, used: [], practice: true,
   };
 }
 
@@ -121,7 +126,8 @@ const maxHits = () => Math.floor(BATTLE.dodgeMs / BATTLE.invincibleMs) + 1;
 /** dodge의 값이 가능한 범위인가 (D83) */
 export const validDodge = (s: GameState, hits: number, shards: number) =>
   Number.isInteger(hits) && hits >= 0 && hits <= maxHits()
-  && Number.isInteger(shards) && shards >= 0 && shards <= maxShards(s);
+  // 스치기(D128)가 있으면 먹은 조각과 스친 조각을 더해 보낼 수 있다. 상한 위는 버린다
+  && Number.isInteger(shards) && shards >= 0 && shards <= maxShards(s) * (has(s, 'graze') ? 2 : 1);
 
 const maxShards = (s: GameState) => BATTLE.shard.max + (has(s, 'modelAnswer') ? METHODS.modelAnswer.value : 0);
 
@@ -137,13 +143,14 @@ export function dodgeSpec(s: GameState): DodgeSpec | null {
   if (!b || b.step !== 'dodge') return null;
   const boss = BOSSES[b.boss];
   const effect = b.special ? SPECIALS[b.special] : null;
-  const box = effect?.box ?? 1;
+  const desk = has(s, 'bigDesk') ? METHODS.bigDesk.value : 1;
+  const box = (effect?.box ?? 1) * desk;
   const style = STYLES[b.style];
   return {
     pattern: boss.pattern,
     seed: b.seed,
-    boxWidth: round(Math.min(BATTLE.box.maxWidth, (BATTLE.box.width + b.readiness * BATTLE.box.widthPer) * box)),
-    boxHeight: round(Math.min(BATTLE.box.maxHeight, (BATTLE.box.height + b.readiness * BATTLE.box.heightPer) * box)),
+    boxWidth: round(Math.min(BATTLE.box.maxWidth * desk, (BATTLE.box.width + b.readiness * BATTLE.box.widthPer) * box)),
+    boxHeight: round(Math.min(BATTLE.box.maxHeight * desk, (BATTLE.box.height + b.readiness * BATTLE.box.heightPer) * box)),
     bulletSpeed: round((b.practice ? PRACTICE.speed : bossStats(s, b).speed * (BATTLE.speed.base - b.readiness * BATTLE.speed.per))
       * (effect?.bulletSpeed ?? 1) * style.bulletSpeed),
     bulletRate: round((effect?.bulletRate ?? 1) * style.bulletRate),
@@ -155,6 +162,8 @@ export function dodgeSpec(s: GameState): DodgeSpec | null {
     hitDamage: hitDamage(s, b),
     maxHits: maxHits(),
     maxShards: maxShards(s),
+    ...(has(s, 'graze') ? { graze: true as const } : {}),
+    ...(has(s, 'eraser') ? { eraser: true as const } : {}),
   };
 }
 
@@ -178,9 +187,11 @@ export function battleCommand(s: GameState, command: BattleCommand, events: Game
   damage *= 1 + b.shards * BATTLE.shard.bonus;
   b.shards = 0;
   b.style = command === 'plan' ? 'solve' : command;
-  damage *= STYLES[b.style].damage;
+  const favored = command !== 'plan' && command === boss.favors;
+  damage *= (favored ? MATCHUP.favored[b.style] : STYLES[b.style].damage) * MATCHUP.scale;
   b.hp = round(Math.max(b.hp, Math.min(b.startHp, b.hp + STYLES[b.style].heal)));
   if (command !== 'plan') {
+    damage *= command === boss.resists ? MATCHUP.resisted : 1;
     damage *= (1 + b.errorBoost) * (has(s, 'sharpSolver') ? 1 + METHODS.sharpSolver.value : 1);
     b.errorBoost = 0;
     damage *= b.boost;
@@ -209,8 +220,9 @@ export function battleCommand(s: GameState, command: BattleCommand, events: Game
   }
 }
 
-export function battleDodge(s: GameState, hits: number, shards: number, events: GameEvent[]) {
+export function battleDodge(s: GameState, hits: number, got: number, events: GameEvent[]) {
   const b = s.battle!;
+  const shards = Math.min(maxShards(s), got);
   const taken = Math.max(0, hits - (b.special ? SPECIALS[b.special].shield ?? 0 : 0));
   const amount = round(Math.min(b.hp, taken * hitDamage(s, b)));
   b.hp = round(b.hp - amount);
@@ -218,6 +230,11 @@ export function battleDodge(s: GameState, hits: number, shards: number, events: 
   b.shards = Math.min(maxShards(s), b.shards + shards);
   if (has(s, 'errorNote')) b.errorBoost = round(b.errorBoost + taken * METHODS.errorNote.value);
   b.earplugs = Math.max(0, b.earplugs - 1);
+  if (b.hp <= 0 && has(s, 'secondWind') && !b.revived && !b.practice) {
+    b.revived = true;
+    b.hp = METHODS.secondWind.value;
+    events.push({ type: 'revived', hp: b.hp });
+  }
   if (b.hp <= 0) return finish(s, 'down', events);
   endTurn(s, events, shards);
 }

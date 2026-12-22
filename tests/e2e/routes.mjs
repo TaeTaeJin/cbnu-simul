@@ -7,14 +7,14 @@ export const SEED = 20261222;
  * skill 보스전 회피마다 [피격, 조각](기본 보통 [2, 4]) / plan false면 전략을 안 씀 / blank 백지 제출 / buy 턴마다 살 것
  * care 이 멘탈 아래면 휴식(기본 35) / team 팀 과목 전선 우선 / offer false면 제안 거절 / mock false면 모의시험 건너뛰기
  * track 세부전공 ai/sw(기본 sw) / career 진로 job/grad(기본 job), change면 4-2에 바꿀 진로 / methods 먼저 고를 공부법 순서
- * join 참여할 대외활동 / style 풀이 방식 solve/rush/check(배열이면 턴마다) / seasonal true면 늘, false면 절대 계절학기를 안 듣는다
+ * join 참여할 대외활동 / style 풀이 방식 solve/rush/check(배열이면 턴마다, 없으면 보스에게 잘 먹히는 방식) / seasonal true면 늘, false면 절대 계절학기를 안 듣는다
  * special 받아들일 특별 엔딩(없으면 모두 거절) / size 지원할 규모 startup/mid/big(기본 mid) / lab 연구실 ai/sys/se/sec(기본 ai)
  * light 3학년부터도 전선을 최소로만 듣는다
  * real 탄막을 실제로 끝까지 한다(없으면 skill의 결과를 넣어 바로 끝낸다)
  * browser: mouse 마우스로 플레이, reload 중간에 새로고침, audit 단계마다 모든 버튼 확인
  */
 export const ROUTES = {
-  R01: { name: '학업 도서관', track: 'ai', career: 'grad', join: ['academic', 'researcher'], place: 'library', asg: 'direct', focus: 'study', job: 'be' },
+  R01: { name: '학업 도서관', style: 'solve', track: 'ai', career: 'grad', join: ['academic', 'researcher'], place: 'library', asg: 'direct', focus: 'study', job: 'be' },
   R02: { name: '동아리방 족보', size: 'big', track: 'sw', style: ['solve', 'rush', 'check'], methods: ['modelAnswer', 'errorNote'], buy: ['summary'], dept: 'algo', central: 'hobby', place: 'clubRoom', asg: 'direct', focus: 'study', job: 'be', browser: { reload: true } },
   R03: { name: '전 과목 벼락치기', place: 'library', asg: 'delegate', focus: 'all', job: 'fe', caf: true },
   R04: { name: '개인 프로젝트', size: 'big', join: ['hackathon', 'externalProject', 'intern'], style: 'rush', methods: ['sharpSolver', 'strongHeart'], skill: [0, 5], buy: ['book'], vacation: 'project', place: 'library', asg: 'assist', focus: 'project', second: 'dev', study: 1, job: 'be' },

@@ -150,9 +150,9 @@ describe('행동', () => {
     expect(s).toMatchObject({ fatigue: 10, mental: 100, ap: 4 });
   });
 
-  test('카페인: 3머니, AP +2, 피로 +15, 턴당 1회', () => {
+  test('카페인: 3머니, AP +2, 피로 +18, 턴당 1회', () => {
     const s = act(turn1(), { type: 'caffeine' });
-    expect(s).toMatchObject({ money: 27, ap: 8, fatigue: 15 });
+    expect(s).toMatchObject({ money: 27, ap: 8, fatigue: 18 });
     expect(reduce(s, { type: 'caffeine' }).state).toBe(s);
   });
 

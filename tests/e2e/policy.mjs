@@ -13,7 +13,7 @@ export async function buildCore() {
   mkdirSync(CACHE, { recursive: true });
   const entry = resolve(CACHE, 'entry.ts');
   const from = (path) => JSON.stringify(resolve(ROOT, 'src', path));
-  writeFileSync(entry, `export * from ${from('core')}; export { COURSES } from ${from('data/courses')}; export { SHOP } from ${from('data/balance')}; export { METHODS } from ${from('data/methods')}; export { ACTIVITIES } from ${from('data/activities')}; export { LABS, ROUND_NAMES, JOB_ROUNDS } from ${from('data/final')}; export * as names from ${from('game/names')};`);
+  writeFileSync(entry, `export * from ${from('core')}; export { COURSES } from ${from('data/courses')}; export { SHOP } from ${from('data/balance')}; export { METHODS } from ${from('data/methods')}; export { ACTIVITIES } from ${from('data/activities')}; export { BOSSES } from ${from('data/bosses')}; export { LABS, ROUND_NAMES, JOB_ROUNDS } from ${from('data/final')}; export * as names from ${from('game/names')};`);
   await build({
     root: ROOT, configFile: false, publicDir: false, logLevel: 'error',
     build: { outDir: resolve(CACHE, 'core'), minify: false, lib: { entry, formats: ['es'], fileName: () => 'core.js' } },
@@ -26,16 +26,17 @@ export const finished = (s) => s.phase === 'ending';
 
 /** 보스전(D82). 소지품은 첫 턴에 다 쓰고, 전략은 쓸 수 있는 첫 턴에 쓴다. 회피 결과는 루트의 skill로 정한다. */
 export const dodgeResult = (r) => ({ hits: (r.skill ?? [2, 4])[0], shards: (r.skill ?? [2, 4])[1] });
-function fight(s, r, find) {
+function fight(core, s, r, find) {
   if (s.battle.step === 'dodge') return { type: 'dodge', ...dodgeResult(r) };
   if (s.battle.practice && (r.blank || r.mock === false)) return find('skipPractice');
   if (r.blank) return find('battle', (a) => a.command === 'giveUp');
   return find('battleItem')
     ?? (r.plan !== false && s.battle.turn < 3 ? find('battle', (a) => a.command === 'plan') : undefined)
-    ?? find('battle', (a) => a.command === styleOf(s, r)) ?? find('battle', (a) => a.command === 'solve');
+    ?? find('battle', (a) => a.command === styleOf(core, s, r)) ?? find('battle', (a) => a.command === 'solve');
 }
 /** 풀이 방식(D110). 배열이면 턴마다 다르게 */
-const styleOf = (s, r) => (Array.isArray(r.style) ? r.style[s.battle.turn - 1] : r.style) ?? 'solve';
+/** 따로 정하지 않은 루트는 화면의 안내대로 보스에게 잘 먹히는 방식으로 푼다(D127) */
+const styleOf = (core, s, r) => (Array.isArray(r.style) ? r.style[s.battle.turn - 1] : r.style) ?? core.BOSSES[s.battle.boss].favors ?? 'solve';
 
 /** 계절학기를 들어야 하는가: F가 남았거나, 남은 학기마다 15학점으로는 모자랄 때(D108). seasonal false면 듣지 않는다 */
 function needsSeasonal(core, s, r) {
@@ -89,7 +90,7 @@ export function decide(core, s, r, memo) {
     for (const card of plan) if (find('vacation', (a) => a.card === card)) return find('vacation', (a) => a.card === card);
     return find('vacation') ?? find('next'); // 고를 카드가 없으면 넘어간다
   }
-  if (s.battle) return fight(s, r, find);
+  if (s.battle) return fight(core, s, r, find);
   // 최종 전형(M5): 특별 제안은 루트가 바라는 것만 받고, 지원은 정한 곳에 한다
   if (s.phase === 'finalBoss') {
     return find('acceptSpecial', (a) => a.ending === r.special) ?? find('declineSpecial')

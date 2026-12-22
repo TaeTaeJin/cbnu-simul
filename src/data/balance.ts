@@ -28,7 +28,7 @@ export const COST = {
   focusStudy: 2, studyAll: 4, review: 1, devStudy: 2, project: 3, teamProject: 3, clubActivity: 2,
   exercise: 2, work: 2, leisure: 2, rest: 2, offerTeam: 2, offerStudy: 1,
 };
-export const CAFFEINE = { money: 3, ap: 2, fatigue: 15 };
+export const CAFFEINE = { money: 3, ap: 2, fatigue: 18 }; // D125: 마시는 쪽과 안 마시는 쪽의 최고 평점 차이 0.35 이하. 20이면 AI 위임이 모든 목표에서 이긴다
 export const LEISURE_MONEY = 10;
 
 export const WORK: Record<WorkId, { money: number; fatigue: number }> = {
@@ -74,9 +74,11 @@ export const ELECTIVES = { min: 2, max: 4, maxCredits: 21 };
 
 /** 공고 (D25): 학기 시작에 1장, 인맥이 network 이상이거나 동아리원이면 2장 */
 export const POSTINGS = { network: 40 };
+/** 3-1부터 공고의 한 장은 인턴이나 학부연구생이고, 늘 2장이다(D126) */
+export const CAREER_POSTING = { from: 4, job: 'intern', grad: 'researcher' } as const;
 /** 선택 보스의 보상 (03 §4). win은 해커톤만 */
 export const EVENT_REWARD = {
-  pass: 60, project: 10, tag: 8, money: 20, win: 90, winMoney: 50, failExp: 3,
+  pass: 60, project: 10, tag: 8, money: 20, win: 90, winMoney: 50, failExp: 3, readinessFloor: 30,
 };
 /** 무임승차 (D113): 확률 = base - 인연×perBond */
 export const FREE_RIDER = { base: 0.15, perBond: 0.0015, fatigue: 5, growth: 0.8 };
@@ -265,9 +267,15 @@ export const BATTLE = {
 /** 풀이 방식 (D110). 매 턴 고른다. 전략 턴은 '풀이'로 친다. heal은 잃은 HP를 되찾는 양 */
 export const STYLES = {
   solve: { damage: 1, heal: 0, bulletRate: 1, bulletSpeed: 1, hitDamage: 1 },
-  rush: { damage: 1.25, heal: 0, bulletRate: 1.35, bulletSpeed: 1.1, hitDamage: 1.4 },
+  rush: { damage: 1.15, heal: 0, bulletRate: 1.35, bulletSpeed: 1.1, hitDamage: 1.4 },
   check: { damage: 0.75, heal: 8, bulletRate: 0.7, bulletSpeed: 1, hitDamage: 1 },
 };
+/**
+ * 보스와 풀이 방식의 상성 (D127). 전략 턴에는 붙지 않는다.
+ * favored는 잘 먹힐 때의 방식별 피해 배율(STYLES의 damage를 대신한다). 그 보스에서는 늘 가장 센 피해가 된다.
+ * resisted는 안 먹힐 때 곱하는 값. scale은 상성을 따라도 D85의 평균 난이도가 유지되게 모든 피해에 곱한다.
+ */
+export const MATCHUP = { favored: { solve: 1.15, rush: 1.3, check: 1.17 }, resisted: 0.75, scale: 0.92 };
 /** 기세 (D112): 보스 점수와 그 과목 준비도의 차이의 rate를 같은 시험의 다른 과목에 더한다 */
 export const MOMENTUM = { rate: 0.3, max: 5 };
 /** 경험 지표의 상한 (D114). 직무 태그는 100 */

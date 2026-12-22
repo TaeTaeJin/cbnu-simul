@@ -10,6 +10,8 @@ import { SEED } from './routes.mjs';
 import { BATTLE_SUBMENUS, BROWSE, BROWSE_NEXT, NOT_ACTIONS, SUBMENUS, actionKey, buttonPath, matches } from './ui.mjs';
 
 const SAVE = 'cbnu_save';
+/** 키 순서와 상관없이 비교할 수 있는 글. 저장을 되살리면 키 순서가 바뀔 수 있다. */
+const text = (value) => JSON.stringify(value, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 const newest = (dir, pick) => (existsSync(dir) ? readdirSync(dir).filter((n) => pick.test(n)).sort().reverse().map((n) => join(dir, n)) : []);
 
 /** CHROME_PATH, 이미 받아 둔 크로미움 순서. 없으면 playwright-core의 기본 위치를 쓴다. */
@@ -45,7 +47,7 @@ function readScene() {
   list.forEach((c, i) => {
     if (c.type === 'Rectangle' && c.input) {
       const text = list[i + 1];
-      buttons.push({ text: text.text.replace(/^\d\. /, '').replace(/^✓ /, ''), x: c.x + c.width / 2, y: c.y + c.height / 2, on: c.alpha > 0.5 });
+      buttons.push({ text: text.text.replace(/^\d\. /, '').replace(/^(✓ |★)/, ''), x: c.x + c.width / 2, y: c.y + c.height / 2, on: c.alpha > 0.5 });
       // 글자 상자에는 위아래 여백이 있어 조금 넘는 것은 허용한다
       if (text.height > c.height + 4 || text.width > c.width) clipped.push(`버튼 넘침: ${text.text}`);
     } else if (c.type === 'Text') {
@@ -130,6 +132,12 @@ class Player {
         await this.press(label);
         found.push(...(await this.enabledPaths([label])));
         await this.press('돌아가기');
+      } else if (scene === 'ending' && !trail.length && this.view.state.finalRun?.step === 'apply' && this.view.state.career !== 'grad') {
+        await this.press(label); // 취업은 직군을 고른 뒤 규모를 고른다
+        found.push(...(await this.enabledPaths([label])));
+        await this.press('돌아가기');
+      } else if (matches(label, '턴 마치기') && buttonPath(this.core, { type: 'next' }, this.view.state).length === 1) {
+        found.push([...trail, label]); // 과제를 냈으면 확인 없이 바로 넘어간다
       } else if (scene === 'campus' && SUBMENUS.some((m) => matches(label, m)) && trail.length < 2 && !(trail[0] && matches(trail[0], '동아리'))) {
         await this.press(label);
         found.push(...(await this.enabledPaths([...trail, label])));
@@ -162,11 +170,11 @@ async function audit(player, core, state) {
 
 /** 회피가 끝난 화면의 상태를 만드는 [피격, 조각]을 찾는다. 규칙 엔진으로 만들 수 없는 상태면 null. */
 function matchDodge(core, state, shown) {
-  const want = JSON.stringify(shown);
+  const want = text(shown);
   for (let hits = 0; hits < 12; hits++) {
     for (let shards = 0; shards <= 5; shards++) {
       const next = core.reduce(state, { type: 'dodge', hits, shards }).state;
-      if (next !== state && JSON.stringify(next) === want) return { hits, shards, next };
+      if (next !== state && text(next) === want) return { hits, shards, next };
     }
   }
   return null;
@@ -208,7 +216,7 @@ async function playRoute(browser, url, core, id, route, covered) {
   let state = core.newGame(seed);
   const compare = (where) => {
     result.checks += 1;
-    if (JSON.stringify(player.view.state) !== JSON.stringify(state)) throw new Error(`화면과 규칙 엔진의 상태가 다름: ${where}`);
+    if (text(player.view.state) !== text(state)) throw new Error(`화면과 규칙 엔진의 상태가 다름: ${where}`);
   };
   try {
     await page.goto(url);
@@ -268,7 +276,7 @@ async function playRoute(browser, url, core, id, route, covered) {
         const cookie = (await context.cookies()).find((c) => c.name === SAVE);
         const saved = cookie && core.decodeSave(cookie.value);
         result.checks += 1;
-        if (!saved?.ok || JSON.stringify(saved.state) !== JSON.stringify(state)) result.errors.push(`저장이 상태와 다름: ${state.phase}`);
+        if (!saved?.ok || text(saved.state) !== text(state)) result.errors.push(`저장이 상태와 다름: ${state.phase}`);
         if (o.reload && result.actions % 3 === 0 && !finished(state)) {
           await page.reload();
           await player.read();

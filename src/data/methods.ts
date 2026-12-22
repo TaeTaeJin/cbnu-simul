@@ -18,4 +18,9 @@ export const METHODS: Record<MethodId, { name: string; help: string; boss?: true
   checker: { name: '검산 습관', help: '마지막 조각의 검산 피해가 두 배', boss: true, value: 2 },
   deepFocus: { name: '몰입', help: '집중 공부의 준비도 +8', value: 8 },
   sharpSolver: { name: '속독', help: '보스전 풀이 피해 +6%', boss: true, value: 0.06 },
+  // 규칙을 바꾸는 카드(D128)
+  graze: { name: '스치기', help: '탄을 가까이 스치면 정답 조각이 찬다', boss: true, value: 1 },
+  eraser: { name: '지우개', help: '조각을 먹으면 둘레의 탄이 사라진다', boss: true, value: 1 },
+  bigDesk: { name: '넓은 책상', help: '보스전의 회피 칸 +20%', boss: true, value: 1.2 },
+  secondWind: { name: '기사회생', help: '보스전마다 한 번, 멘탈이 0이 될 때 10으로 버틴다', boss: true, value: 10 },
 };

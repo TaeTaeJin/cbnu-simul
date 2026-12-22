@@ -1,4 +1,4 @@
-import type { AbilityId, EventBossId, ExamId, RoundId, SpecialId } from '../core/types';
+import type { AbilityId, EventBossId, ExamId, RoundId, SolveStyle, SpecialId } from '../core/types';
 
 /** 전략: 풀이 피해의 damage배 + 다음 풀이 boost배(족보가 있으면 cheatsheetBoost배) + 과목별 효과. 보스전당 1번 (D63, D82) */
 export const PLAN = { damage: 0.6, boost: 1.5, cheatsheetBoost: 2 };
@@ -49,107 +49,109 @@ export interface Boss {
   damage: number; // 피격 피해
   directions: [1 | 2 | 3, 1 | 2 | 3, 1 | 2 | 3]; // 턴별 방향 단계 (D64)
   special: SpecialId;
+  favors: SolveStyle; // 잘 먹히는 풀이 방식(D127)
+  resists: SolveStyle; // 안 먹히는 풀이 방식
 }
 
 /** 시험 보스(D12, D17)와 선택 보스(D25). 3·4학년은 전공에 따라 갈린다. 뒤에만 추가한다. */
 export const BOSSES: readonly Boss[] = [
   {
     course: 'applied_prog', exam: 'midterm', name: '응용컴퓨터프로그래밍', pattern: 'semicolonRain',
-    patternName: '세미콜론 비', weakness: '빠진 세미콜론', speed: 85, damage: 5, directions: [1, 1, 2], special: 'debug',
+    patternName: '세미콜론 비', weakness: '빠진 세미콜론', speed: 85, damage: 5, directions: [1, 1, 2], special: 'debug', favors: 'solve', resists: 'rush',
   },
   {
     course: 'computer_systems', exam: 'final', name: '컴퓨터시스템개론', pattern: 'bitStream',
-    patternName: '0과 1 스트림', weakness: '2의 보수', speed: 90, damage: 5, directions: [1, 1, 2], special: 'weakness',
+    patternName: '0과 1 스트림', weakness: '2의 보수', speed: 90, damage: 5, directions: [1, 1, 2], special: 'weakness', favors: 'check', resists: 'solve',
   },
   {
     course: 'data_structures', exam: 'midterm', name: '자료구조', pattern: 'stackQueue',
     patternName: '스택 낙하와 큐 행렬', weakness: '넣고 빼는 순서', speed: 100, damage: 6, directions: [1, 2, 2],
-    special: 'trace',
+    special: 'trace', favors: 'rush', resists: 'check',
   },
   {
     course: 'computer_arch', exam: 'final', name: '컴퓨터구조', pattern: 'pipeline',
     patternName: '파이프라인 5열', weakness: '데이터 해저드', speed: 105, damage: 6, directions: [1, 2, 2],
-    special: 'forwarding',
+    special: 'forwarding', favors: 'solve', resists: 'check',
   },
   {
     course: 'algorithms', exam: 'midterm', name: '알고리즘 1페이즈', pattern: 'sortBars',
-    patternName: '정렬 막대', weakness: '최악의 입력', speed: 115, damage: 6, directions: [1, 2, 3], special: 'divide',
+    patternName: '정렬 막대', weakness: '최악의 입력', speed: 115, damage: 6, directions: [1, 2, 3], special: 'divide', favors: 'rush', resists: 'solve',
   },
   {
     course: 'algorithms', exam: 'final', name: '알고리즘 2페이즈', pattern: 'graphSearch',
-    patternName: '그래프 탐색 추적탄', weakness: '방문 표시', speed: 125, damage: 6, directions: [1, 2, 3], special: 'memo',
+    patternName: '그래프 탐색 추적탄', weakness: '방문 표시', speed: 125, damage: 6, directions: [1, 2, 3], special: 'memo', favors: 'check', resists: 'rush',
   },
   {
     course: 'operating_systems', exam: 'midterm', name: '운영체제', pattern: 'deadlockWalls',
-    patternName: '교착 상태 벽', weakness: '순환 대기', speed: 120, damage: 6, directions: [1, 2, 3], special: 'preempt',
+    patternName: '교착 상태 벽', weakness: '순환 대기', speed: 120, damage: 6, directions: [1, 2, 3], special: 'preempt', favors: 'solve', resists: 'rush',
   },
   {
     course: 'artificial_intelligence', exam: 'final', name: '인공지능', pattern: 'searchTree',
-    patternName: '탐색 트리 분기', weakness: '지역 최적해', speed: 125, damage: 6, directions: [1, 2, 3], special: 'prune',
+    patternName: '탐색 트리 분기', weakness: '지역 최적해', speed: 125, damage: 6, directions: [1, 2, 3], special: 'prune', favors: 'check', resists: 'solve',
   },
   {
     course: 'system_analysis', exam: 'final', name: '시스템분석및설계', pattern: 'changingArrows',
-    patternName: '요구사항 변경 화살', weakness: '모호한 요구사항', speed: 120, damage: 6, directions: [1, 2, 3], special: 'ask',
+    patternName: '요구사항 변경 화살', weakness: '모호한 요구사항', speed: 120, damage: 6, directions: [1, 2, 3], special: 'ask', favors: 'rush', resists: 'check',
   },
   {
     course: 'machine_learning', exam: 'midterm', name: '머신러닝 1', pattern: 'gradientWaves',
-    patternName: '경사 하강 파도', weakness: '학습률', speed: 125, damage: 6, directions: [1, 2, 3], special: 'normalize',
+    patternName: '경사 하강 파도', weakness: '학습률', speed: 125, damage: 6, directions: [1, 2, 3], special: 'normalize', favors: 'solve', resists: 'check',
   },
   {
     course: 'software_engineering', exam: 'midterm', name: '소프트웨어공학 1', pattern: 'milestoneWalls',
-    patternName: '마일스톤 벽', weakness: '무리한 일정', speed: 120, damage: 6, directions: [1, 2, 3], special: 'sprint',
+    patternName: '마일스톤 벽', weakness: '무리한 일정', speed: 120, damage: 6, directions: [1, 2, 3], special: 'sprint', favors: 'rush', resists: 'solve',
   },
   {
     course: 'machine_learning', exam: 'final', name: '머신러닝 2', pattern: 'overfitSpiral',
-    patternName: '과적합 나선', weakness: '검증 데이터', speed: 130, damage: 6, directions: [1, 2, 3], special: 'earlyStop',
+    patternName: '과적합 나선', weakness: '검증 데이터', speed: 130, damage: 6, directions: [1, 2, 3], special: 'earlyStop', favors: 'check', resists: 'rush',
   },
   {
     course: 'software_engineering', exam: 'final', name: '소프트웨어공학 2', pattern: 'bugSwarm',
-    patternName: '버그 증식', weakness: '회귀 버그', speed: 130, damage: 6, directions: [1, 2, 3], special: 'refactor',
+    patternName: '버그 증식', weakness: '회귀 버그', speed: 130, damage: 6, directions: [1, 2, 3], special: 'refactor', favors: 'solve', resists: 'rush',
   },
   {
     course: 'capstone_1', exam: 'midterm', name: '캡스톤Ⅰ 중간발표', pattern: 'questionVolley',
-    patternName: '질문 공세', weakness: '준비 안 한 질문', speed: 125, damage: 6, directions: [1, 2, 3], special: 'demo',
+    patternName: '질문 공세', weakness: '준비 안 한 질문', speed: 125, damage: 6, directions: [1, 2, 3], special: 'demo', favors: 'check', resists: 'solve',
   },
   {
     course: 'capstone_1', exam: 'final', name: '캡스톤Ⅰ 최종발표', pattern: 'questionBarrage',
-    patternName: '질문 연타', weakness: '꼬리 질문', speed: 130, damage: 6, directions: [1, 2, 3], special: 'demo',
+    patternName: '질문 연타', weakness: '꼬리 질문', speed: 130, damage: 6, directions: [1, 2, 3], special: 'demo', favors: 'rush', resists: 'check',
   },
   {
     course: 'capstone_2', exam: 'midterm', name: '캡스톤Ⅱ 시연', pattern: 'errorFall',
-    patternName: '화면 오류 낙하', weakness: '시연 직전의 수정', speed: 135, damage: 6, directions: [1, 2, 3], special: 'backup',
+    patternName: '화면 오류 낙하', weakness: '시연 직전의 수정', speed: 135, damage: 6, directions: [1, 2, 3], special: 'backup', favors: 'solve', resists: 'check',
   },
   {
     course: 'capstone_2', exam: 'final', name: '졸업작품전시회', pattern: 'audienceWaves',
-    patternName: '관람객 파도', weakness: '한 줄 설명', speed: 140, damage: 6, directions: [1, 2, 3], special: 'showcase',
+    patternName: '관람객 파도', weakness: '한 줄 설명', speed: 140, damage: 6, directions: [1, 2, 3], special: 'showcase', favors: 'rush', resists: 'solve',
   },
   {
     course: '', exam: 'final', event: 'hackathon', ability: 'ps', name: '해커톤', pattern: 'hackathonRush',
-    patternName: '마감 직전', weakness: '범위 줄이기', speed: 90, damage: 6, directions: [1, 2, 2], special: 'debug',
+    patternName: '마감 직전', weakness: '범위 줄이기', speed: 90, damage: 6, directions: [1, 2, 2], special: 'debug', favors: 'check', resists: 'rush',
   },
   {
     course: '', exam: 'final', event: 'contest', ability: 'cre', name: '공모전', pattern: 'contestBoard',
-    patternName: '심사 게시판', weakness: '한 장 요약', speed: 90, damage: 6, directions: [1, 2, 2], special: 'divide',
+    patternName: '심사 게시판', weakness: '한 장 요약', speed: 90, damage: 6, directions: [1, 2, 2], special: 'divide', favors: 'solve', resists: 'rush',
   },
   {
     course: '', exam: 'final', round: 'coding', ability: 'ps', name: '코딩테스트', pattern: 'codingTest',
-    patternName: '시간 제한', weakness: '예외 입력', speed: 105, damage: 6, directions: [1, 2, 3], special: 'trace',
+    patternName: '시간 제한', weakness: '예외 입력', speed: 105, damage: 6, directions: [1, 2, 3], special: 'trace', favors: 'check', resists: 'solve',
   },
   {
     course: '', exam: 'final', round: 'technical', ability: 'ps', name: '기술면접', pattern: 'technicalInterview',
-    patternName: '꼬리 질문', weakness: '모르는 것을 아는 척', speed: 105, damage: 6, directions: [1, 2, 3], special: 'divide',
+    patternName: '꼬리 질문', weakness: '모르는 것을 아는 척', speed: 105, damage: 6, directions: [1, 2, 3], special: 'divide', favors: 'rush', resists: 'check',
   },
   {
     course: '', exam: 'final', round: 'personality', ability: 'com', name: '인성면접', pattern: 'personalityInterview',
-    patternName: '압박 질문', weakness: '외운 답', speed: 105, damage: 6, directions: [1, 2, 3], special: 'ask',
+    patternName: '압박 질문', weakness: '외운 답', speed: 105, damage: 6, directions: [1, 2, 3], special: 'ask', favors: 'solve', resists: 'check',
   },
   {
     course: '', exam: 'final', round: 'oral', ability: 'log', name: '전공구술', pattern: 'oralExam',
-    patternName: '칠판 앞', weakness: '기초 정의', speed: 105, damage: 6, directions: [1, 2, 3], special: 'weakness',
+    patternName: '칠판 앞', weakness: '기초 정의', speed: 105, damage: 6, directions: [1, 2, 3], special: 'weakness', favors: 'rush', resists: 'solve',
   },
   {
     course: '', exam: 'final', round: 'interview', ability: 'com', name: '면접', pattern: 'labInterview',
-    patternName: '지원 동기', weakness: '논문 한 편', speed: 105, damage: 6, directions: [1, 2, 3], special: 'ask',
+    patternName: '지원 동기', weakness: '논문 한 편', speed: 105, damage: 6, directions: [1, 2, 3], special: 'ask', favors: 'check', resists: 'rush',
   },
 ];
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { BATTLE, SHOP } from '../../src/data/balance';
+import { BATTLE, SHOP, MATCHUP } from '../../src/data/balance';
 import { BOSSES, SPECIALS } from '../../src/data/bosses';
 import { COURSES } from '../../src/data/courses';
 import { availableActions, decodeSave, dodgeSpec, encodeSave, newGame, reduce } from '../../src/core';
@@ -125,7 +125,9 @@ describe('보스전 흐름 (D82, D83)', () => {
       return 100 - act(state, solve).battle!.bossHp;
     };
     const { base, ability, readiness, spread } = BATTLE.damage;
-    const expected = (base + 10 * ability + 50 * readiness) * BATTLE.difficulty[4];
+    const { favors, resists } = BOSSES[midterm().battle!.boss];
+    const matchup = (favors === 'solve' ? MATCHUP.favored.solve : resists === 'solve' ? MATCHUP.resisted : 1) * MATCHUP.scale;
+    const expected = (base + 10 * ability + 50 * readiness) * BATTLE.difficulty[4] * matchup;
     expect(at(10, 50)).toBeGreaterThanOrEqual(expected * (1 - spread) - 0.01);
     expect(at(10, 50)).toBeLessThanOrEqual(expected * (1 + spread) + 0.01);
     expect(at(14, 50)).toBeGreaterThan(at(10, 50));

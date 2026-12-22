@@ -85,7 +85,8 @@ const outlookOf = (margin: number): Outlook => (margin >= 10 ? 'easy' : margin >
 export function jobOutlook(s: GameState, job: JobId, size: CompanySize): Outlook {
   const view: GameState = { ...s, finalRun: { ...s.finalRun!, job, size, lab: null } };
   const doc = jobDocument(view, job, size);
-  return outlookOf(Math.min(doc.score - doc.cut!, ...JOB_ROUNDS.map((r) => estimate(view, r.round) - SIZES[size].pass[r.round])));
+  if (doc.score < doc.cut!) return 'hard'; // 서류는 운이 없어 모자라면 떨어진다
+  return outlookOf(Math.min(...JOB_ROUNDS.map((r) => estimate(view, r.round) - SIZES[size].pass[r.round])));
 }
 
 export function gradOutlook(s: GameState, lab: LabId): Outlook {

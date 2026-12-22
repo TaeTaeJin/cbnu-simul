@@ -49,7 +49,9 @@ const strong: Partial<GameState> = {
 function fight(s: GameState, hits: number, shards = 5) {
   const events: GameEvent[] = [];
   while (s.battle) {
-    const result = reduce(s, s.battle.step === 'command' ? solve : { type: 'dodge', hits, shards });
+    // 화면의 안내를 따라 잘 먹히는 방식을 쓴다(D127)
+    const command: Action = { type: 'battle', command: BOSSES[s.battle.boss].favors };
+    const result = reduce(s, s.battle.step === 'command' ? command : { type: 'dodge', hits, shards });
     events.push(...result.events);
     s = result.state;
   }
@@ -159,9 +161,9 @@ describe('대학원 전형 (D22, D45)', () => {
 
 describe('특별 제안 (D23, D49, D118)', () => {
   test.each<[EndingId, Partial<GameState>, number]>([
-    ['founder', { hackathonWon: true, exp: { ...newGame(1).exp, project: 80 } }, 70],
+    ['founder', { hackathonWon: true, exp: { ...newGame(1).exp, project: 170 } }, 70],
     ['professor', { exp: { ...newGame(1).exp, research: 60 } }, 98],
-    ['clubLegend', { exp: { ...newGame(1).exp, network: 90 }, clubSemesters: 6 }, 70],
+    ['clubLegend', { exp: { ...newGame(1).exp, network: 198 }, clubSemesters: 6 }, 70],
   ])('%s: 받아들이면 그 엔딩, 거절하면 지원', (ending, overrides, score) => {
     const s = graduate(overrides, score);
     expect(specialOffers(s)).toEqual([ending]);
@@ -193,4 +195,12 @@ test('M4 저장(버전 6)의 전형 직전 판이 지원 화면으로 이어진�
   let hash = 0x811c9dc5;
   for (const ch of `cbnu-simul6.${old}`) hash = Math.imul(hash ^ ch.charCodeAt(0), 0x01000193);
   expect(load(`6.${(hash >>> 0).toString(16).padStart(8, '0')}.${old}`)).toEqual(s);
+});
+
+test('서류가 통과선에 모자라면 전망은 어려움이다', () => {
+  const s = graduate(strong);
+  const weak = { ...s, jobTags: { ...s.jobTags, be: 0 }, exp: { ...s.exp, teamwork: 0, project: 100 }, history: passed(62) };
+  const doc = jobDocument(weak, 'be', 'big');
+  expect(doc.score).toBeLessThan(doc.cut!);
+  expect(jobOutlook(weak, 'be', 'big')).toBe('hard');
 });

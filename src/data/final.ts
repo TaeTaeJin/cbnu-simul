@@ -8,9 +8,9 @@ export const SIZES: Record<CompanySize, {
   speed: number; // 탄 속도 px/s
   damage: number; // 피격 피해 (D87 비율)
 }> = {
-  startup: { name: '스타트업', papersCut: 30, pass: { coding: 55, technical: 48, personality: 40 }, speed: 90, damage: 5 },
+  startup: { name: '스타트업', papersCut: 30, pass: { coding: 58, technical: 50, personality: 45 }, speed: 90, damage: 5 },
   mid: { name: '중견기업', papersCut: 50, pass: { coding: 72, technical: 68, personality: 55 }, speed: 105, damage: 6 },
-  big: { name: '대기업', papersCut: 75, pass: { coding: 82, technical: 85, personality: 65 }, speed: 120, damage: 7 },
+  big: { name: '대기업', papersCut: 70, pass: { coding: 76, technical: 80, personality: 60 }, speed: 120, damage: 7 },
 };
 
 /** 서류 = 가중치의 합, 최대 100. 경험은 expScale배(최대 100), AI 활용은 가산 */
@@ -48,9 +48,9 @@ export const ROUND_RECOVER = 20;
 
 /** 특별 제안의 조건 (03 §9, D49) */
 export const SPECIAL_OFFERS = {
-  founder: { project: 70 },
-  professor: { gpa: 3.9, research: 50 }, // D23의 4.3은 실제 플레이로 닿지 않아 낮췄다(3~4학년의 감속, D114)
-  clubLegend: { network: 80, clubSemesters: 6 },
+  founder: { project: 170 }, // D125: 개발 방침의 20~40%
+  professor: { gpa: 3.7, research: 50 }, // D23의 4.3은 실제 플레이로 닿지 않아 낮췄다(3~4학년의 감속, D114)
+  clubLegend: { network: 196, clubSemesters: 6 }, // D125: 인맥 방침의 20~40%
 };
 
 export const ROUND_NAMES: Record<RoundId, string> = {

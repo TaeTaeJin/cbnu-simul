@@ -54,7 +54,7 @@ export type ActivityId = // 대외활동 공고 (D25). 뒤에만 추가한다
 export type MethodId = // 공부법 (D111). 뒤에만 추가한다
   | 'errorNote' | 'questionKing' | 'modelAnswer' | 'strongHeart' | 'caffeineBody' | 'earlyBird' | 'nightOwl'
   | 'summarizer' | 'teamLeader' | 'promptSmith' | 'lastMinute' | 'frugal' | 'walker' | 'checker' | 'deepFocus'
-  | 'sharpSolver';
+  | 'sharpSolver' | 'graze' | 'eraser' | 'bigDesk' | 'secondWind';
 export type EndingId = // D23, D49, D118
   | 'jobStartup' | 'jobMid' | 'jobBig' | 'grad' | 'founder' | 'professor' | 'clubLegend'
   | 'jobFail' | 'gradFail' | 'burnout' | 'deferred';
@@ -118,6 +118,7 @@ export interface Battle {
   earplugs: number; // 귀마개가 남은 적 턴 수
   used: BattleItemId[]; // 이번 보스전에서 쓴 소지품. 끝날 때 없어진다
   practice: boolean; // 1-1 모의시험(D101). 1턴, 피해 없음, 아무것도 남지 않는다
+  revived: boolean; // 기사회생을 썼다(D128)
 }
 
 /** 화면이 탄막을 실행할 조건(D83) */
@@ -136,6 +137,8 @@ export interface DodgeSpec {
   hitDamage: number;
   maxHits: number; // dodge로 보낼 수 있는 최대 피격 수
   maxShards: number;
+  graze?: true; // 탄을 가까이 스치면 정답 조각이 찬다(D128, 화면이 실행)
+  eraser?: true; // 조각을 먹으면 둘레의 탄이 사라진다(D128, 화면이 실행)
 }
 
 export interface CourseProgress {
@@ -254,6 +257,7 @@ export type GameEvent =
   | { type: 'offer'; offer: OfferId }
   | { type: 'attack'; command: SolveStyle | 'plan'; damage: number }
   | { type: 'damaged'; amount: number }
+  | { type: 'revived'; hp: number } // 기사회생(D128)
   | { type: 'battleEnd'; course: number; exam: ExamId; score: number; reason: BattleEndReason } // 저장 시점
   | { type: 'practiceEnd'; score: number; skipped: boolean } // 저장 시점. 성적에는 남지 않는다
   | { type: 'missedAssignment'; course: number }

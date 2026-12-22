@@ -1,4 +1,5 @@
 import { test } from 'vitest';
-import { checkRandom } from './random';
+import { checkRandom, COUNT } from './random';
 
-test('시드 500~749가 엔딩까지 간다', () => checkRandom(500, 250), 180_000); // 혼자 돌면 40초 안팎. 다른 작업과 겹치면 늘어난다
+// 1000판은 FULL=1 npm test
+test('시드 500부터 엔딩까지 간다', () => checkRandom(500, COUNT), 600_000);
