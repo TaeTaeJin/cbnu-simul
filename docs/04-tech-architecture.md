@@ -77,7 +77,7 @@ interface GameState {
   personality: 'extro' | 'intro';
   major: 'ai' | 'sw' | null;               // 2-2 종료 시 (D14)
   career: 'job' | 'grad' | null;           // 4-1 선언 (D4)
-  club: 'algo' | 'webapp' | 'ai' | 'secsys' | null;
+  clubs: { dept: DeptClubId | null; central: CentralClubId | null }; // D58
   clubSemesters: number;                   // 동아리 활동 학기 수 0~8 (D49)
   fatigue: number; mental: number; money: number;
   menhera: boolean; burnoutStreak: number; // D31
@@ -137,16 +137,17 @@ Grades → Vacation → Register (다음 학기)
 ```ts
 // core
 startBattle(state, bossKey): BattleState;          // HP = max(30, mental)
-battleReduce(b, cmd: 'attack'|'act'|'item'|'giveUp'): { b; events };
+battleReduce(b, cmd: 'solve'|'plan'|'item'|'giveUp'): { b; events };
 dodgeSpec(b): DodgeSpec;                           // 이번 적 턴의 탄막 조건
-applyDodge(b, result: { hits: number }): { b; events };
+applyDodge(b, result: { hits: number; shards: number }): { b; events };
 finishBattle(state, b): GameState;                 // 점수 = 깎은 보스 HP %, 잃은 HP의 절반만 멘탈 차감
 
 interface DodgeSpec {
   pattern: string; seed: number;
   boxWidth: number; boxHeight: number;             // 준비도 높을수록 넓음
   bulletSpeed: number;                             // 준비도 높을수록 느림
-  durationMs: number;
+  durationMs: number;                              // 7000 (D63)
+  directions: 1 | 2 | 3;                           // 탄 방향 단계 (D64)
 }
 ```
 
@@ -201,7 +202,20 @@ interface DodgeSpec {
 | jt, ps | 직군 성향, 외향/내향 | rq, cs, it | 재수강, 족보, 아이템 |
 | mj, cr, cb, cn | 전공, 진로, 동아리, 동아리 학기 수 | av, of, ev, fl | 활동, 공고, 본 이벤트, 플래그 |
 
+M2에서 실제로 저장하는 키(`src/core/save.ts`)는 위에서 `mj, cr, bo, rq, it, av, ev, fl`을 뺀 것이다. 이 키들은 해당 기능과 함께 M3~M5에서 버전을 올리며 추가한다. 바뀌거나 더해진 것:
+
+| 키 | 뜻 |
+|---|---|
+| cb | 동아리 `[학부, 중앙]`, 없으면 -1 (D58) |
+| cd, ca | 이번 턴 동아리 활동 여부 `[학부, 중앙]`, 이번 학기 활동 여부 |
+| ad | 이번 턴 과제 완료 |
+| of | 친구의 제안(D59), 없으면 -1. 공고 카드는 M4에서 다른 키를 쓴다 |
+| cu | 수강 `[과목, 준비도, 평소, 과제, 중간, 기말]` |
+
 ### 10.3 크기 측정
+
+아래는 설계 때의 예시 측정이다. M2 코어 테스트의 최악 상태는 `name=value` 2767바이트다.
+
 
 위 키로 만든 예시 상태를 `1.<체크섬>.<base64url>` 형식으로 인코딩해 Node 24에서 쟀다(2026-12-22). 수치는 모두 최댓값(능력치 20, 지표 100, 점수 100)으로 채웠다.
 
