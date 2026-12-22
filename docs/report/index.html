@@ -54,12 +54,12 @@ ol{padding-left:22px;margin:0}li{margin-bottom:10px;max-width:72ch}
 <header><h1>대학생활 로그라이크 설계안</h1><p>1-2 중간고사 직전의 한 턴입니다. AP를 다 쓰거나 원할 때 시험을 시작하세요. 여기서 쌓은 준비도와 멘탈이 그대로 보스전에 들어갑니다.</p></header>
 <div id="game"><div id="left"><canvas id="cv" width="640" height="360" aria-label="게임 화면"></canvas><p id="log" aria-live="polite"></p></div>
 <div id="panel"><div id="stat"></div><div id="acts"></div></div></div>
-<p class="note">탄막은 방향키나 WASD로 피합니다(화면을 끌어도 됩니다). 그림은 코드로 그린 임시 그래픽이고, 수치는 첫 밸런스 가설입니다.</p>
+<p class="note">방향키나 WASD로 연필을 움직여 기호와 빨간 채점을 피하고, 파란 정답 조각을 모으세요(화면을 끌어도 됩니다). 그림은 코드로 그린 임시 그래픽이고, 수치는 첫 밸런스 가설입니다.</p>
 <nav aria-label="목차"><a href="#flow">전체 흐름</a><a href="#choice">선택의 득실</a><a href="#balance">밸런스 결과</a><a href="#screens">화면 구성</a><a href="#tech">기술 구조</a><a href="#plan">개발 순서</a><a href="#check">확인할 것</a></nav>
 </section>
 
 <section id="flow" class="band"><h2>8학기를 지나 취업 또는 대학원으로</h2>
-<p>1-1은 보스 없이 동아리와 인맥을 만드는 학기입니다. 시험 보스전은 1-2부터 학기마다 두 번, 모두 14번입니다.</p>
+<p>1-1은 보스 없이 학부·중앙 동아리에 들고 인맥을 만드는 학기입니다. 시험 보스전은 1-2부터 학기마다 두 번, 모두 14번입니다.</p>
 <div class="scroll"><div class="sem" id="sem"></div></div>
 <figure><div class="scroll wide" id="loop"></div><figcaption>한 학기의 순서. 1-1만 중간 보스 자리에 동아리 박람회가 들어가고, 기말 보스가 없습니다.</figcaption></figure></section>
 
@@ -70,6 +70,8 @@ ol{padding-left:22px;margin:0}li{margin-bottom:10px;max-width:72ch}
 <div><h3>과제에 AI를 얼마나 쓸까</h3><table><thead><tr><th></th><th>직접</th><th>보조</th><th>전적 위임</th></tr></thead><tbody>
 <tr><td>AP</td><td>2</td><td>1</td><td>0</td></tr><tr><td>성장</td><td>100%, 핵심 능력치 +1</td><td>50%</td><td>10~20% 무작위</td></tr><tr><td>AI 활용</td><td>+1</td><td>+3</td><td>+4</td></tr><tr><td>점수를 올리는 것</td><td>준비도</td><td>준비도와 AI 활용</td><td>주로 AI 활용</td></tr></tbody></table>
 <p style="margin-top:12px">적발은 없앴습니다. AI를 쓰지 않아도 공부하면 배경지식으로 AI 활용이 +1씩 오릅니다.</p></div>
+<div><h3>어느 동아리에 들까</h3><table><thead><tr><th>동아리</th><th>인맥</th><th>함께 오르는 것</th></tr></thead><tbody id="clubs"></tbody></table><p style="margin-top:12px">학부 학술과 중앙에서 하나씩, 두 곳까지 가입합니다.</p></div>
+<div><h3>인맥을 어디에 쓸까</h3><p>인맥과 사회성이 높을수록 좋은 동료를 만나고, 친구가 먼저 “같이 하자!”고 제안합니다. 팀 프로젝트와 팀 과목 과제부터 적용하고, 공모전과 해커톤으로 넓힙니다.</p><table><thead><tr><th>팀 프로젝트</th><th>혼자 감당</th><th>좋은 동료</th></tr></thead><tbody><tr><td>멘탈</td><td>-6</td><td>-3</td></tr><tr><td>피로</td><td>+10</td><td>+5</td></tr><tr><td>성장</td><td>100%</td><td>130%</td></tr><tr><td>만날 확률</td><td></td><td>10~70%</td></tr><tr><td>친구가 먼저 제안하면</td><td></td><td>동료 확정, AP 1 절약</td></tr></tbody></table></div>
 <div><h3>한 과목만 팔까, 전부 볼까</h3><p>집중 공부는 2AP로 한 과목 준비도 +25, 나머지 +5입니다. 전 과목 공부는 5AP로 모두 +20입니다. 시작 AP가 5~6이라, 전 과목을 보면 그 턴에는 개발 공부나 프로젝트를 할 수 없습니다.</p></div>
 <div><h3>멘탈이 깨지면</h3><div class="scroll" id="mental"></div></div></div></section>
 
@@ -85,11 +87,9 @@ ol{padding-left:22px;margin:0}li{margin-bottom:10px;max-width:72ch}
 <p style="margin-top:16px">배경은 보내 주신 animated-pixel-backgrounds 스킬(MIT)을 기준으로 삼습니다. 시차 3겹, 그림에 고정된 움직임, 섞이지 않는 픽셀 격자가 핵심입니다. 이 스킬은 배경용이라 캐릭터 그림은 무료(CC0) 에셋으로 시작합니다.</p></section>
 
 <section id="check" class="band"><h2>확인해 주실 것</h2><ol>
-<li><strong>쿠키 저장의 한계.</strong> 말씀대로 쿠키로 설계했습니다. 다만 쿠키도 로컬 스토리지처럼 개발자 도구에서 고칠 수 있습니다. 체크섬으로 단순 수정은 걸러내지만, 완전히 막으려면 서버 저장이 필요합니다. Safari는 이런 쿠키를 7일 뒤 지울 수도 있습니다. 혼자 하는 게임이니 이대로 가는 것을 추천합니다.</li>
-<li><strong>동아리 4종.</strong> 알고리즘, 웹·앱 개발, AI, 보안·시스템으로 두고 이름은 가상으로 짓습니다. 실제 동아리 분위기를 넣고 싶다면 알려 주세요.</li>
-<li><strong>AI 전적 위임의 대가.</strong> 추천: 과제를 맡긴 횟수만큼 최종 코딩테스트와 기술면접에서 “직접 짠 코드를 설명해 보세요” 공격이 세집니다. 적발 없이도 나중에 대가를 치르게 됩니다.</li>
-<li><strong>멘헤라가 생기는 기준.</strong> 추천: “쉬지 않으면 반드시 깨지고, 챙기면 거의 안 깨진다”로 두고 실제 플레이로 조정합니다. 멘탈 20 이하에서 시작해 50 이상이면 풀리고, 그동안 행동 효과가 30% 줄어듭니다.</li>
-<li><strong>보스전 손맛.</strong> 회피 시간(5초), 탄 속도, 6턴 길이가 적당한지 알려 주세요.</li></ol></section>
+<li><strong>새 보스전 디자인.</strong> 하트와 검은 상자 대신 시험지, 연필, 정답 조각으로 바꿨습니다. 분위기가 마음에 드는지, 더 바꿀 것이 있는지 알려 주세요. 게임에는 M3에서 들어갑니다.</li>
+<li><strong>보스전 손맛.</strong> 회피 시간(5초), 탄 속도, 6턴 길이, 정답 조각을 모으는 재미가 적당한지 알려 주세요.</li>
+</ol></section>
 
 <script>{
 const $=i=>document.getElementById(i);
@@ -98,6 +98,7 @@ const SEM=[['1-1','보스 없음','동아리 박람회, 인맥 만들기','free'
 $('sem').innerHTML=SEM.map(s=>`<div class="${s[3]||''}"><strong>${s[0]}</strong><span>${s[1]}</span><span>${s[2]}</span></div>`).join('');
 $('ms').innerHTML=[['M1','뼈대: 새 게임, 1-1 최소 진행, 화면 틀','새 게임부터 1-1 성적까지 마우스와 키보드로 진행된다'],['M2','1~2학년 규칙: 행동, 동아리, 수강신청, 과제, 성적, 쿠키 저장','2-2 성적까지 진행되고(시험은 자동 판정) 새로고침해도 이어진다'],['M3','보스전: 메뉴, 탄막, 1~2학년 보스 6개','1-2부터 2-2까지 보스전 결과가 성적에 반영된다'],['M4','3~4학년: 전공, 진로, 대외활동, 방학, 재수강','두 전공 모두 4-2까지 진행된다'],['M5','최종 보스, 엔딩, 도감, 아트, 배포','모든 엔딩에 도달할 수 있고 GitHub Pages에서 열린다']].map(r=>`<tr>${r.map((c,i)=>`<td>${i?c:`<strong>${c}</strong>`}</td>`).join('')}</tr>`).join('');
 $('sim').innerHTML=[['학업형, 직접 과제','3.6','0%','100%'],['학업형, 전적 위임','3.9','0%','100%'],['프로젝트형, AI 보조','2.0','39%','0%'],['프로젝트형, 전적 위임','1.6','26%','0%'],['균형형, 직접 과제','2.3','9%','51%'],['균형형, 전적 위임','1.9','<strong>88%</strong>','0%']].map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+$('clubs').innerHTML=[['학부 알고리즘','+5','코딩, 문제 해결'],['학부 웹·앱 개발','+5','프로젝트, 창의성'],['학부 AI','+5','연구, 학습 능력'],['학부 보안·시스템','+5','인프라, 집중력'],['중앙 운동','+7','체력, 멘탈'],['중앙 학술','+7','소통, 논리적 사고'],['중앙 취미','+7','멘탈 크게, 창의성']].map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
 const T=(x,y,t,s=14,a='middle',c='currentColor')=>`<text x="${x}" y="${y}" font-size="${s}" text-anchor="${a}" fill="${c}">${t}</text>`;
 const B=(x,y,w,h,t='',o={})=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${o.f||'none'}" stroke="${o.s||'currentColor'}" stroke-width="${o.w||1.5}"/>`+t.split('|').map((l,i,a)=>T(x+w/2,y+h/2+5+(i-(a.length-1)/2)*(o.z||14)*1.35,l,o.z||14,'middle',o.c)).join('');
 const svg=(id,w,h,l,b)=>`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${l}"><defs><marker id="${id}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="currentColor"/></marker></defs>${b}</svg>`;
@@ -115,14 +116,14 @@ const W=[
 ['캐릭터 생성','능력치 3~7과 성향이 무작위로 나옵니다.',B(24,50,170,240,'캐릭터|도트 그림')+T(214,64,'직군 성향: 백엔드 / 내향형',15,'start')+['문제 해결','논리적 사고','학습 능력','소통 능력','사회성','창의성','집중력','체력'].map((n,i)=>T(214,96+i*25,n,14,'start')+B(320,85+i*25,200,12)+`<rect x="320" y="${85+i*25}" width="${[70,60,50,40,30,40,60,50][i]}" height="12" fill="var(--hot)"/>`+T(540,96+i*25,[7,6,5,4,3,4,6,5][i],14)).join('')+B(214,304,150,36,'다시 뽑기')+B(384,304,150,36,'입학하기',hot)],
 ['행동 턴','가장 오래 보는 화면. 배경 캠퍼스가 장소에 따라 바뀝니다.',B(0,0,640,34)+T(12,22,'1-2 행동 턴 1   AP ●●●●○○   멘탈 70   피로 20   30머니',14,'start')+B(12,46,410,200,'살아 움직이는 캠퍼스 배경|캐릭터')+B(434,46,194,200,'과목 준비도|경험 지표 7개|동아리·인맥|족보')+['공부','개발·프로젝트','과제','알바','휴식·여가','카페인'].map((t,i)=>B(12+i*104,260,96,44,t,{z:13,...(i?{}:hot)})).join('')+B(12,314,616,34,'집중 공부: 도서관 / 동아리방    전 과목 공부',{z:13})],
 ['수강신청','2-1부터 전선 2~4개를 고릅니다. 상한은 21학점입니다.',T(16,28,'2-1 수강신청',18,'start')+T(620,28,'15 / 21학점',16,'end')+['자료구조  전필','컴퓨터구조  전필','일반교양  자동'].map((t,i)=>B(16,48+i*52,240,42,t)).join('')+['객체지향 프로그래밍(JAVA)','객체지향 프로그래밍(C++)','선형대수학','창의문제해결과 설계'].map((t,i)=>B(276,48+i*52,348,42,t+(i%2?'':'   ✓'),i%2?{}:{w:3,s:'var(--hot)'})).join('')+B(16,268,440,72,'객체지향 프로그래밍(JAVA)|핵심 능력치, 직무 태그, 난이도',{z:13})+B(472,268,152,72,'신청 완료',hot)],
-['시험 보스전','메뉴로 공격하고, 적 차례에는 상자 안에서 탄을 피합니다.',B(230,14,180,96,'과목 보스')+T(16,30,'남은 턴 4 / 6',14,'start')+T(624,30,'보스 HP 62%',14,'end')+B(200,124,240,140,'',{w:3})+['{','}',';','*','&amp;'].map((t,i)=>T(225+i*46,[160,210,150,240,185][i],t,20)).join('')+`<path d="M312 208h6v-5h6v5h6v9l-9 9l-9 -9z" fill="var(--hot)"/>`+T(320,288,'멘탈 58 / 70',14)+['공격','행동','아이템','포기'].map((t,i)=>B(16+i*156,304,140,40,t,i?{}:hot)).join('')],
+['시험 보스전','책상 위 시험지에서 연필로 피합니다. 파란 정답 조각을 모으면 다음 풀이가 강해집니다.',B(16,40,190,120,'과목 보스')+T(111,186,'보스 HP 62%',14)+T(111,210,'남은 턴 4 / 6',14)+T(111,234,'멘탈 58 / 70',14)+B(230,14,394,276,'')+T(246,36,'답안지',14,'start')+T(608,36,'정답 조각 3 / 5',14,'end')+B(290,70,274,170,'',{w:3})+['{',';','}','&amp;'].map((t,i)=>T(320+i*62,[120,200,110,180][i],t,20)).join('')+`<path d="M400 190l22 -22l8 8l-22 22l-11 3z" fill="var(--hot)"/>`+B(500,130,14,14,'',hot)+B(246,262,362,12,'',hot)+['풀이','전략','소지품','백지 제출'].map((t,i)=>B(16+i*156,304,140,40,t,i?{}:hot)).join('')],
 ['최종 보스 관문','진로에 따라 순서가 다릅니다. 취업은 낮은 규모로 한 번 재도전할 수 있습니다.',T(24,40,'취업: 직군과 회사 규모 선택',16,'start')+['서류','코딩테스트','기술면접','인성면접'].map((t,i)=>B(24+i*150,58,130,64,t,i?hot:{})+(i<3?A('w5',`M${154+i*150} 90H${172+i*150}`):'')).join('')+T(24,186,'대학원: 연구실 분야 선택',16,'start')+['서류 40점','전공구술','면접'].map((t,i)=>B(24+i*150,204,130,64,t,i?hot:{})+(i<2?A('w5',`M${154+i*150} 236H${172+i*150}`):'')).join('')+T(24,320,'색칠한 칸은 보스전, 빈 칸은 쌓아 온 기록으로 판정',14,'start')],
 ['엔딩과 도감','약 10종. 성적표와 대학생활 기록을 함께 보여 줍니다.',B(16,16,370,200,'엔딩 일러스트')+B(16,228,370,112,'엔딩 문구|누적 평점, 대표 경험')+T(402,34,'엔딩 도감 3 / 10',16,'start')+Array.from({length:10},(_,i)=>B(402+(i%2)*114,48+Math.floor(i/2)*59,106,50,i<3?['중견 취업','대학원','취준 1년 더'][i]:'?',i<3?{z:13,w:3,s:'var(--hot)'}:{})).join('')]];
 $('wires').innerHTML=W.map((w,i)=>`<figure style="margin:0"><h3>${w[0]}</h3><div class="scroll">${svg('w'+(i+1),640,360,w[0]+' 와이어프레임',`<rect x="1" y="1" width="638" height="358" fill="none" stroke="currentColor" stroke-width="2"/>`+w[2])}</div><figcaption>${w[1]}</figcaption></figure>`).join('');
 
 /* ---------- 프로토타입 ---------- */
 const cv=$('cv'),g=cv.getContext('2d'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const init=()=>({mode:'act',place:'campus',ap:6,mt:70,ft:20,won:30,ready:32,net:6,ai:5,coding:0,jokbo:false,caf:false,task:0,bad:false,log:'응용컴퓨터프로그래밍 중간고사가 다가온다. 이번 턴 AP는 6.',hp:100,php:70,max:70,turn:6,buff:1,choco:1,known:false});
+const init=()=>({mode:'act',place:'campus',ap:6,mt:70,ft:20,won:30,ready:32,net:6,ai:5,coding:0,jokbo:false,caf:false,task:0,bad:false,log:'응용컴퓨터프로그래밍 중간고사가 다가온다. 이번 턴 AP는 6.',hp:100,php:70,max:70,turn:6,buff:1,focus:0,choco:1,known:false});
 let S=init(),fight=null;
 const cl=(v,a=0,b=100)=>Math.max(a,Math.min(b,Math.round(v))),R=Math.random;
 const eff=()=>(S.ft>=80?.75:S.ft>=60?.85:S.ft>=40?.9:1)*(S.bad?.7:1);
@@ -146,14 +147,14 @@ function ui(){
  $('stat').innerHTML=(f?'':`<div style="grid-column:1/3"><span>1-2 행동 턴 1</span><span>AP ${S.ap} · ${S.won}머니${S.jokbo?' · 족보':''}</span></div>`)+rows.map(r=>`<div class="${/멘탈/.test(r[0])&&r[1]<=20||r[0]=='피로'&&r[1]>=60?'bad':''}"><span>${r[0]}</span><span>${r[1]}</span><i><b style="width:${r[1]/r[2]*100}%"></b></i></div>`).join('');
  $('log').textContent=S.log;const a=$('acts');a.replaceChildren();
  if(S.mode==='act'){ACT.forEach(x=>a.append(btn(`${x[0]}${x[2]?` (${x[2]}AP)`:''}`,x[1],()=>{S.ap-=x[2];x[3]();mood();ui()},S.ap<x[2]||x[4]?.())));a.append(btn('중간고사 시작','',start,false,'go'))}
- else if(S.mode==='menu'){a.append(btn('공격','준비도만큼 피해',()=>hit()),btn(S.buff>1?'디버깅 완료':'행동: 디버깅',S.known?'다음 공격 2.2배 (약점)':'다음 공격 1.8배',()=>{S.buff=S.known?2.2:1.8;S.log='원인을 찾았다. 다음 공격이 강해진다.';dodge()},S.buff>1),btn(`초콜릿 ${S.choco}개`,'멘탈 +15',()=>{S.choco--;S.php=Math.min(S.max,S.php+15);S.log='당이 돈다. 멘탈 +15.';dodge()},!S.choco),btn('포기','F, 재수강',()=>end(true)))}
- else if(S.mode==='dodge')a.append(btn('피하는 중…','방향키 / WASD / 끌기',null,true));
+ else if(S.mode==='menu'){a.append(btn('풀이',S.focus?`정답 조각 ${S.focus}개, 피해 +${S.focus*8}%`:'준비도만큼 피해',()=>hit()),btn(S.buff>1?'디버깅 완료':'전략: 디버깅',S.known?'다음 풀이 2.2배 (약점)':'다음 풀이 1.8배',()=>{S.buff=S.known?2.2:1.8;S.log='원인을 찾았다. 다음 풀이가 강해진다.';dodge()},S.buff>1),btn(`소지품: 초콜릿 ${S.choco}`,'멘탈 +15',()=>{S.choco--;S.php=Math.min(S.max,S.php+15);S.log='당이 돈다. 멘탈 +15.';dodge()},!S.choco),btn('백지 제출','F, 재수강',()=>end(true)))}
+ else if(S.mode==='dodge')a.append(btn('파란 정답 조각을 모으자','방향키 / WASD / 끌기',null,true));
  else a.append(btn('처음부터 다시','',()=>{S=init();ui()},false,'go'));
 }
 function start(){S.known=S.jokbo;S.php=S.max=Math.max(30,S.mt);S.mode='menu';S.log=S.known?'족보 덕분에 출제 의도가 보인다. 준비도 +15, 약점은 디버깅!':'시험지가 펼쳐졌다. 6턴 안에 보스 HP를 깎자.';ui()}
-function hit(){const d=Math.round((7+rdy()*.13)*S.buff*(.9+R()*.2));S.hp=Math.max(0,S.hp-d);S.buff=1;S.log=`답안을 써 내려간다. ${d}의 피해!`;shake=8;S.hp?dodge():end()}
+function hit(){const d=Math.round((6+rdy()*.11)*S.buff*(1+.08*(S.focus||0))*(.9+R()*.2));S.hp=Math.max(0,S.hp-d);S.buff=1;S.log=`답안을 써 내려간다. ${d}의 피해!`;shake=8;S.hp?dodge():end()}
 let shake=0;
-function dodge(){const w=150+rdy()*1.1,h=110+rdy()*.3;fight={t:5,w,h,x:320,y:245,b:[],n:0,inv:0,p:S.known&&S.turn===6?0:Math.floor(R()*3)};if(S.known&&S.turn===6)S.log+=' (족보: 첫 패턴은 위에서 떨어진다)';S.mode='dodge';ui()}
+function dodge(){S.focus=0;const w=150+rdy()*1.1,h=110+rdy()*.3;fight={t:5,w,h,x:440,y:205,a:null,an:.5,b:[],n:0,inv:0,p:S.known&&S.turn===6?0:Math.floor(R()*3)};if(S.known&&S.turn===6)S.log+=' (족보: 첫 패턴은 위에서 떨어진다)';S.mode='dodge';ui()}
 function end(quit){const sc=quit?0:100-S.hp,lost=S.max-S.php;add('mt',-lost/2);mood();S.mode='end';fight=null;S.log=(quit?'백지를 내고 나왔다. F, 다음 해에 재수강한다.':`시험 점수 ${sc}점. ${sc>=85?'교수님이 고개를 끄덕인다.':sc>=55?'무난하게 넘겼다.':'기말에서 만회해야 한다.'}`)+` 멘탈은 ${S.mt}.`+(S.bad?' 다음 턴에는 휴식이 먼저다.':'');ui()}
 /* 입력 */
 const K={},MAP={ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r',ArrowUp:'u',w:'u',ArrowDown:'d',s:'d'};
@@ -184,22 +185,27 @@ function campus(t){const cam=calm?0:Math.sin(t*.12)*20;
 function room(t,club){P(club?'#e9b98a':'#5a3a30',0,0,640,360);if(club){for(let i=0;i<16;i++)P('#dfa976',i*40,0,2,240);P('#7c5138',0,240,640,120);for(let i=0;i<5;i++)P('#6b4430',0,252+i*24,640,2);P('#2d6e6a',60,40,120,80);P('#38857f',64,44,112,72);txt('해커톤 모집!',120,74,'#fff',11,'center');txt('회비 내라',120,96,'#ffe08a',11,'center');P('#8a3b35',400,150,190,70);P('#b04c42',400,130,190,40);P('#c86355',408,160,84,30);P('#c86355',498,160,84,30);P('#5b3326',240,40,110,8);for(let i=0;i<9;i++)P(['#b3213f','#ffd94f','#4a6fa5'][i%3],246+i*11,16+(i%2)*4,8,24-(i%2)*4);P('#5b3326',230,276,220,12);P('#3f2a20',240,288,8,50);P('#3f2a20',432,288,8,50);P('#fff0f2',330,262,50,14);for(let i=0;i<5;i++)P(['#b3213f','#4a6fa5','#ffd94f'][i%3],336+i*9,264,4,4);[[470,'#4a6fa5'],[540,'#7aa05a']].forEach(([x,c],i)=>{const b=Math.sin(t*3+i*2)>0?0:2;P(c,x-12,160+b,26,30);P('#f3c3a2',x-10,140+b,22,20);P('#3f2a20',x-12,134+b,26,10);P('#2f1a24',x-4,148+b,4,4);P('#2f1a24',x+6,148+b,4,4)})}
  else{for(let s=0;s<4;s++){P('#3a231d',s*164+8,16,148,200);for(let r=0;r<4;r++){P('#6f4a3a',s*164+12,58+r*48,140,6);for(let i=0;i<12;i++){const h=24+hs(s*50+r*13+i)*12;P(['#8a3b35','#c98d5a','#4b6b5e','#d9c3a5','#54162a'][Math.floor(hs(i+r*7+s*31)*5)],s*164+16+i*11,58+r*48-h,9,h)}}}P('#4a2f27',0,240,640,120);P('#9a6a4a',150,284,340,14);P('#7a5038',150,298,340,10);P('#3a231d',164,308,10,40);P('#3a231d',466,308,10,40);P('#2b6b52',392,240,44,14);P('#c9a34a',412,254,4,30);const f=.16+.03*Math.sin(t*1.3)+.02*Math.sin(t*3.1);g.fillStyle=`rgba(255,224,138,${f})`;g.beginPath();g.moveTo(392,254);g.lineTo(436,254);g.lineTo(500,284);g.lineTo(300,284);g.fill();P('#fff0f2',320,276,44,8);P('#d9c3a5',342,276,2,8)}
  hero(280,252,t,1);if(club){P('#5b3326',230,276,220,12)}else P('#9a6a4a',150,284,340,14)}
-function boss(t){P('#1c0a12',0,0,640,360);for(let i=0;i<26;i++){const x=i*26,l=hs(i)*360;for(let j=0;j<5;j++)txt(['0','1',';','{','}'][(i+j)%5],x,(l+t*(12+hs(i)*20)+j*70)%380,'#4a1c2e',11)}
- const sx=shake?(shake%4<2?4:-4):0,bx=320+sx,by=20+(calm?0:Math.sin(t*1.6)*4);if(shake>0)shake--;
- P('#7a2440',bx-74,by,148,96);P('#b8536f',bx-74,by,148,6);P('#2c0a16',bx-66,by+12,132,72);const an=S.hp<40;P('#ff5a4e',bx-44,by+28,24,an?8:18);P('#ff5a4e',bx+20,by+28,24,an?8:18);P('#fff0f2',bx-36,by+(an?28:34),8,8);P('#fff0f2',bx+28,by+(an?28:34),8,8);for(let i=0;i<7;i++)P('#ffd94f',bx-35+i*10,by+60+(i%2)*6,8,6);P('#7a2440',bx-20,by+96,40,8);P('#b8536f',bx-50,by+102,100,8);txt('{',bx-108,by+72,'#ff8fa5',44);txt('}',bx+84,by+72,'#ff8fa5',44);
- txt('응용컴퓨터프로그래밍',16,26,'#fff');P('#5c2234',16,34,160,8);P('#ff5a4e',16,34,S.hp*1.6,8);txt(`HP ${S.hp}`,16,56,'#ffc4cf');txt(`남은 턴 ${S.turn}`,624,26,'#fff',11,'right');
- txt(`멘탈 ${S.php} / ${S.max}`,320,346,S.php<=20?'#ff5a4e':'#fff',11,'center')}
+function boss(t){P('#6b7f78',0,0,640,150);P('#7d918a',0,0,640,8);for(let i=0;i<9;i++)P('#62756e',i*80,0,2,150);P('#2f5548',24,14,190,34);P('#c9a77a',20,48,198,6);txt('시험 중. 휴대폰은 가방에',119,35,'#dfeee6',11,'center');
+ P('#a8754c',0,150,640,210);P('#c08a5c',0,150,640,6);for(let i=0;i<8;i++)P('#9b6a44',(i*97)%600,176+i*23,90+i*9%60,2);
+ const sx=shake?(shake%4<2?4:-4):0,bx=118+sx,by=92+(calm?0:Math.sin(t*1.6)*3);if(shake>0)shake--;
+ P('#0003',bx-70,212,148,10);P('#e9e2d0',bx-66,by,132,92);P('#fffaf0',bx-66,by,132,6);P('#b9ae95',bx-66,by+86,132,6);P('#26414f',bx-56,by+12,112,58);const an=S.hp<40;P('#8fe0d0',bx-38,by+(an?34:26),20,an?6:14);P('#8fe0d0',bx+18,by+(an?34:26),20,an?6:14);P('#26414f',bx-30,by+(an?34:30),6,6);P('#26414f',bx+26,by+(an?34:30),6,6);P('#8fe0d0',bx-18,by+54,36,4);if(!an){P('#8fe0d0',bx-42,by+20,24,4);P('#8fe0d0',bx+18,by+20,24,4)}P('#d8404a',bx+46,by+76,8,4);P('#b9ae95',bx-18,by+92,36,12);P('#e9e2d0',bx-40,by+102,80,8);
+ txt('응용컴퓨터프로그래밍',118,240,'#fff8ea',11,'center');P('#5b3a24',38,248,160,10);P('#d8404a',38,248,S.hp*1.6,10);txt(`HP ${S.hp}`,118,274,'#fff8ea',11,'center');txt(`남은 턴 ${S.turn}`,118,300,'#fff8ea',11,'center');txt(`멘탈 ${S.php} / ${S.max}`,118,320,S.php<=20?'#ffd0c8':'#fff8ea',11,'center');
+ P('#0003',256,22,372,330);P('#fffdf3',248,14,372,330);for(let i=0;i<13;i++)P('#dbe6ee',264,76+i*20,340,2);P('#e6a3a3',282,60,2,276);txt('중간고사 답안지',264,38,'#3a2b28',11);P('#3a2b28',264,48,340,2);txt('이름: 새내기',596,38,'#3a2b28',11,'right');
+ for(let i=0;i<5;i++){P('#3a2b28',420+i*16,26,12,12);P(i<(S.focus||0)?'#2f7fd6':'#fffdf3',422+i*16,28,8,8)}}
+function pencil(x,y){x=Math.round(x/2)*2;y=Math.round(y/2)*2;P('#2b2320',x-1,y-1,4,4);P('#f0cfa0',x+2,y-6,6,6);for(let i=0;i<6;i++){P('#f2b632',x+6+i*3,y-12-i*3,8,8);P('#d99a1c',x+10+i*3,y-10-i*3,4,6)}P('#b9b9c0',x+24,y-30,8,8);P('#ef8fa0',x+28,y-36,8,8)}
 function draw(t,dt){if(S.mode==='act'){S.place==='campus'?campus(t):room(t,S.place==='club');return}
- boss(t);if(S.mode==='menu'||S.mode==='end'){const w=360;P('#fff',320-w/2,170,w,110);P('#1c0a12',320-w/2+4,174,w-8,102);txt(S.mode==='menu'?'무엇을 할까?':`중간고사 ${100-S.hp}점`,320,230,'#fff',S.mode==='menu'?11:22,'center');return}
- const f=fight;if(!f)return;const L=320-f.w/2,T0=245-f.h/2,r=6,v=150*dt;
+ boss(t);if(S.mode==='menu'||S.mode==='end'){if(S.mode==='menu')txt('문제를 어떻게 풀까?',440,190,'#3a2b28',22,'center');else{txt(`${100-S.hp}점`,440,205,'#d8404a',44,'center');P('#d8404a',385,218,110,4);P('#d8404a',391,226,98,4)}return}
+ const f=fight;if(!f)return;const L=440-f.w/2,T0=205-f.h/2,r=5,v=150*dt;
  if(K.l)f.x-=v;if(K.r)f.x+=v;if(K.u)f.y-=v;if(K.d)f.y+=v;f.x=Math.max(L+10,Math.min(L+f.w-10,f.x));f.y=Math.max(T0+10,Math.min(T0+f.h-10,f.y));
  f.t-=dt;f.n-=dt;f.inv-=dt;const sp=150-rdy()*.65;
  if(f.n<=0&&f.t>.8){f.n=.24+rdy()*.0012;const c=['{','}',';','*','&'][Math.floor(R()*5)];if(f.p===0)f.b.push({x:L+R()*f.w,y:T0-8,vx:0,vy:sp,c});else if(f.p===1){const s=R()<.5?1:-1;f.b.push({x:s>0?L-8:L+f.w+8,y:T0+R()*f.h,vx:s*sp,vy:0,c})}else{const x=L+R()*f.w,y=T0-8,a=Math.atan2(f.y-y,f.x-x);f.b.push({x,y,vx:Math.cos(a)*sp*.9,vy:Math.sin(a)*sp*.9,c})}}
- P('#fff',L-4,T0-4,f.w+8,f.h+8);P('#1c0a12',L,T0,f.w,f.h);g.save();g.beginPath();g.rect(L,T0,f.w,f.h);g.clip();
- f.b=f.b.filter(b=>{b.x+=b.vx*dt;b.y+=b.vy*dt;txt(b.c,b.x,b.y+7,'#fff',22,'center');if(f.inv<=0&&Math.hypot(b.x-f.x,b.y-f.y)<r+6){S.php=Math.max(0,S.php-8);f.inv=.8;return false}return b.x>L-20&&b.x<L+f.w+20&&b.y<T0+f.h+20&&b.y>T0-20});
- if(f.inv<=0||Math.floor(f.inv*12)%2){P('#ff5a4e',f.x-7,f.y-6,6,6);P('#ff5a4e',f.x+1,f.y-6,6,6);P('#ff5a4e',f.x-7,f.y-2,14,4);P('#ff5a4e',f.x-5,f.y+2,10,2);P('#ff5a4e',f.x-3,f.y+4,6,2)}g.restore();
- P('#5c2234',L,T0+f.h+8,f.w,4);P('#ffd94f',L,T0+f.h+8,f.w*Math.max(0,f.t)/5,4);
- if(!S.php){S.log='';end();S.log='멘탈이 바닥나 시험을 멈췄다. '+S.log;ui()}else if(f.t<=0){fight=null;S.turn--;if(S.turn<=0)end();else{S.mode='menu';S.log='버텨냈다. 다음 문제로 넘어간다.';ui()}}}
+ P('#fff8d6',L,T0,f.w,f.h);for(let i=0;i<f.w;i+=12){P('#3a2b28',L+i,T0-2,8,2);P('#3a2b28',L+i,T0+f.h,8,2)}for(let i=0;i<f.h;i+=12){P('#3a2b28',L-2,T0+i,2,8);P('#3a2b28',L+f.w,T0+i,2,8)}g.save();g.beginPath();g.rect(L,T0,f.w,f.h);g.clip();
+ f.an-=dt;if(!f.a&&f.an<=0&&f.t>.6&&S.focus<5)f.a={x:L+16+R()*(f.w-32),y:T0+16+R()*(f.h-32)};
+ if(f.a){const u=Math.sin(t*6)>0?2:0;P('#2f7fd6',f.a.x-6-u,f.a.y-6-u,12+u*2,12+u*2);P('#bfe0ff',f.a.x-2,f.a.y-2,4,4);if(Math.hypot(f.a.x-f.x,f.a.y-f.y)<13){f.a=null;f.an=.7;S.focus++}}
+ f.b=f.b.filter(b=>{b.x+=b.vx*dt;b.y+=b.vy*dt;const red=b.c==='*';if(red){for(let i=-3;i<4;i++){P('#d8404a',b.x+i*2,b.y+i*2,4,4);P('#d8404a',b.x+i*2,b.y-i*2,4,4)}}else txt(b.c,b.x,b.y+7,'#3a2b28',22,'center');if(f.inv<=0&&Math.hypot(b.x-f.x,b.y-f.y)<r+6){S.php=Math.max(0,S.php-8);f.inv=.8;return false}return b.x>L-20&&b.x<L+f.w+20&&b.y<T0+f.h+20&&b.y>T0-20});g.restore();
+ if(f.inv<=0||Math.floor(f.inv*12)%2)pencil(f.x,f.y);
+ P('#e3d9bd',264,322,340,6);P('#d8404a',264,322,340*Math.max(0,f.t)/5,6);
+ if(!S.php){S.log='';end();S.log='멘탈이 바닥나 시험을 멈췄다. '+S.log;ui()}else if(f.t<=0){fight=null;S.turn--;if(S.turn<=0)end();else{S.mode='menu';S.log=S.focus?`정답 조각 ${S.focus}개를 모았다. 다음 풀이가 강해진다.`:'버텨냈지만 정답 조각은 놓쳤다.';ui()}}}
 let t0=performance.now(),vis=true;new IntersectionObserver(e=>vis=e[0].isIntersecting).observe(cv);
 const loop=n=>{const dt=Math.min(.04,(n-t0)/1000);t0=n;if(vis)draw(n/1000,dt);requestAnimationFrame(loop)};
 const boot=d=>{if(d?.S){S=d.S;if(S.mode==='dodge')S.mode='menu'}ui();requestAnimationFrame(loop)};

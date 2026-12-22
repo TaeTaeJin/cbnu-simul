@@ -11,12 +11,12 @@
 - git init, grill-me·grilling 스킬 설치(`.claude/skills/`, 출처 mattpocock/skills)
 - 원본 기획서 보관: `00-original-spec-v0.2.md` (6.5절까지만 있음)
 - 사전 조사 완료: `research/cbnu-curriculum.md`, `research/final-boss-reference.md`
-- grill-me 라운드 1~4 완료 → `decisions.md` D1~D54 (충돌 시 라운드 4 우선)
+- grill-me 라운드 1~4 완료 → `decisions.md` D1~D59 (충돌 시 라운드 4 우선)
 
 ## 다음 할 일
 1. 문서 초안 01~05 완료, 리뷰·2차 시뮬레이션 반영(D41~D50). 보고 페이지 원본은 `report/index.html`
 2. **M1 완료(2026-12-22).** 새 게임 → 1-1 → 성적까지 키보드·마우스로 진행된다. 실행: `npm ci && npm run dev`. 리뷰 9건(코어 1, 화면 8) 수정 후 `main`에 push
-3. 사용자 답변 대기: D54의 잠정 항목 4개, 루트 `CLAUDE.md` 생성 허락, M2 시작 여부. M2에서 함께 할 것: 과제 대상 과목을 코어가 export, 생활비 먼저 내기(D56), 동아리 선택 화면에 효과 설명
+3. **진행 중: M2**(2026-12-22 사용자 승인). 새 결정은 D57~D59(보스전 디자인, 동아리 두 갈래, 인맥의 쓸모). 7b = M2-1~M2-4, e3 = M2-5~M2-6. M3 시작 전에 보스전 새 디자인을 사용자에게 확인
 4. 러브콜·번아웃 엔딩 0%, 동아리의 전설 0~2%는 M5 밸런스에서 조건 조정. private 저장소의 GitHub Pages는 요금제에 따라 막힐 수 있어 M5 전에 확인
 
 ## 계획 원본
