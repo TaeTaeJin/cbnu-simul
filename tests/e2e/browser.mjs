@@ -13,17 +13,17 @@ const SAVE = 'cbnu_save';
 const newest = (dir, pick) => (existsSync(dir) ? readdirSync(dir).filter((n) => pick.test(n)).sort().reverse().map((n) => join(dir, n)) : []);
 
 /** CHROME_PATH, 이미 받아 둔 크로미움 순서. 없으면 playwright-core의 기본 위치를 쓴다. */
-function findBrowser() {
+export function findBrowser() {
   const cached = newest(join(homedir(), '.cache/ms-playwright'), /^chromium_headless_shell/)
     .map((dir) => join(dir, 'chrome-headless-shell-linux64/chrome-headless-shell'));
   return [process.env.CHROME_PATH, ...cached].find((path) => path && existsSync(path));
 }
 
 /** 점검용으로 빌드해 정적 서버로 띄운다. */
-async function serve() {
+export async function serve() {
   const dir = resolve(CACHE, 'app');
   await build({ root: ROOT, mode: 'e2e', logLevel: 'error', build: { outDir: dir, emptyOutDir: true } });
-  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
   const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname.replace(/^\/cbnu-simul\//, '/');
     const file = join(dir, path === '/' ? 'index.html' : path);

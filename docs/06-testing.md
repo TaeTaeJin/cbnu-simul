@@ -91,6 +91,19 @@ npm run e2e -- --no-browser      # 루트 기준값과 정답지 검사만
 
 실패한 판의 마지막 화면은 `node_modules/.cache/e2e/shots/`에 남는다.
 
+### 페르소나 플레이 (사람처럼 화면을 보고 누르기)
+
+규칙 점검이 아니라 "처음 하는 사람이 이해하고 재미있어하는가"를 본다. 페르소나를 맡은 쪽은 코드와 문서를 읽지 않고 이 도구의 화면만 본다.
+
+```bash
+node tests/e2e/persona.mjs serve              # 한 번만 켠다. 게임을 고치면 다시 켠다
+node tests/e2e/persona.mjs minji 1 Enter      # 키를 차례로 누르고 화면을 찍는다. 이름마다 저장이 따로다
+node tests/e2e/persona.mjs minji hover=320,250 click=100,300 wait=1000 reload
+node tests/e2e/persona.mjs minji skill=4,1    # 앞으로 회피 결과(피격, 조각). skill=real이면 실제 탄막을 돌리며 도중 화면도 찍는다
+```
+
+좌표는 640×360 기준이다. 탄막은 실시간이라 화면을 한 장씩 보는 쪽은 직접 피할 수 없다. 실력에 맞는 결과를 정해 두고, 손맛과 난이도는 사람이 본다.
+
 ### 준비
 
 `npm ci`로 `playwright-core`(1.62.1 고정, 사용자 승인 2026-12-22)가 설치된다. 크로미움은 따로 받는다.
