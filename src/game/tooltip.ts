@@ -2,20 +2,27 @@
 import type Phaser from 'phaser';
 import { label } from './menu';
 
-const NAME = 'tooltip';
+export const TOOLTIP = 'tooltip'; // 설명 상자를 이루는 객체의 이름
 
 /** 설명 상자. 한 장면에 하나만 보인다. bottom은 상자 아랫변이라 그 아래의 버튼을 가리지 않는다. */
-export function tooltip(scene: Phaser.Scene, bottom: number): { show: (text: string) => void; hide: () => void } {
-  const hide = () => scene.children.list.filter((o) => o.name === NAME).forEach((o) => o.destroy());
+export interface TipArea {
+  x: number; // 상자의 가운데
+  width: number; // 글을 접는 너비
+}
+
+export function tooltip(
+  scene: Phaser.Scene, bottom: number, area: TipArea = { x: 320, width: 608 },
+): { show: (text: string) => void; hide: () => void } {
+  const hide = () => scene.children.list.filter((o) => o.name === TOOLTIP).forEach((o) => o.destroy());
   const show = (text: string) => {
     hide();
-    const words = label(scene, 0, 0, text, '#32101c', 12, 608).setDepth(11).setName(NAME);
+    const words = label(scene, 0, 0, text, '#32101c', 12, area.width).setDepth(11).setName(TOOLTIP);
     const w = words.width + 16;
     const h = words.height + 8;
-    const x = Math.round(320 - w / 2);
+    const x = Math.round(area.x - w / 2);
     words.setPosition(x + 8, bottom - h + 4);
     const box = scene.add.rectangle(x, bottom - h, w, h, 0xfff0f2).setOrigin(0).setDepth(10).setStrokeStyle(2, 0xffd94f);
-    box.setName(NAME);
+    box.setName(TOOLTIP);
   };
   return { show, hide };
 }

@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { effectsOn } from './effects';
 import { drawScenery, drawWipe } from './rooms';
 import { HEIGHT, WIDTH } from './scale';
 import type { Scenery } from './scenery';
@@ -7,7 +8,8 @@ const WIPE_MS = 450;
 let shown: Scenery = 'campus';
 let changedAt = -WIPE_MS;
 
-export const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** OS의 "움직임 줄이기". 화면 전환에만 쓴다(D97). */
+const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** 움직이는 배경을 장면에 깐다. 장소가 바뀌면 짧은 픽셀 전환을 넣는다. down은 캐릭터의 멘헤라 표시. */
 export function addCampus(scene: Phaser.Scene, down = false, heroX = 300, heroY = 264, place: Scenery = 'campus'): void {
@@ -18,7 +20,7 @@ export function addCampus(scene: Phaser.Scene, down = false, heroX = 300, heroY 
   scene.add.image(0, 0, key).setOrigin(0);
   if (place !== shown) {
     shown = place;
-    changedAt = reducedMotion() ? -WIPE_MS : scene.game.loop.time;
+    changedAt = reducedMotion() || !effectsOn() ? -WIPE_MS : scene.game.loop.time;
   }
   const draw = (time: number) => {
     drawScenery(texture.context, time / 1000, place, down, heroX, heroY);

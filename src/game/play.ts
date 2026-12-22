@@ -1,9 +1,11 @@
 import type Phaser from 'phaser';
 import { reduce } from '../core';
 import type { Action, GameEvent, GameState } from '../core/types';
-import { BUDDY } from '../data/balance';
+import { BUDDY, SHOP } from '../data/balance';
 import { COURSES } from '../data/courses';
-import { setHeroGender } from './art';
+import { setFace, setHeroGender, setSeason } from './art';
+import { clipOf, faceOf, reactionOf, seasonOf, type Clip } from './look';
+import { VACATION_NAME } from './names';
 import { route } from './route';
 import { sceneryOf, type Scenery } from './scenery';
 import { saveGame, showSaveStatus } from './store';
@@ -17,11 +19,20 @@ export interface SceneData {
   place?: Scenery; // 마지막 행동의 배경. 없으면 캠퍼스
   pops?: Change[]; // 떠오를 수치. 행동 직후에만
   tutorial?: boolean; // 도움말에서 안내를 다시 열 때
+  clip?: Clip; // 방금 한 행동의 짧은 동작(D97)
+  from?: { mental: number; fatigue: number }; // 막대가 이 값에서 차오른다
+}
+
+/** 캐릭터와 계절 그림을 상태에 맞춘다. */
+export function dress(state: GameState): void {
+  setHeroGender(state.gender);
+  setSeason(seasonOf(state.semester, state.phase));
+  setFace(faceOf(state));
 }
 
 export function show(scene: Phaser.Scene, state: GameState, extra: Omit<SceneData, 'state'> = {}): void {
-  setHeroGender(state.gender);
-  scene.scene.start(route(state.phase), { message: undefined, banner: undefined, sub: undefined, place: undefined, pops: undefined, tutorial: undefined, ...extra, state });
+  dress(state);
+  scene.scene.start(route(state.phase, state.battle !== null), { message: undefined, banner: undefined, sub: undefined, place: undefined, pops: undefined, tutorial: undefined, clip: undefined, from: undefined, ...extra, state });
 }
 
 export function banner(events: GameEvent[]): string | undefined {
@@ -29,24 +40,38 @@ export function banner(events: GameEvent[]): string | undefined {
     if (e.type === 'buddy') {
       return [`★ 좋은 동료를 만났다! 부담 ${Math.round((1 - BUDDY.costRate) * 100)}% 감소, 성장 +${Math.round((BUDDY.growthRate - 1) * 100)}%`];
     }
+    if (e.type === 'award') {
+      return [`★ ${VACATION_NAME[e.card]} 성과! ${[e.money ? `머니+${e.money}` : '', e.soc ? `사회성+${e.soc}` : ''].filter(Boolean).join(' ')}`];
+    }
     if (e.type === 'missedAssignment') return [`${COURSES[e.course].name} 과제를 내지 않아 0점`];
     return e.type === 'cheatsheet' ? [`★ 족보 획득: ${COURSES[e.course].name}`] : [];
   });
   return lines.join('\n') || undefined;
 }
 
+/** 행동을 코어에 보내고, 저장할 때면 저장한다. 보스전 도중에는 저장하지 않는다(D83). */
+export function take(state: GameState, action: Action): ReturnType<typeof reduce> {
+  const result = reduce(state, action);
+  if (result.events.some((e) => e.type === 'phase' || e.type === 'battleEnd')) showSaveStatus(saveGame(result.state));
+  return result;
+}
+
 export function act(scene: Phaser.Scene, state: GameState, action: Action): void {
-  const { state: next, events } = reduce(state, action);
-  if (events.some((e) => e.type === 'phase')) showSaveStatus(saveGame(next));
+  const { state: next, events } = take(state, action);
   const studied = action.type === 'acceptOffer' && 'course' in action;
   const diff = changes(state, next);
+  if (action.type === 'buy') diff.push({ text: `${SHOP[action.item].name} 구입`, good: true });
   show(scene, next, {
     message: (studied ? `${COURSES[action.course].name} 그룹 스터디를 함께 했다. ` : '') + diff.map((c) => c.text).join(' · '),
     pops: diff,
     banner: banner(events),
     // 동아리를 바꾸는 중에는 목록에 머문다
     sub: action.type === 'joinClub' || action.type === 'leaveClub' ? 'browse'
+      : action.type === 'buy' ? 'shop'
       : events.some((e) => e.type === 'offer') ? 'offer' : undefined,
     place: sceneryOf(action),
+    clip: clipOf(action),
+    from: { mental: state.mental, fatigue: state.fatigue },
   });
+  setFace(reactionOf(action, events, next)); // 장면은 다음 프레임에 그려진다
 }

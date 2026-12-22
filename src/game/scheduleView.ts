@@ -1,5 +1,6 @@
 // 왼쪽 위 학기 표시에서 여는 전체 일정표(D75). 마우스를 올리거나 누르거나 Tab.
 import type Phaser from 'phaser';
+import { POINT } from './cursor';
 import type { GameState } from '../core/types';
 import { covered, label } from './menu';
 import { schedule } from './schedule';
@@ -42,7 +43,7 @@ export function scheduleOverlay(scene: Phaser.Scene, state: GameState): void {
     pinned = true;
   };
 
-  const zone = scene.add.zone(0, 0, 200, 30).setOrigin(0).setInteractive({ useHandCursor: true });
+  const zone = scene.add.zone(0, 0, 200, 30).setOrigin(0).setInteractive({ cursor: POINT });
   zone.on('pointerover', open);
   zone.on('pointerout', () => leave());
   zone.on('pointerdown', toggle);

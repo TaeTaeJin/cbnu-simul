@@ -1,18 +1,23 @@
 import Phaser from 'phaser';
+import { PENCIL } from './game/cursor';
+import { spark } from './game/fx';
 import { FONT } from './game/menu';
-import { HEIGHT, WIDTH, integerZoom } from './game/scale';
+import { HEIGHT, WIDTH, screenZoom } from './game/scale';
+import { Battle } from './game/scenes/battle';
 import { Campus } from './game/scenes/campus';
 import { ClubFair } from './game/scenes/clubFair';
 import { Create } from './game/scenes/create';
 import { Exam } from './game/scenes/exam';
 import { Grades } from './game/scenes/grades';
 import { Intro } from './game/scenes/intro';
+import { Records } from './game/scenes/records';
 import { Register } from './game/scenes/register';
 import { Title } from './game/scenes/title';
 import { Tutorial } from './game/scenes/tutorial';
 import { Vacation } from './game/scenes/vacation';
+import { toggleFullscreen } from './platform/fullscreen';
 
-const zoom = () => integerZoom(window.innerWidth, window.innerHeight, window.devicePixelRatio);
+const zoom = () => screenZoom(window.innerWidth, window.innerHeight, window.devicePixelRatio);
 
 async function main(): Promise<void> {
   // Phaser 텍스트는 그릴 때의 글꼴을 쓰므로 폰트를 먼저 읽는다.
@@ -29,10 +34,20 @@ async function main(): Promise<void> {
     pixelArt: true,
     roundPixels: true,
     scale: { mode: Phaser.Scale.NONE, zoom: zoom() },
-    scene: [Title, Create, ClubFair, Register, Campus, Exam, Grades, Vacation, Intro, Tutorial], // 겹쳐 띄우는 Tutorial은 campus 뒤에 둔다
+    scene: [Title, Create, ClubFair, Register, Campus, Exam, Grades, Vacation, Intro, Battle, Tutorial, Records], // 겹쳐 띄우는 장면은 뒤에 둔다
   });
   // E2E 점검용(docs/06). 배포 빌드에서는 이 줄이 사라진다.
   if (import.meta.env.MODE === 'e2e') Object.assign(window, { __g: game });
+  // 연필 포인터. Phaser가 버튼에서 벗어날 때 되돌리는 기본값도 연필이다
+  game.events.once('ready', () => {
+    game.input.defaultCursor = PENCIL;
+    game.canvas.style.cursor = PENCIL;
+  });
+  window.addEventListener('pointerdown', (e) => spark(e.clientX, e.clientY));
+  // code는 한글 입력 상태에서도 같다
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFullscreen();
+  });
   // dpr만 바뀌면 resize 이벤트가 오지 않으므로 매 프레임 비교한다.
   game.events.on('step', () => {
     const next = zoom();

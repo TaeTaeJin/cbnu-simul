@@ -1,0 +1,369 @@
+import Phaser from 'phaser';
+import { availableActions, dodgeSpec, reduce } from '../../core';
+import type { Action, Battle as Fight, GameState } from '../../core/types';
+import { BATTLE, SHOP } from '../../data/balance';
+import { BOSSES, PLAN, SPECIALS } from '../../data/bosses';
+import { COURSES } from '../../data/courses';
+import { ARENA, PAPER, drawBoss, drawDodge, drawPaper, drawRoom, type Mood } from '../battle/art';
+import { createDodge, step, DT, type Dodge, type Vec } from '../battle/engine';
+import { BOSS_GUIDE } from '../battle/guide';
+import { px, setFace } from '../art';
+import { effectsOn } from '../effects';
+import { ITEM_HELP } from '../help';
+import { label, menu, panel, type MenuItem } from '../menu';
+import { semesterName } from '../names';
+import { banner, show, take, type SceneData } from '../play';
+import { HEIGHT, WIDTH } from '../scale';
+import { battleGuideSeen, markBattleGuideSeen } from '../tutorialSeen';
+
+export interface BattleResult {
+  score: number;
+  reason: 'cleared' | 'turns' | 'down' | 'blank';
+  mental: number; // 보스전 전 멘탈
+  boss: number;
+  exam: 'midterm' | 'final';
+  checked: number; // 마지막 조각(검산)이 깎은 HP
+}
+export interface BattleData extends SceneData {
+  mood?: Mood;
+  strike?: number; // 방금 들어간 피해. 획을 긋고 보스가 움찔한다(D97)
+  result?: BattleResult;
+}
+
+const REASON = {
+  cleared: '문제를 모두 풀었다!',
+  turns: '시험 시간이 끝났다.',
+  down: '멘탈이 바닥나 답안을 멈췄다.',
+  blank: '백지를 냈다. 이 과목은 F, 다음에 재수강한다.',
+};
+const KEYS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
+  KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1],
+};
+const READY = 1.2; // 회피 전에 손을 옮길 시간
+const RESUME = 3; // 가려졌다 돌아오면 세는 초
+const PAPER_TIP = { x: ARENA.x, width: PAPER.w - 32 }; // 설명 상자는 시험지 안에
+
+/** 조각 상한까지의 예상 피해. 규칙을 다시 적지 않으려고 난수만 바꿔 reduce를 여러 번 돌려 평균한다. */
+function estimate(state: GameState, command: 'solve' | 'plan'): number {
+  let sum = 0;
+  for (let i = 1; i <= 16; i++) {
+    const trial = { ...state, battle: { ...state.battle!, rng: Math.imul(i, 0x9e3779b9) >>> 0 } };
+    const hit = reduce(trial, { type: 'battle', command }).events.find((e) => e.type === 'attack');
+    sum += hit?.damage ?? 0;
+  }
+  return Math.round(sum / 16);
+}
+
+export class Battle extends Phaser.Scene {
+  private view!: BattleData;
+  private canvas!: Phaser.Textures.CanvasTexture;
+  private dodge: Dodge | null = null;
+  private mental!: Phaser.GameObjects.Text;
+  private notice!: Phaser.GameObjects.Text;
+  private readonly held = new Set<string>();
+  private wait = 0; // 시작·재개까지 남은 초
+  private counting = false; // 재개 중이면 숫자를 센다
+  private paused = false;
+  private carry = 0;
+  private strikeAt = -Infinity;
+  private sent = false;
+
+  constructor() {
+    super('battle');
+  }
+
+  create(data: BattleData): void {
+    const { state, sub = '' } = data;
+    this.view = data;
+    this.dodge = null;
+    this.held.clear();
+    this.paused = this.counting = this.sent = false;
+    this.carry = 0;
+    this.strikeAt = data.strike !== undefined && effectsOn() ? this.game.loop.time : -Infinity;
+    if (!state.battle && sub !== 'result') return show(this, state);
+
+    const key = 'battle';
+    this.canvas = this.textures.exists(key)
+      ? (this.textures.get(key) as Phaser.Textures.CanvasTexture)
+      : this.textures.createCanvas(key, WIDTH, HEIGHT)!;
+    this.add.image(0, 0, key).setOrigin(0);
+
+    if (sub === 'result') this.result(data.result!);
+    else this.fight(state.battle!, sub);
+    this.paint(this.game.loop.time);
+  }
+
+  private fight(b: Fight, sub: string): void {
+    const { state, message } = this.view;
+    const boss = BOSSES[b.boss];
+    const ink = '#3a2b28';
+    this.status(b, b.hp);
+    label(this, 264, 13, `${semesterName(state.semester)} ${b.exam === 'midterm' ? '중간' : '기말'}고사 답안지`, ink);
+    label(this, 514, 13, '정답 조각', ink).setOrigin(1, 0);
+
+    if (b.step === 'dodge') {
+      this.startDodge();
+      return;
+    }
+
+    if (sub === 'guide' || (!sub && !battleGuideSeen() && b.turn === 1 && b.bossHp === BATTLE.bossHp)) {
+      panel(this, 254, 56, 360, 226).setFillStyle(0x2c0a16, 1);
+      label(this, 434, 76, '보스전 안내', '#ffd94f', 16).setOrigin(0.5);
+      label(this, 266, 94, BOSS_GUIDE.join('\n'), '#fff0f2', 12, 338).setLineSpacing(5);
+      menu(this, [{ text: '알겠어요', help: '안내는 도움말에서 다시 볼 수 있습니다.', run: () => {
+        markBattleGuideSeen();
+        this.open('');
+      } }], 364, 296, 140, 28, 1, false, 292, PAPER_TIP);
+      return;
+    }
+
+    label(this, 434, 76, sub === 'giveUp' ? '정말 백지를 낼까요?' : sub === 'items' ? '무엇을 꺼낼까?' : '문제를 어떻게 풀까?', ink, 22).setOrigin(0.5);
+    label(this, 264, 100, message ?? '', '#a8233f', 12, 340);
+    if (!sub && b.turn === BATTLE.turns) {
+      label(this, 434, 176, `마지막 회피: 조각 하나가 곧 점수 (보스 HP -${BATTLE.shard.check})`, '#2f7fd6').setOrigin(0.5);
+    }
+    if (sub === 'giveUp') label(this, 434, 160, `${boss.name} 시험 0점, 이 과목은 F입니다.`, ink).setOrigin(0.5);
+
+    const actions = availableActions(state);
+    const items = actions.flatMap((a) => (a.type === 'battleItem' ? [a.item] : []));
+    let buttons: MenuItem[];
+    if (sub === 'items') {
+      buttons = [
+        ...items.map((item) => ({ text: SHOP[item].name, help: ITEM_HELP[item], run: () => this.command({ type: 'battleItem', item }) })),
+        { text: '돌아가기', help: '커맨드로 돌아갑니다. (Esc)', run: () => this.open('') },
+      ];
+    } else if (sub === 'giveUp') {
+      buttons = [
+        { text: '백지 제출 확정', help: '되돌릴 수 없습니다.', run: () => this.command({ type: 'battle', command: 'giveUp' }) },
+        { text: '돌아가기', help: '계속 풉니다. (Esc)', run: () => this.open('') },
+      ];
+    } else {
+      const special = SPECIALS[boss.special];
+      const canPlan = actions.some((a) => a.type === 'battle' && a.command === 'plan');
+      const solve = estimate(state, 'solve');
+      const bonus = [
+        b.shards ? `조각 +${Math.round(b.shards * BATTLE.shard.bonus * 100)}%` : '',
+        b.boost > 1 ? `강화 ${b.boost}배` : '',
+      ].filter(Boolean).join(' · ');
+      // 전략 뒤의 배율은 코어에 물어본다
+      const boost = canPlan ? reduce(state, { type: 'battle', command: 'plan' }).state.battle?.boost : undefined;
+      buttons = [
+        {
+          text: bonus ? `풀이: 약 ${solve} 피해\n${bonus}` : `풀이\n약 ${solve} 피해`, // 버튼은 두 줄까지
+          help: '준비도와 능력치만큼 보스 HP를 깎고, 이어서 탄막을 피합니다.',
+          run: () => this.command({ type: 'battle', command: 'solve' }),
+        },
+        {
+          text: `전략: ${special.name}\n${canPlan ? `약 ${estimate(state, 'plan')} 피해+효과` : b.planUsed ? '이미 사용' : '2턴부터'}`,
+          help: `풀이의 ${Math.round(PLAN.damage * 100)}% 피해 + 다음 풀이 ${boost ?? PLAN.boost}배. 보스전당 1번.\n${special.help}`,
+          enabled: canPlan,
+          run: () => this.command({ type: 'battle', command: 'plan' }),
+        },
+        {
+          text: `소지품 ${items.length}개`,
+          help: items.length ? '턴을 쓰지 않고 소지품을 씁니다.' : '상점에서 산 보스전 소지품이 없습니다.',
+          enabled: items.length > 0,
+          run: () => this.open('items'),
+        },
+        { text: '백지 제출', help: '포기합니다. 이 시험 0점, 과목은 F.', run: () => this.open('giveUp') },
+      ];
+    }
+    menu(this, buttons, 262, 210, 170, 44, 2, false, 206, PAPER_TIP);
+    if (sub) this.input.keyboard!.on('keydown-ESC', () => this.open(''));
+  }
+
+  private status(b: Fight, hp: number): void {
+    const boss = BOSSES[b.boss];
+    const at = (y: number, text: string, color = '#fff8ea') => label(this, 122, y, text, color).setOrigin(0.5);
+    at(166, boss.name);
+    at(198, `HP ${Math.ceil(b.bossHp)}`);
+    at(218, `남은 턴 ${BATTLE.turns - b.turn + 1}`);
+    this.mental = at(236, `멘탈 ${Math.ceil(hp)}`, hp <= 20 ? '#ffd0c8' : '#fff8ea');
+    at(254, `준비도 ${Math.round(b.readiness)}`);
+    if (b.cheatsheet) {
+      at(270, `족보: ${boss.patternName}`, '#ffd94f');
+      at(286, `약점: ${boss.weakness}`, '#ffd94f');
+    }
+    this.notice = label(this, ARENA.x, ARENA.y - 30, '', '#a8233f', 22).setOrigin(0.5).setDepth(1);
+  }
+
+  private result(r: BattleResult): void {
+    const { state } = this.view;
+    const ink = '#3a2b28';
+    label(this, 434, 76, `${semesterName(state.semester)} ${r.exam === 'midterm' ? '중간' : '기말'}고사 결과`, ink, 16).setOrigin(0.5);
+    label(this, 434, 96, BOSSES[r.boss].name, ink).setOrigin(0.5);
+    label(this, 434, 142, `${r.score.toFixed(1)}점`, '#d8404a', 44).setOrigin(0.5);
+    label(this, 434, 192, REASON[r.reason], ink).setOrigin(0.5);
+    if (r.checked) label(this, 434, 236, `검산: 마지막 조각으로 +${r.checked}점`, '#2f7fd6').setOrigin(0.5);
+    label(this, 434, 214, `멘탈 ${Math.round(r.mental)} → ${Math.round(state.mental)}`, ink).setOrigin(0.5);
+    menu(this, [{ text: '계속', help: '시험 결과로 갑니다.', run: () => {
+      show(this, state, { banner: this.view.banner });
+      setFace(r.score >= 80 ? 'proud' : r.score < 60 ? 'tired' : 'happy');
+    } }], 364, 280, 140, 28, 1, false, 278, PAPER_TIP);
+  }
+
+  private open(sub: string): void {
+    this.scene.restart({ ...this.view, sub, strike: undefined });
+  }
+
+  /** 풀이·전략·소지품·백지·탄막 결과를 코어에 보낸다. */
+  private command(action: Action, note = ''): void {
+    const { state } = this.view;
+    const before = state.battle!;
+    const { state: next, events } = take(state, action);
+    const attack = events.find((e) => e.type === 'attack');
+    const end = events.find((e) => e.type === 'battleEnd');
+    // 턴이 끝나며 온 알림(과제 0점 등)은 결과를 거쳐 시험 화면까지 넘긴다
+    const notes = [this.view.banner, banner(events)].filter(Boolean).join('\n') || undefined;
+    const mood: Mood = action.type === 'battleItem' ? 'snack'
+      : action.type === 'battle' ? (action.command === 'plan' ? 'plan' : 'hit')
+      : this.view.mood ?? 'hit';
+    if (end) {
+      const checked = end.reason === 'turns' && action.type === 'dodge' ? action.shards * BATTLE.shard.check : 0;
+      const result: BattleResult = { score: end.score, reason: end.reason, mental: state.mental, boss: before.boss, exam: end.exam, checked };
+      this.scene.restart({ state: next, sub: 'result', result, mood, banner: notes });
+      return;
+    }
+    const message = attack ? `${COURSES[before.course].name} 답안: ${Math.round(attack.damage)}의 피해!`
+      : action.type === 'battleItem' ? `${SHOP[action.item].name}: ${ITEM_HELP[action.item].split('\n')[0]}`
+      : note;
+    this.scene.restart({ state: next, mood, message, banner: notes, strike: attack && Math.round(attack.damage) });
+  }
+
+  private startDodge(): void {
+    const spec = dodgeSpec(this.view.state)!;
+    this.dodge = createDodge(spec);
+    this.wait = READY;
+    // 상자가 시험지를 거의 채우므로 글은 왼쪽 책상에 둔다
+    if (this.view.state.battle!.turn === BATTLE.turns) label(this, 122, 326, '마지막 회피: 조각이 곧 점수!', '#bfe0ff').setOrigin(0.5);
+    label(this, 122, 308, this.view.message ?? '', '#ffd94f', 12, 236).setOrigin(0.5).setAlign('center');
+    label(this, 122, 342, '방향키/WASD · 파란 조각 모으기', '#fff8ea').setOrigin(0.5);
+
+    const down = (e: KeyboardEvent) => {
+      if (!(e.code in KEYS)) return;
+      this.held.add(e.code);
+      e.preventDefault();
+    };
+    const up = (e: KeyboardEvent) => this.held.delete(e.code);
+    const hide = () => {
+      this.held.clear();
+      this.paused = true;
+    };
+    const back = () => {
+      if (!this.paused || document.hidden) return;
+      this.paused = false;
+      this.wait = RESUME;
+      this.counting = true;
+    };
+    const visibility = () => (document.hidden ? hide() : back());
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', hide);
+    window.addEventListener('focus', back);
+    document.addEventListener('visibilitychange', visibility);
+    this.events.once('shutdown', () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', hide);
+      window.removeEventListener('focus', back);
+      document.removeEventListener('visibilitychange', visibility);
+    });
+  }
+
+  update(time: number, delta: number): void {
+    const d = this.dodge;
+    if (d && !this.sent) {
+      // 점검용: 정해 둔 결과가 있으면 바로 끝낸다. 배포 빌드에서는 사라진다
+      if (import.meta.env.MODE === 'e2e' && this.game.registry.has('dodgeResult')) {
+        const forced = this.game.registry.get('dodgeResult') as { hits: number; shards: number };
+        this.finish(forced.hits, forced.shards);
+        return;
+      }
+      const seconds = Math.min(delta, 100) / 1000;
+      if (this.paused) this.notice.setText('일시정지');
+      else if (this.wait > 0) {
+        this.wait -= seconds;
+        this.notice.setText(this.counting ? String(Math.ceil(this.wait)) : '준비!');
+      } else {
+        this.counting = false;
+        this.notice.setText('');
+        this.carry += seconds;
+        const input: Vec = { x: 0, y: 0 };
+        for (const code of this.held) {
+          input.x += KEYS[code][0];
+          input.y += KEYS[code][1];
+        }
+        input.x = Math.sign(input.x);
+        input.y = Math.sign(input.y);
+        for (; this.carry >= DT && !d.done; this.carry -= DT) step(d, input);
+      }
+      const b = this.view.state.battle!;
+      const hp = Math.max(0, b.hp - d.hits * d.spec.hitDamage);
+      // 피격은 연필과 멘탈 표시만 깜빡인다(D86)
+      this.mental.setText(`멘탈 ${Math.ceil(hp)}`).setAlpha(d.invincible > 0 && Math.floor(d.invincible * 12) % 2 ? 0.25 : 1);
+      if (d.done || hp <= 0) {
+        this.finish(d.hits, d.shards);
+        return;
+      }
+    }
+    this.paint(time);
+  }
+
+  private finish(hits: number, shards: number): void {
+    const d = this.dodge!;
+    this.sent = true;
+    const capped = Math.min(hits, d.spec.maxHits);
+    const got = Math.min(shards, d.spec.maxShards);
+    this.command({ type: 'dodge', hits: capped, shards: got }, `${capped ? `${capped}번 맞았다.` : '한 번도 맞지 않았다!'} 정답 조각 ${got}개.`);
+  }
+
+  private paint(time: number): void {
+    const t = time / 1000;
+    const g = this.canvas.context;
+    const { state, result, mood = 'hit' } = this.view;
+    const b = state.battle;
+    const boss = b?.boss ?? result!.boss;
+    const hp = b ? b.bossHp : BATTLE.bossHp - result!.score;
+    drawRoom(g, t, mood);
+    // 풀이가 들어간 직후: 보스만 움찔한다. 화면은 흔들지 않는다(D86)
+    const since = (time - this.strikeAt) / 1000;
+    const flinch = since < 0.3 ? (Math.floor(since * 30) % 2 ? 6 : -6) : 0;
+    drawBoss(g, t, boss, hp > 66 ? 0 : hp > 33 ? 1 : 2, 122 + flinch, 100);
+    px(g, '#5b3a24', 42, 176, 160, 10);
+    px(g, '#d8404a', 42, 176, 1.6 * hp, 10);
+    drawPaper(g);
+    const shards = this.dodge ? this.dodge.shards : b?.shards ?? 0;
+    if (b) {
+      for (let i = 0; i < BATTLE.shard.max; i++) {
+        px(g, '#3a2b28', 522 + i * 16, 14, 12, 12);
+        px(g, i < shards ? '#2f7fd6' : '#fffdf3', 524 + i * 16, 16, 8, 8);
+      }
+    }
+    if (this.dodge) {
+      drawDodge(g, this.dodge, t);
+      px(g, '#e3d9bd', 264, 344, 340, 6);
+      px(g, '#d8404a', 264, 344, 340 * Math.max(0, 1 - this.dodge.t / (this.dodge.spec.durationMs / 1000)), 6);
+    }
+    if (since < 0.9) this.strike(g, since);
+    this.canvas.refresh();
+  }
+
+  private strike(g: CanvasRenderingContext2D, since: number): void {
+    const grown = Math.min(1, since / 0.18);
+    if (since < 0.4) {
+      for (let line = 0; line < 2; line++) {
+        for (let k = 0; k < grown * 24; k++) {
+          px(g, line ? '#ffd94f' : '#fff', 66 + k * 5 + line * 10, 140 - k * 3.4 + line * 14, 8, 6);
+        }
+      }
+    }
+    g.font = '32px Galmuri11, sans-serif';
+    g.textAlign = 'center';
+    g.fillStyle = '#2c0a16';
+    const y = 92 - Math.min(1, since / 0.6) * 40;
+    g.fillText(`-${this.view.strike}`, 184, y + 2);
+    g.fillStyle = '#ffd94f';
+    g.fillText(`-${this.view.strike}`, 182, y);
+  }
+}

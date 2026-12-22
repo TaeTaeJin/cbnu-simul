@@ -52,10 +52,17 @@ export class ClubFair extends Phaser.Scene {
   private ask(data: SceneData): void {
     const { state } = data;
     const joined = [state.clubs.dept, state.clubs.central].flatMap((id) => (id ? [CLUB[id]] : []));
-    panel(this, 100, 40, 440, 96).setFillStyle(0x2c0a16, 1); // 뒤의 간판이 비치지 않게
+    const back = panel(this, 100, 40, 440, 96).setFillStyle(0x2c0a16, 1); // 뒤의 간판이 비치지 않게
     label(this, 320, 62, `${semesterName(state.semester)} 학기 시작`, '#ffd94f', 24).setOrigin(0.5);
     label(this, 320, 94, joined.length ? `가입한 동아리: ${joined.join(', ')}` : '가입한 동아리가 없습니다.').setOrigin(0.5);
-    label(this, 320, 118, data.message ?? '', '#ffc4cf', 12, 424).setOrigin(0.5);
+    // 방학의 성과 알림(banner) 아래에 결과 글을 둔다. 길면 상자를 늘린다
+    let bottom = 110;
+    for (const [text, color] of [[data.banner, '#ffd94f'], [data.message, '#ffc4cf']] as const) {
+      if (!text) continue;
+      const words = label(this, 320, bottom, text, color, 12, 424).setOrigin(0.5, 0).setAlign('center');
+      bottom += words.height + 4;
+    }
+    back.setSize(440, Math.max(96, bottom + 4 - 40));
     menu(this, [
       {
         text: joined.length ? '동아리 유지' : '가입 안 함',

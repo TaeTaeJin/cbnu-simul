@@ -13,13 +13,15 @@ test('새 게임부터 2-2 성적까지 모든 phase에 화면이 있다', () =>
     const pick: Action = actions.find((a) => a.type === 'next')
       ?? actions.find((a) => a.type === 'toggleElective' && !state.courses.some((p) => p.course === a.course))
       ?? actions.find((a) => a.type === 'vacation')
-      ?? actions.find((a) => a.type === 'assignment')!;
+      ?? actions.find((a) => a.type === 'assignment')
+      ?? actions.find((a) => a.type === 'dodge')
+      ?? actions.find((a) => a.type === 'battle' && a.command === 'solve')!;
     state = reduce(state, pick).state;
-    seen.add(route(state.phase));
+    seen.add(route(state.phase, state.battle !== null));
   }
   expect(state.phase).toBe('grades');
   expect(state.semester).toBe(3);
-  expect([...seen].sort()).toEqual(['campus', 'clubFair', 'create', 'exam', 'grades', 'register', 'vacation']);
+  expect([...seen].sort()).toEqual(['battle', 'campus', 'clubFair', 'create', 'exam', 'grades', 'register', 'vacation']);
 });
 
 test('요약은 바뀐 값만 반올림해 보여준다', () => {

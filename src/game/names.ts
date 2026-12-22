@@ -24,4 +24,6 @@ export const shortName = (name: string, max = 11): string =>
 
 export const VACATION_NAME: Record<VacationId, string> = {
   project: '개인 프로젝트', books: '전공 서적 읽기', rest: '푹 쉬기', work: '아르바이트', bootcamp: '부트캠프',
+  hackathon: '해커톤', networking: '네트워킹 세션', opensource: '오픈소스 기여', contest: '공모전',
+  cert: '자격증', travel: '여행', volunteer: '봉사 활동', paper: '논문 스터디',
 };

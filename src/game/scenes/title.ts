@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import { newGame } from '../../core';
-import { setHeroGender } from '../art';
 import { addCampus } from '../campus';
 import { label, menu, panel, type MenuItem } from '../menu';
-import { show } from '../play';
+import { dress, show } from '../play';
 import { loadSave } from '../store';
+import { toggleFullscreen } from '../../platform/fullscreen';
 
 export const randomSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0];
 
@@ -15,12 +15,16 @@ export class Title extends Phaser.Scene {
 
   create({ confirm }: { confirm?: boolean }): void {
     const { state, notice } = loadSave();
-    setHeroGender(state?.gender ?? 'm');
+    dress(state ?? newGame(1));
     addCampus(this);
     this.add.rectangle(320, 40, 360, 52, 0x2c0a16, 0.9);
     label(this, 320, 40, '대학생활 로그라이크', '#fff0f2', 24).setOrigin(0.5);
 
-    const start = () => this.scene.start('intro', { state: newGame(randomSeed()), page: 0 });
+    const start = () => {
+      const fresh = newGame(randomSeed());
+      dress(fresh); // 겨울 저장 위에서 시작해도 인트로는 봄이다
+      this.scene.start('intro', { state: fresh, page: 0 });
+    };
     const warning = confirm ? '새 게임으로 입학하면 기존 저장을 덮어씁니다. 시작할까요?'
       : !navigator.cookieEnabled ? '쿠키가 꺼져 있어 저장할 수 없습니다.'
       : notice;
@@ -36,6 +40,7 @@ export class Title extends Phaser.Scene {
       : [
           ...(state ? [{ text: '이어하기', help: '저장한 곳부터 이어서 합니다.', run: () => show(this, state) }] : []),
           { text: '새 게임', help: '1학년 1학기부터 새로 시작합니다.', run: state || notice ? () => this.scene.restart({ confirm: true }) : start },
+          { text: '전체 화면 (F)', help: '전체 화면을 켜고 끕니다.', run: toggleFullscreen },
         ];
     menu(this, items, 320 - (items.length * 144 - 4) / 2, 304, 140, 28, items.length, false, 268);
     this.add.rectangle(320, 348, 420, 18, 0x2c0a16, 0.9);
