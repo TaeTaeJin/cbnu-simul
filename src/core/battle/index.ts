@@ -303,12 +303,13 @@ function finishEvent(s: GameState, id: EventBossId, score: number, events: GameE
   const r = EVENT_REWARD;
   const success = score >= r.pass;
   const growth = s.activities.find((a) => a.id === id)?.buddy ? BUDDY.growthRate : 1; // D59
+  const exp = growth * (s.personality === 'extro' ? 1.1 : 1); // D133
   if (success) {
-    gainExp(s, 'project', r.project * growth);
+    gainExp(s, 'project', r.project * exp);
     s.jobTags[s.jobTrait] = Math.min(100, s.jobTags[s.jobTrait] + r.tag * growth);
     s.money += r.money;
   } else {
-    gainExp(s, 'project', r.failExp * growth);
+    gainExp(s, 'project', r.failExp * exp);
     s.failed.push(id);
   }
   if (id === 'hackathon' && score >= r.win) {

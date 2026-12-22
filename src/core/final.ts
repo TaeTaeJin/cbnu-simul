@@ -1,8 +1,8 @@
 // 최종 전형의 점수 (D21, D22, D45, D54, D119). 진행은 game.ts와 battle이 한다.
-import { BATTLE, STYLES } from '../data/balance';
+import { BATTLE, MATCHUP } from '../data/balance';
 import { BOSSES } from '../data/bosses';
 import { COURSES } from '../data/courses';
-import { DELEGATED, DOCUMENT, GRAD, JOB_ROUNDS, LABS, SIZES, SPECIAL_OFFERS } from '../data/final';
+import { DELEGATED, DOCUMENT, GRAD, JOB_ROUNDS, LABS, OUTLOOK, SIZES, SPECIAL_OFFERS } from '../data/final';
 import { gpa } from './grade';
 import type {
   CompanySize, DocumentScore, ExpId, GameState, JobId, LabId, Outlook, RoundId, SpecialEndingId,
@@ -71,28 +71,30 @@ export const gradTotal = (s: GameState): number => round(gradDocument(s).score
   + GRAD.part * ((s.finalRun?.scores[0] ?? 0) + (s.finalRun?.scores[1] ?? 0))
   + (s.labContact ? GRAD.contact : 0));
 
-/** 보통 실력으로 세 번 풀었을 때의 어림 점수 */
+/** 화면의 상성 안내대로 보통 실력이 세 번 풀었을 때의 어림 점수 */
 function estimate(s: GameState, id: RoundId): number {
   const boss = BOSSES.find((b) => b.round === id)!;
   const { base, ability, readiness } = BATTLE.damage;
   const turn = base + s.abilities[boss.ability!] * ability + roundReadiness(s, id) * readiness;
-  return Math.min(100, turn * STYLES.solve.damage * BATTLE.turns * (1 + 4 * BATTLE.shard.bonus * 0.7));
+  return Math.min(100, turn * MATCHUP.favored[boss.favors] * MATCHUP.scale * BATTLE.turns * (1 + 4 * BATTLE.shard.bonus * 0.7));
 }
 
-const outlookOf = (margin: number): Outlook => (margin >= 10 ? 'easy' : margin >= -3 ? 'fair' : 'hard');
+/** margin은 어림 점수 - 통과선. 어림이 실제보다 낮아 기준이 음수다(OUTLOOK) */
+const outlookOf = (margin: number, { easy, fair }: { easy: number; fair: number }): Outlook =>
+  (margin >= easy ? 'easy' : margin >= fair ? 'fair' : 'hard');
 
 /** 지원하기 전에 지금 능력으로 어느 정도인지 (D119) */
 export function jobOutlook(s: GameState, job: JobId, size: CompanySize): Outlook {
   const view: GameState = { ...s, finalRun: { ...s.finalRun!, job, size, lab: null } };
   const doc = jobDocument(view, job, size);
   if (doc.score < doc.cut!) return 'hard'; // 서류는 운이 없어 모자라면 떨어진다
-  return outlookOf(Math.min(...JOB_ROUNDS.map((r) => estimate(view, r.round) - SIZES[size].pass[r.round])));
+  return outlookOf(Math.min(...JOB_ROUNDS.map((r) => estimate(view, r.round) - SIZES[size].pass[r.round])), OUTLOOK.job);
 }
 
 export function gradOutlook(s: GameState, lab: LabId): Outlook {
   const view: GameState = { ...s, finalRun: { ...s.finalRun!, lab, size: null } };
   const scores = GRAD_ROUNDS.map((id) => estimate(view, id));
-  return outlookOf(gradTotal({ ...view, finalRun: { ...view.finalRun!, scores } }) - GRAD.pass);
+  return outlookOf(gradTotal({ ...view, finalRun: { ...view.finalRun!, scores } }) - GRAD.pass, OUTLOOK.grad);
 }
 
 /** 졸업할 때 조건을 채운 특별 제안 (D23, D49, D118) */

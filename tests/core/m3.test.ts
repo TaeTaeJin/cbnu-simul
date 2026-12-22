@@ -10,7 +10,7 @@ const act = (s: GameState, ...actions: Action[]) =>
   actions.reduce((state, a) => {
     const result = reduce(state, a).state;
     expect(result, JSON.stringify(a)).not.toBe(state);
-    return result;
+    return result.event ? { ...result, event: null } : result; // 랜덤 카드는 치우고 간다
   }, s);
 const rejected = (s: GameState, a: Action) => expect(reduce(s, a).state, JSON.stringify(a)).toBe(s);
 const load = (raw: string) => {
@@ -370,7 +370,7 @@ describe('저장 버전 2 → 3', () => {
     expect(s.courses.every((p) => !p.blank)).toBe(true);
     expect(act(s, { type: 'next' }).battle).not.toBeNull();
     expect(load(encodeSave(s))).toEqual(s);
-    expect(encodeSave(s).startsWith('7.')).toBe(true);
+    expect(encodeSave(s).startsWith('8.')).toBe(true);
   });
 
   test('이미 판정한 시험 단계의 저장은 보스전 없이 이어진다', () => {

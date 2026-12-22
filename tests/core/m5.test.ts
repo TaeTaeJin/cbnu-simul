@@ -15,7 +15,7 @@ const act = (s: GameState, ...actions: Action[]) =>
   actions.reduce((state, a) => {
     const result = reduce(state, a).state;
     expect(result, JSON.stringify(a)).not.toBe(state);
-    return result;
+    return result.event ? { ...result, event: null } : result; // 랜덤 카드는 치우고 간다
   }, s);
 const load = (raw: string) => {
   const result = decodeSave(raw);

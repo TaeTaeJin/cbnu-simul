@@ -9,7 +9,7 @@ const act = (s: GameState, ...actions: Action[]) =>
   actions.reduce((state, a) => {
     const result = reduce(state, a).state;
     expect(result, JSON.stringify(a)).not.toBe(state);
-    return result;
+    return result.event ? { ...result, event: null } : result; // 랜덤 카드는 치우고 간다
   }, s);
 const load = (raw: string) => {
   const result = decodeSave(raw);
@@ -200,13 +200,13 @@ describe('M4 리뷰', () => {
   });
 
   test('선택 보스의 프로젝트 보상도 160 위에서는 덜 오른다', () => {
-    let s = act({ ...newGame(1), semester: 2, phase: 'turn1', exp: { ...newGame(1).exp, project: 170 }, activities: [{ id: 'hackathon', turns: 1 }] }, next);
+    let s = act({ ...newGame(1), personality: 'intro', semester: 2, phase: 'turn1', exp: { ...newGame(1).exp, project: 170 }, activities: [{ id: 'hackathon', turns: 1 }] }, next);
     while (s.battle) s = act(s, s.battle.step === 'command' ? { type: 'battle', command: 'solve' } : { type: 'dodge', hits: 0, shards: 5 });
     expect(s.exp.project).toBeCloseTo(170 + EVENT_REWARD.project * EXP_SOFT.rate);
   });
 
   test('공모전·해커톤·외부 프로젝트는 좋은 동료를 만나면 피로 절반, 성장 +30%', () => {
-    const base: GameState = { ...newGame(1), semester: 2, phase: 'semesterStart', postings: ['externalProject'], exp: { ...newGame(1).exp, project: 100, network: 100 } };
+    const base: GameState = { ...newGame(1), personality: 'intro', semester: 2, phase: 'semesterStart', postings: ['externalProject'], exp: { ...newGame(1).exp, project: 100, network: 100 } };
     let buddy: GameState | undefined;
     for (let rng = 0; !buddy; rng++) {
       const s = act({ ...base, rng }, { type: 'joinActivity', activity: 'externalProject' });

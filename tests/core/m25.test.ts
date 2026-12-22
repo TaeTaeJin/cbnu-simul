@@ -7,7 +7,7 @@ const act = (s: GameState, ...actions: Action[]) =>
   actions.reduce((state, a) => {
     const result = reduce(state, a).state;
     expect(result, JSON.stringify(a)).not.toBe(state);
-    return result;
+    return result.event ? { ...result, event: null } : result; // 랜덤 카드는 치우고 간다
   }, s);
 
 /** 고정값을 준 방학 상태 */
@@ -126,7 +126,7 @@ describe('저장 버전 1 → 2', () => {
     expect(s.courses[4]).toMatchObject({ readiness: 42.5, assignment: 69.2 });
     expect(act(s, { type: 'next' }, { type: 'next' }).phase).toBe('clubFair');
     expect(load(encodeSave(s))).toEqual(s);
-    expect(encodeSave(s).startsWith('7.')).toBe(true);
+    expect(encodeSave(s).startsWith('8.')).toBe(true);
   });
 
   test('방학 중이던 저장은 후보를 뽑아 다음 학기로 갈 수 있다', () => {

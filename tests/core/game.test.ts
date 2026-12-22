@@ -5,7 +5,10 @@ import type { Action, AssignmentMode, GameState, Phase } from '../../src/core';
 import { next } from '../../src/core/rng';
 
 const act = (s: GameState, ...actions: Action[]) =>
-  actions.reduce((state, a) => reduce(state, a).state, s);
+  actions.reduce((state, a) => {
+    const result = reduce(state, a).state;
+    return result.event ? { ...result, event: null } : result; // 랜덤 카드는 치우고 간다
+  }, s);
 
 /** 1-1 첫 행동 턴. 값은 테스트가 계산하기 쉽게 고정한다. */
 function turn1(overrides: Partial<GameState> = {}): GameState {
@@ -67,6 +70,7 @@ describe('phase 순서', () => {
       // 세부전공·진로를 고르고, 전선은 넣을 수 있는 만큼 넣는다
       const a = actions.find((x) => x.type === 'chooseTrack' && s.track === null)
         ?? actions.find((x) => x.type === 'setCareer' && s.career === null)
+        ?? actions.find((x) => x.type === 'event')
         ?? actions.find((x) => x.type === 'pickMethod')
         ?? actions.find((x) => x.type === 'toggleElective' && !s.courses.some((p) => p.course === x.course))
         ?? actions.find((x) => x.type === 'assignment' && x.mode === 'delegate')

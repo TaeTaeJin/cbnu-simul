@@ -7,6 +7,7 @@ import { ACTIVITIES } from '../data/activities';
 import { COURSES, isMajor } from '../data/courses';
 import { LABS, SIZES } from '../data/final';
 import { METHODS } from '../data/methods';
+import { EVENT_CHANCE, EVENTS } from '../data/events';
 import { battleActions, battleCommand, battleDodge, bossOf, createBattle, endPractice, eventReadiness, useItem, validDodge } from './battle';
 import { earnedCredits, gpa, gradePoint } from './grade';
 import { record } from './log';
@@ -17,7 +18,7 @@ import { next } from './rng';
 import { changeMental, gainExp } from './stats';
 import type {
   AbilityId, Action, AssignmentMode, ClubId, ClubSlot, CourseProgress, ExpId, GameEvent, GameState, ItemId, JobId, Phase,
-  Place, ActivityId, CompanySize, LabId, CreditPlan, EndingId, MethodId, ShopItemId, VacationBlock, VacationId, WorkId,
+  Place, ActivityId, EventEffect, Season, CompanySize, LabId, CreditPlan, EndingId, MethodId, ShopItemId, VacationBlock, VacationId, WorkId,
 } from './types';
 
 export const ABILITIES: AbilityId[] = ['ps', 'log', 'lrn', 'com', 'soc', 'cre', 'foc', 'sta'];
@@ -100,6 +101,8 @@ export function newGame(seed: number): GameState {
     labContact: false,
     ending: null,
     history: [],
+    event: null,
+    seenEvents: [],
   };
   // 합은 고정하고 남는 점수를 상한에 닿지 않은 능력치에 하나씩 나눈다(D107)
   for (const id of ABILITIES) s.abilities[id] = START.abilityMin;
@@ -223,6 +226,7 @@ export function availableActions(s: GameState): Action[] {
     return s.track ? [...tracks.filter((a) => a.type === 'chooseTrack' && a.track !== s.track), { type: 'next' }] : tracks;
   }
   if (!isTurn(s.phase)) return [{ type: 'next' }];
+  if (s.event) return eventChoices(s);
 
   const actions: Action[] = [];
   const majors = majorsOf(s);
@@ -269,6 +273,13 @@ export function availableActions(s: GameState): Action[] {
   }
   actions.push({ type: 'next' }); // 과제를 안 내고 끝내면 0점(D80)
   return actions;
+}
+
+/** 낼 머니가 없는 선택지는 뺀다. 카드마다 다른 하나는 머니가 들지 않는다 */
+function eventChoices(s: GameState): Action[] {
+  const { choices } = EVENTS.find((e) => e.id === s.event)!;
+  return ([0, 1] as const).filter((i) => s.money + (choices[i].effect.money ?? 0) >= 0)
+    .map((choice): Action => ({ type: 'event', choice }));
 }
 
 /** 공고에 지금 참여할 수 없는 이유. 참여할 수 있으면 null */
@@ -323,7 +334,6 @@ function drawSemester(s: GameState) {
   s.postings = career
     ? [career, ...drawFrom(s, pool.filter((id) => id !== career), count - 1)]
     : drawFrom(s, pool, count);
-  s.failed = []; // 실패한 활동은 다음 공고 한 번만 빠진다
 }
 
 /** 진로는 4-1 시작에 선언하고 4-2 첫 턴까지 바꾼다(D4). */
@@ -605,6 +615,9 @@ function apply(s: GameState, action: Action, events: GameEvent[]) {
       s.offer = null;
       return;
 
+    case 'event':
+      return chooseEvent(s, action.choice, events);
+
     case 'clubActivity':
       s.ap -= COST.clubActivity;
       return doClubActivity(s, action.slot, eff);
@@ -706,6 +719,41 @@ function apply(s: GameState, action: Action, events: GameEvent[]) {
       return;
     }
   }
+}
+
+function chooseEvent(s: GameState, choice: 0 | 1, events: GameEvent[]) {
+  const id = s.event!;
+  const { effect, check } = EVENTS.find((e) => e.id === id)!.choices[choice];
+  const success = !check || s.abilities[check.ability] >= check.min;
+  applyEffect(s, success ? effect : check!.fail);
+  s.event = null;
+  events.push({ type: 'eventResult', event: id, choice, success });
+}
+
+function applyEffect(s: GameState, e: EventEffect) {
+  s.ap = Math.max(0, s.ap + (e.ap ?? 0));
+  s.money = Math.max(0, s.money + (e.money ?? 0));
+  changeFatigue(s, e.fatigue ?? 0);
+  if (e.mental) changeMental(s, e.mental);
+  for (const id of EXPS) gainExp(s, id, e[id] ?? 0);
+  for (const id of ABILITIES) for (let i = 0; i < (e[id] ?? 0); i++) gainAbility(s, id);
+  if (e.readiness) for (const p of s.courses) gainReadiness(s, p, e.readiness);
+}
+
+/** 지금 턴의 계절 (D95) */
+const seasonOf = (s: GameState): Season => (s.semester % 2 === 0
+  ? (s.phase === 'turn1' ? 'spring' : 'summer') : (s.phase === 'turn1' ? 'fall' : 'winter'));
+
+/** 조건이 맞고 이번 판에 안 나온 카드 가운데 하나 */
+function drawEvent(s: GameState, offerChance: number) {
+  // 제안이 없는 턴에서만 뽑으므로, 전체 턴의 EVENT_CHANCE가 되게 올려 잡는다
+  if (s.semester === 0 || random(s) >= EVENT_CHANCE / (1 - offerChance)) return;
+  const pool = EVENTS.filter((e) => !s.seenEvents.includes(e.id) && (e.from ?? 1) <= s.semester
+    && (!e.season || e.season === seasonOf(s)) && (!e.club || inClub(s))
+    && (e.gpa === undefined || gpa(s.history) >= e.gpa));
+  if (!pool.length) return;
+  s.event = pool[Math.floor(random(s) * pool.length)].id;
+  s.seenEvents.push(s.event);
 }
 
 function buy(s: GameState, action: Extract<Action, { type: 'buy' }>, eff: number) {
@@ -947,6 +995,7 @@ function advance(s: GameState, events: GameEvent[]) {
     case 'create':
       return enterSemester(s, 0, events);
     case 'semesterStart':
+      s.failed = []; // 실패한 활동은 이번 공고(진로를 바꿔 다시 뽑는 것까지)에서만 빠진다
       return enterRegister(s);
     case 'register':
       return startTurn(s, 'turn1', events);
@@ -1059,10 +1108,13 @@ function startTurn(s: GameState, phase: 'turn1' | 'turn2', events: GameEvent[]) 
   s.bought = { meal: false, lecture: false };
   s.clubDone = { dept: false, central: false };
   s.phase = phase;
-  if (random(s) < BOND.offerBase + bond(s) * BOND.offerPer) {
+  const offerChance = BOND.offerBase + bond(s) * BOND.offerPer;
+  if (random(s) < offerChance) {
     s.offer = majorsOf(s).length && random(s) < 0.5 ? 'groupStudy' : 'teamProject';
     events.push({ type: 'offer', offer: s.offer });
   }
+  if (!s.offer) drawEvent(s, offerChance); // 친구의 제안과 겹치지 않는다(D131)
+  if (s.event) events.push({ type: 'randomEvent', event: s.event });
 }
 
 function endTurn(s: GameState) {
@@ -1085,13 +1137,14 @@ function progressActivities(s: GameState, events: GameEvent[]) {
     const score = Math.round((s.exp[exp] * 0.6 + s.abilities[ability] * 2 + random(s) * 20 - 10) * 100) / 100;
     const success = score >= pass;
     const growth = a.buddy ? BUDDY.growthRate : 1;
+    const gained = growth * extroBonus(s).exp; // 대외활동의 경험에도 외향 보너스(D133)
     if (success) {
-      for (const [id, amount] of Object.entries(def.reward?.exp ?? {})) gainExp(s, id as ExpId, amount * growth);
+      for (const [id, amount] of Object.entries(def.reward?.exp ?? {})) gainExp(s, id as ExpId, amount * gained);
       gainTag(s, s.jobTrait, (def.reward?.tag ?? 0) * growth);
       s.money += def.reward?.money ?? 0;
       if (a.id === 'researcher' && s.semester === 6) s.labContact = true;
     } else {
-      gainExp(s, def.fail, EVENT_REWARD.failExp * growth);
+      gainExp(s, def.fail, EVENT_REWARD.failExp * gained);
       s.failed.push(a.id);
     }
     events.push({ type: 'activityEnd', activity: a.id, success, score });

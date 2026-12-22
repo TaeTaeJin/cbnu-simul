@@ -56,3 +56,6 @@ export const SPECIAL_OFFERS = {
 export const ROUND_NAMES: Record<RoundId, string> = {
   coding: '코딩테스트', technical: '기술면접', personality: '인성면접', oral: '전공구술', interview: '면접',
 };
+
+/** 전망(D119)의 기준: 어림 점수와 통과선의 차. 첫 지원의 실제 통과율이 여유 85%↑, 해볼 만함 40~85%, 어려움 40%↓가 되게 쟀다 */
+export const OUTLOOK = { job: { easy: -10, fair: -18 }, grad: { easy: -6, fair: -12 } };

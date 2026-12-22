@@ -1,4 +1,5 @@
 // docs/04 §10: <버전>.<체크섬>.<base64url(JSON)>. JSON은 ASCII뿐이라 btoa로 충분하다.
+import { EVENTS } from '../data/events';
 import { COURSES } from '../data/courses';
 import { ACTIVITIES } from '../data/activities';
 import { ENDINGS } from '../data/endings';
@@ -10,7 +11,7 @@ import { ABILITIES, drawVacation, EXPS, ITEMS, JOBS, MODES, startBattle, startFi
 import type {
   ActivityId, CareerId, CompanySize, EndingId, FinalRun, LabId, MethodId, TrackId, CentralClubId, ClubId, DeptClubId, GameState, OfferId, Phase } from './types';
 
-const VERSION = 7; // 2: 성별(gn), 방학 후보(vc). 3: 소지품(iv), 이번 턴 구매(bt), 백지 제출(cu의 7번째). 4: 고른 방학 카드(vp), 선택 기록(lg). 5: 모의시험(md). 6: M4(tr, cr, sc, bn, mt, mc, pt, ac, af, fl, en, cu의 8번째). 7: M5(fr, dg)
+const VERSION = 8; // 2: 성별(gn), 방학 후보(vc). 3: 소지품(iv), 이번 턴 구매(bt), 백지 제출(cu의 7번째). 4: 고른 방학 카드(vp), 선택 기록(lg). 5: 모의시험(md). 6: M4(tr, cr, sc, bn, mt, mc, pt, ac, af, fl, en, cu의 8번째). 7: M5(fr, dg). 8: 랜덤 이벤트(ev, se)
 const SALT = 'cbnu-simul';
 // 아래 배열은 번호로 저장한다. 뒤에만 추가한다.
 const PHASES: Phase[] = [
@@ -61,6 +62,8 @@ export function encodeSave(s: GameState): string {
       s.finalRun.round, s.finalRun.scores, Number(s.finalRun.retried),
     ] : 0,
     dg: s.delegated,
+    ev: s.event ? EVENT_IDS.indexOf(s.event) : -1,
+    se: s.seenEvents.map((id) => EVENT_IDS.indexOf(id)),
     ps: s.personality === 'intro' ? 1 : 0,
     cb: [s.clubs.dept, s.clubs.central].map((c) => (c ? CLUB_IDS.indexOf(c) : -1)),
     cd: [s.clubDone.dept, s.clubDone.central].map(Number),
@@ -193,6 +196,8 @@ function read(d: Record<string, unknown>): GameState {
       const [c, value, retake] = list(row, 3);
       return { course: course(c), score: score(value), retake: flag(retake) };
     }),
+    event: optional(EVENT_IDS, d.ev),
+    seenEvents: list(d.se, 0, EVENT_IDS.length).map((v) => pick(EVENT_IDS, v)),
   };
 }
 
@@ -201,6 +206,7 @@ const CAREERS: CareerId[] = ['job', 'grad'];
 const METHOD_IDS = Object.keys(METHODS) as MethodId[];
 const ACTIVITY_IDS = Object.keys(ACTIVITIES) as ActivityId[];
 const ENDING_IDS = ENDINGS.map((e) => e.id);
+const EVENT_IDS = EVENTS.map((e) => e.id);
 const STEPS: FinalRun['step'][] = ['offer', 'apply', 'papers', 'ready', 'battle'];
 const SIZE_IDS = Object.keys(SIZES) as CompanySize[];
 const LAB_IDS = Object.keys(LABS) as LabId[];
@@ -222,7 +228,9 @@ function finalRun(x: unknown): FinalRun {
 function migrate(version: number, d: Record<string, unknown>): Record<string, unknown> {
   const v2 = version === 1 ? { ...d, gn: 0, vc: [] } : d;
   const m5 = { fr: 0, dg: 0 };
-  if (version >= 7) return v2;
+  if (version >= 8) return v2;
+  Object.assign(v2, { ev: -1, se: [] });
+  if (version === 7) return v2;
   const widen = (rows: unknown, ...values: number[]) =>
     (Array.isArray(rows) ? rows.map((row) => (Array.isArray(row) ? [...row, ...values] : row)) : rows);
   if (version === 6) return { ...v2, ...m5, ac: widen(v2.ac, 0) };
@@ -251,7 +259,7 @@ export function decodeSave(raw: string): DecodeResult {
   if (!match) return { ok: false, reason: 'format' };
   const [, version, sum, body] = match;
   if (checksum(`${SALT}${version}.${body}`) !== sum) return { ok: false, reason: 'checksum' };
-  if (!['1', '2', '3', '4', '5', '6', String(VERSION)].includes(version)) return { ok: false, reason: 'version' };
+  if (!['1', '2', '3', '4', '5', '6', '7', String(VERSION)].includes(version)) return { ok: false, reason: 'version' };
   try {
     const data = JSON.parse(atob(body.replace(/-/g, '+').replace(/_/g, '/')));
     return { ok: true, state: load(Number(version), data) };

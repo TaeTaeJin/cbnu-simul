@@ -13,7 +13,7 @@ export async function buildCore() {
   mkdirSync(CACHE, { recursive: true });
   const entry = resolve(CACHE, 'entry.ts');
   const from = (path) => JSON.stringify(resolve(ROOT, 'src', path));
-  writeFileSync(entry, `export * from ${from('core')}; export { COURSES } from ${from('data/courses')}; export { SHOP } from ${from('data/balance')}; export { METHODS } from ${from('data/methods')}; export { ACTIVITIES } from ${from('data/activities')}; export { BOSSES } from ${from('data/bosses')}; export { LABS, ROUND_NAMES, JOB_ROUNDS } from ${from('data/final')}; export * as guide from ${from('game/battle/guide')}; export * as names from ${from('game/names')};`);
+  writeFileSync(entry, `export * from ${from('core')}; export { COURSES } from ${from('data/courses')}; export { SHOP } from ${from('data/balance')}; export { METHODS } from ${from('data/methods')}; export { ACTIVITIES } from ${from('data/activities')}; export { EVENTS } from ${from('data/events')}; export { BOSSES } from ${from('data/bosses')}; export { LABS, ROUND_NAMES, JOB_ROUNDS } from ${from('data/final')}; export * as guide from ${from('game/battle/guide')}; export * as names from ${from('game/names')};`);
   await build({
     root: ROOT, configFile: false, publicDir: false, logLevel: 'error',
     build: { outDir: resolve(CACHE, 'core'), minify: false, lib: { entry, formats: ['es'], fileName: () => 'core.js' } },
@@ -90,6 +90,8 @@ export function decide(core, s, r, memo) {
     for (const card of plan) if (find('vacation', (a) => a.card === card)) return find('vacation', (a) => a.card === card);
     return find('vacation') ?? find('next'); // 고를 카드가 없으면 넘어간다
   }
+  // 랜덤 이벤트(D131)는 두 선택지를 번갈아 고른다
+  if (s.event) return find('event', (a) => a.choice === s.seenEvents.length % 2) ?? find('event');
   if (s.battle) return fight(core, s, r, find);
   // 최종 전형(M5): 특별 제안은 루트가 바라는 것만 받고, 지원은 정한 곳에 한다
   if (s.phase === 'finalBoss') {

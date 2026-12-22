@@ -5,7 +5,10 @@ import { COURSES } from '../../src/data/courses';
 import { decodeSave, dodgeSpec, encodeSave, newGame, reduce } from '../../src/core';
 import type { Action, CourseProgress, GameState } from '../../src/core';
 
-const act = (s: GameState, ...actions: Action[]) => actions.reduce((state, a) => reduce(state, a).state, s);
+const act = (s: GameState, ...actions: Action[]) => actions.reduce((state, a) => {
+  const result = reduce(state, a).state;
+  return result.event ? { ...result, event: null } : result; // 랜덤 카드는 치우고 간다
+}, s);
 const solve: Action = { type: 'battle', command: 'solve' };
 const plan: Action = { type: 'battle', command: 'plan' };
 const next: Action = { type: 'next' };

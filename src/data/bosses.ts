@@ -83,47 +83,47 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     course: 'operating_systems', exam: 'midterm', name: '운영체제', pattern: 'deadlockWalls',
-    patternName: '교착 상태 벽', weakness: '순환 대기', speed: 120, damage: 6, directions: [1, 2, 3], special: 'preempt', favors: 'solve', resists: 'rush',
+    patternName: '교착 상태 벽', weakness: '순환 대기', speed: 120, damage: 6, directions: [2, 3, 3], special: 'preempt', favors: 'solve', resists: 'rush',
   },
   {
     course: 'artificial_intelligence', exam: 'final', name: '인공지능', pattern: 'searchTree',
-    patternName: '탐색 트리 분기', weakness: '지역 최적해', speed: 125, damage: 6, directions: [1, 2, 3], special: 'prune', favors: 'check', resists: 'solve',
+    patternName: '탐색 트리 분기', weakness: '지역 최적해', speed: 125, damage: 6, directions: [2, 3, 3], special: 'prune', favors: 'check', resists: 'solve',
   },
   {
     course: 'system_analysis', exam: 'final', name: '시스템분석및설계', pattern: 'changingArrows',
-    patternName: '요구사항 변경 화살', weakness: '모호한 요구사항', speed: 120, damage: 6, directions: [1, 2, 3], special: 'ask', favors: 'rush', resists: 'check',
+    patternName: '요구사항 변경 화살', weakness: '모호한 요구사항', speed: 120, damage: 6, directions: [2, 3, 3], special: 'ask', favors: 'rush', resists: 'check',
   },
   {
     course: 'machine_learning', exam: 'midterm', name: '머신러닝 1', pattern: 'gradientWaves',
-    patternName: '경사 하강 파도', weakness: '학습률', speed: 125, damage: 6, directions: [1, 2, 3], special: 'normalize', favors: 'solve', resists: 'check',
+    patternName: '경사 하강 파도', weakness: '학습률', speed: 125, damage: 6, directions: [2, 3, 3], special: 'normalize', favors: 'solve', resists: 'check',
   },
   {
     course: 'software_engineering', exam: 'midterm', name: '소프트웨어공학 1', pattern: 'milestoneWalls',
-    patternName: '마일스톤 벽', weakness: '무리한 일정', speed: 120, damage: 6, directions: [1, 2, 3], special: 'sprint', favors: 'rush', resists: 'solve',
+    patternName: '마일스톤 벽', weakness: '무리한 일정', speed: 120, damage: 6, directions: [2, 3, 3], special: 'sprint', favors: 'rush', resists: 'solve',
   },
   {
     course: 'machine_learning', exam: 'final', name: '머신러닝 2', pattern: 'overfitSpiral',
-    patternName: '과적합 나선', weakness: '검증 데이터', speed: 130, damage: 6, directions: [1, 2, 3], special: 'earlyStop', favors: 'check', resists: 'rush',
+    patternName: '과적합 나선', weakness: '검증 데이터', speed: 130, damage: 6, directions: [2, 3, 3], special: 'earlyStop', favors: 'check', resists: 'rush',
   },
   {
     course: 'software_engineering', exam: 'final', name: '소프트웨어공학 2', pattern: 'bugSwarm',
-    patternName: '버그 증식', weakness: '회귀 버그', speed: 130, damage: 6, directions: [1, 2, 3], special: 'refactor', favors: 'solve', resists: 'rush',
+    patternName: '버그 증식', weakness: '회귀 버그', speed: 130, damage: 6, directions: [2, 3, 3], special: 'refactor', favors: 'solve', resists: 'rush',
   },
   {
     course: 'capstone_1', exam: 'midterm', name: '캡스톤Ⅰ 중간발표', pattern: 'questionVolley',
-    patternName: '질문 공세', weakness: '준비 안 한 질문', speed: 125, damage: 6, directions: [1, 2, 3], special: 'demo', favors: 'check', resists: 'solve',
+    patternName: '질문 공세', weakness: '준비 안 한 질문', speed: 125, damage: 6, directions: [3, 3, 3], special: 'demo', favors: 'check', resists: 'solve',
   },
   {
     course: 'capstone_1', exam: 'final', name: '캡스톤Ⅰ 최종발표', pattern: 'questionBarrage',
-    patternName: '질문 연타', weakness: '꼬리 질문', speed: 130, damage: 6, directions: [1, 2, 3], special: 'demo', favors: 'rush', resists: 'check',
+    patternName: '질문 연타', weakness: '꼬리 질문', speed: 130, damage: 6, directions: [3, 3, 3], special: 'demo', favors: 'rush', resists: 'check',
   },
   {
     course: 'capstone_2', exam: 'midterm', name: '캡스톤Ⅱ 시연', pattern: 'errorFall',
-    patternName: '화면 오류 낙하', weakness: '시연 직전의 수정', speed: 135, damage: 6, directions: [1, 2, 3], special: 'backup', favors: 'solve', resists: 'check',
+    patternName: '화면 오류 낙하', weakness: '시연 직전의 수정', speed: 135, damage: 6, directions: [3, 3, 3], special: 'backup', favors: 'solve', resists: 'check',
   },
   {
     course: 'capstone_2', exam: 'final', name: '졸업작품전시회', pattern: 'audienceWaves',
-    patternName: '관람객 파도', weakness: '한 줄 설명', speed: 140, damage: 6, directions: [1, 2, 3], special: 'showcase', favors: 'rush', resists: 'solve',
+    patternName: '관람객 파도', weakness: '한 줄 설명', speed: 140, damage: 6, directions: [3, 3, 3], special: 'showcase', favors: 'rush', resists: 'solve',
   },
   {
     course: '', exam: 'final', event: 'hackathon', ability: 'ps', name: '해커톤', pattern: 'hackathonRush',
@@ -135,23 +135,23 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     course: '', exam: 'final', round: 'coding', ability: 'ps', name: '코딩테스트', pattern: 'codingTest',
-    patternName: '시간 제한', weakness: '예외 입력', speed: 105, damage: 6, directions: [1, 2, 3], special: 'trace', favors: 'check', resists: 'solve',
+    patternName: '시간 제한', weakness: '예외 입력', speed: 105, damage: 6, directions: [3, 3, 3], special: 'trace', favors: 'check', resists: 'solve',
   },
   {
     course: '', exam: 'final', round: 'technical', ability: 'ps', name: '기술면접', pattern: 'technicalInterview',
-    patternName: '꼬리 질문', weakness: '모르는 것을 아는 척', speed: 105, damage: 6, directions: [1, 2, 3], special: 'divide', favors: 'rush', resists: 'check',
+    patternName: '꼬리 질문', weakness: '모르는 것을 아는 척', speed: 105, damage: 6, directions: [3, 3, 3], special: 'divide', favors: 'rush', resists: 'check',
   },
   {
     course: '', exam: 'final', round: 'personality', ability: 'com', name: '인성면접', pattern: 'personalityInterview',
-    patternName: '압박 질문', weakness: '외운 답', speed: 105, damage: 6, directions: [1, 2, 3], special: 'ask', favors: 'solve', resists: 'check',
+    patternName: '압박 질문', weakness: '외운 답', speed: 105, damage: 6, directions: [3, 3, 3], special: 'ask', favors: 'solve', resists: 'check',
   },
   {
     course: '', exam: 'final', round: 'oral', ability: 'log', name: '전공구술', pattern: 'oralExam',
-    patternName: '칠판 앞', weakness: '기초 정의', speed: 105, damage: 6, directions: [1, 2, 3], special: 'weakness', favors: 'rush', resists: 'solve',
+    patternName: '칠판 앞', weakness: '기초 정의', speed: 105, damage: 6, directions: [3, 3, 3], special: 'weakness', favors: 'rush', resists: 'solve',
   },
   {
     course: '', exam: 'final', round: 'interview', ability: 'com', name: '면접', pattern: 'labInterview',
-    patternName: '지원 동기', weakness: '논문 한 편', speed: 105, damage: 6, directions: [1, 2, 3], special: 'ask', favors: 'check', resists: 'rush',
+    patternName: '지원 동기', weakness: '논문 한 편', speed: 105, damage: 6, directions: [3, 3, 3], special: 'ask', favors: 'check', resists: 'rush',
   },
 ];
 

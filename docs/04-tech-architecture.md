@@ -57,6 +57,7 @@ e3에게 코어 타입이나 함수가 더 필요하면 직접 고치지 않고 
 | 동아리 | `clubs`, `clubDone`, `clubActive`, `clubSemesters` |
 | 자원 | `fatigue`, `mental`, `money`, `menhera`, `ap`, `usedCaffeine`, `burnout` |
 | 학기 | `courses`, `history`, `cheatsheets`, `items`, `bought`, `assignmentDone`, `offer`, `vacationCards`, `vacationPicked`, `seasonalCredits`, `log`, `mockDone` |
+| 랜덤 이벤트 | `event`(지금 뜬 카드), `seenEvents` |
 | 3~4학년 | `track`, `career`, `methods`, `methodCards`, `postings`, `activities`, `failed`, `hackathonWon`, `labContact`, `delegated` |
 | 끝 | `finalRun`(최종 전형 진행), `ending`, `battle`(진행 중인 보스전, 저장하지 않음) |
 
@@ -88,9 +89,11 @@ Action: { type: 'battle', command: 'solve' | 'rush' | 'check' | 'plan' | 'giveUp
       | { type: 'battleItem', item: 'energyBar' | 'earplugs' | 'summary' }
       | { type: 'dodge', hits: number; shards: number }   // 화면이 탄막을 끝내고 넘긴다. 피격 0~9, 조각 0~상한(스치기가 있으면 2배까지 받아 자른다, D128)
       | { type: 'skipPractice' }
+      | { type: 'event', choice: 0 | 1 } // 카드가 떠 있으면 이것만 (D131)
 Event:  attack { command, damage } | damaged { amount } | revived { hp }
       | battleEnd { course, exam, score, reason: 'cleared' | 'turns' | 'down' | 'blank' }  // 화면은 여기서 저장
       | practiceEnd | momentum | stageEnd { round, score, pass } | retry { size }
+      | randomEvent { event } | eventResult { event, choice, success }
 dodgeSpec(state): DodgeSpec | null; // 회피 단계에서만
 
 interface DodgeSpec {
@@ -149,7 +152,7 @@ interface DodgeSpec {
 - base64url은 `A-Za-z0-9-_`만 써서 쿠키 값에 추가 인코딩이 필요 없다. JSON을 `encodeURIComponent`로 감싸면 최악 상태가 2889바이트로, base64url(2117)보다 크다.
 - JSON은 짧은 키와 배열을 쓰고, 문자열 id 대신 data 배열의 index를 저장한다.
 
-저장 키(`src/core/save.ts`, 버전 7):
+저장 키(`src/core/save.ts`, 버전 8):
 
 | 키 | 뜻 |
 |---|---|
@@ -163,6 +166,7 @@ interface DodgeSpec {
 | hs | 이력 `[과목, 점수, 재수강]` |
 | tr, cr, mt, mc, pt, ac, af, fl | 세부전공, 진로, 공부법, 후보, 공고, 참여 중 활동 `[id, 남은 턴, 좋은 동료]`, 실패, `[해커톤 우승, 컨택]` |
 | fr, dg, en | 최종 전형 진행, 위임 횟수, 엔딩 |
+| ev, se | 지금 뜬 랜덤 카드, 나온 카드 (버전 7 이하는 없음) |
 
 ### 10.3 크기
 

@@ -18,7 +18,7 @@ function states(seed: number, steps: number): GameState[] {
 }
 
 /** 본문을 바꾸고 체크섬을 다시 맞춘다. */
-function forge(raw: string, change: (data: Record<string, unknown>) => void, version = '7') {
+function forge(raw: string, change: (data: Record<string, unknown>) => void, version = '8') {
   const data = JSON.parse(atob(raw.split('.')[2].replace(/-/g, '+').replace(/_/g, '/')));
   change(data);
   const body = btoa(JSON.stringify(data)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -90,7 +90,7 @@ describe('거부', () => {
   });
 
   test('모르는 버전', () => {
-    expect(reason(forge(raw, () => {}, '8'))).toBe('version');
+    expect(reason(forge(raw, () => {}, '9'))).toBe('version');
   });
 
   test.each<[string, unknown]>([

@@ -19,7 +19,7 @@ export const NOT_ACTIONS = ['돌아가기', '다시 뽑기', '도움말', '선�
 const finalNext = ({ finalRun: { step, lab, round } }, ROUND_NAMES, JOB_ROUNDS) =>
   (step === 'ready' ? `${ROUND_NAMES[lab ? ['oral', 'interview'][round] : JOB_ROUNDS[round].round]} 시작` : '계속');
 
-export function buttonPath({ names, COURSES, SHOP, METHODS, ACTIVITIES, BOSSES, guide, LABS, ROUND_NAMES, JOB_ROUNDS, assignmentCourse }, a, s) {
+export function buttonPath({ names, COURSES, SHOP, METHODS, ACTIVITIES, BOSSES, EVENTS, guide, LABS, ROUND_NAMES, JOB_ROUNDS, assignmentCourse }, a, s) {
   const job = names.JOB[a.job];
   const course = COURSES[a.course]?.name;
   // Campus의 버튼은 띄어쓰기 없는 긴 과목명을 줄여 쓴다(scenes/campus.ts의 buttonName)
@@ -55,6 +55,7 @@ export function buttonPath({ names, COURSES, SHOP, METHODS, ACTIVITIES, BOSSES, 
     caffeine: () => ['카페인'],
     buy: () => ['상점', SHOP[a.item].name, ...(a.job ? [job] : [])],
     battle: () => ({ solve: ['풀이'], rush: ['몰아 풀기'], check: ['검토'], plan: ['전략'], giveUp: [quit, `${quit} 확정`] })[a.command],
+    event: () => [EVENTS.find((e) => e.id === s.event).choices[a.choice].label],
     skipPractice: () => ['모의시험 건너뛰기'],
     battleItem: () => ['소지품', SHOP[a.item].name],
     assignment: () => ['과제', MODE[a.mode]],

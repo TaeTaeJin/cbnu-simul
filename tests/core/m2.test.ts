@@ -11,7 +11,7 @@ const act = (s: GameState, ...actions: Action[]) =>
   actions.reduce((state, a) => {
     const result = reduce(state, a).state;
     expect(result, JSON.stringify(a)).not.toBe(state); // 거부된 행동이 섞이면 실패
-    return result;
+    return result.event ? { ...result, event: null } : result; // 랜덤 카드는 치우고 간다
   }, s);
 
 const index = (id: string) => COURSES.findIndex((c) => c.id === id);

@@ -9,6 +9,7 @@ import type { Action, GameEvent, GameState, MethodId, SolveStyle } from '../../s
 const run = (s: GameState, action: Action): { state: GameState; events: GameEvent[] } => {
   const result = reduce(s, action);
   expect(result.state, JSON.stringify(action)).not.toBe(s);
+  if (result.state.event) result.state = { ...result.state, event: null }; // 랜덤 카드는 치우고 간다
   return result;
 };
 const act = (s: GameState, action: Action) => run(s, action).state;

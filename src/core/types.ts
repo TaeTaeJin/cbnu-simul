@@ -55,6 +55,27 @@ export type MethodId = // 공부법 (D111). 뒤에만 추가한다
   | 'errorNote' | 'questionKing' | 'modelAnswer' | 'strongHeart' | 'caffeineBody' | 'earlyBird' | 'nightOwl'
   | 'summarizer' | 'teamLeader' | 'promptSmith' | 'lastMinute' | 'frugal' | 'walker' | 'checker' | 'deepFocus'
   | 'sharpSolver' | 'graze' | 'eraser' | 'bigDesk' | 'secondWind';
+export type EventId = // 랜덤 이벤트 (D131). 뒤에만 추가한다
+  | 'seniorMeal' | 'laptop' | 'cold' | 'eventStaff' | 'gameNight' | 'ghostMember' | 'scholarship' | 'serverDown'
+  | 'festival' | 'heatWave' | 'clubShow' | 'ossIssue' | 'juniorAsk' | 'firstSnow';
+export type Season = 'spring' | 'summer' | 'fall' | 'winter'; // 1학기 턴1 봄, 턴2 여름, 2학기 가을, 겨울 (D95)
+/** 선택지의 효과. 화면이 그대로 숫자로 보여 준다. 성장 효율과 성향 보너스는 곱하지 않는다 */
+export type EventEffect = Partial<Record<ExpId | AbilityId | 'ap' | 'money' | 'fatigue' | 'mental' | 'readiness', number>>;
+export interface EventChoice {
+  label: string;
+  effect: EventEffect;
+  check?: { ability: AbilityId; min: number; fail: EventEffect }; // 능력치가 모자라면 effect 대신 fail
+}
+export interface EventDef {
+  id: EventId;
+  title: string;
+  text: string;
+  from?: number; // 이 학기부터 (0 = 1-1)
+  season?: Season;
+  club?: true; // 동아리원만
+  gpa?: number; // 누적 평점이 이 이상
+  choices: [EventChoice, EventChoice];
+}
 export type EndingId = // D23, D49, D118
   | 'jobStartup' | 'jobMid' | 'jobBig' | 'grad' | 'founder' | 'professor' | 'clubLegend'
   | 'jobFail' | 'gradFail' | 'burnout' | 'deferred';
@@ -206,6 +227,8 @@ export interface GameState {
   finalRun: FinalRun | null; // phase가 finalBoss일 때
   delegated: number; // 과제를 AI에 전부 맡긴 횟수 (D54)
   history: CourseRecord[];
+  event: EventId | null; // 지금 뜬 카드. 고를 때까지 다른 행동을 할 수 없다 (D131)
+  seenEvents: EventId[]; // 이번 판에 나온 카드
 }
 
 export type AssignmentMode = 'direct' | 'assist' | 'delegate';
@@ -242,6 +265,7 @@ export type Action =
   | { type: 'acceptOffer'; job: JobId } // 팀 프로젝트 제안
   | { type: 'acceptOffer'; course: number } // 그룹 스터디 제안
   | { type: 'declineOffer' }
+  | { type: 'event'; choice: 0 | 1 } // 랜덤 이벤트의 선택지
   | { type: 'toggleElective'; course: number } // 수강신청: 전선 넣기·빼기
   | { type: 'joinClub'; club: ClubId } // 같은 갈래의 동아리는 바뀐다
   | { type: 'setGender'; gender: Gender } // create에서만
@@ -258,6 +282,8 @@ export type GameEvent =
   | { type: 'attack'; command: SolveStyle | 'plan'; damage: number }
   | { type: 'damaged'; amount: number }
   | { type: 'revived'; hp: number } // 기사회생(D128)
+  | { type: 'randomEvent'; event: EventId }
+  | { type: 'eventResult'; event: EventId; choice: 0 | 1; success: boolean } // success는 check를 통과했는가
   | { type: 'battleEnd'; course: number; exam: ExamId; score: number; reason: BattleEndReason } // 저장 시점
   | { type: 'practiceEnd'; score: number; skipped: boolean } // 저장 시점. 성적에는 남지 않는다
   | { type: 'missedAssignment'; course: number }
