@@ -137,12 +137,12 @@ Grades → Vacation → Register (다음 학기)
 턴 규칙은 core, 탄막 실행은 game이 맡는다.
 
 ```ts
-// core
-startBattle(state, bossKey): BattleState;          // HP = max(30, mental)
-battleReduce(b, cmd: 'solve'|'plan'|'item'|'giveUp'): { b; events };
-dodgeSpec(b): DodgeSpec;                           // 이번 적 턴의 탄막 조건
-applyDodge(b, result: { hits: number; shards: number }): { b; events };
-finishBattle(state, b): GameState;                 // 점수 = 깎은 보스 HP %, 잃은 HP의 절반만 멘탈 차감
+// core. 모두 reduce로만 바뀐다(D83)
+GameState.battle: Battle | null;                   // midterm·final에 보스가 있으면 채워지고, 끝나면 null
+Action: { type: 'battle', command: 'solve' | 'plan' | 'giveUp' }
+      | { type: 'battleItem', item: BattleItem }
+      | { type: 'dodge', hits: number; shards: number }   // 화면이 탄막을 끝내고 넘긴다
+dodgeSpec(state): DodgeSpec | null;                // 이번 회피의 탄막 조건
 
 interface DodgeSpec {
   pattern: string; seed: number;
