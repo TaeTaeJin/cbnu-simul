@@ -4,22 +4,20 @@
 
 ## 역할
 - 오케스트레이터(Opus 세션): 사용자와 grill-me 인터뷰, 문서 확정, 작업 분해·지시·리뷰. 직접 코드를 쓰지 않는다.
-- 작업자: Claude Code Sonnet 5.5 세션 2개(`cbnu-simul-b4`, `cbnu-simul-77`). SendMessage로 지시하고 완료 보고를 받는다. 세션 이름은 재시작 후 바뀔 수 있으니 ListAgents로 다시 확인한다.
+- 작업자: Claude Code Sonnet 5.5 세션 2개(현재 `cbnu-simul-7b`, `cbnu-simul-e3`). SendMessage로 지시하고 완료 보고를 받는다. 세션 이름은 재시작 후 바뀔 수 있으니 ListAgents로 다시 확인한다.
 - 작업자 규칙: 지시받은 경로만 수정, git commit 금지, 끝나면 3~5줄 요약 보고.
 
 ## 지금까지 한 일
 - git init, grill-me·grilling 스킬 설치(`.claude/skills/`, 출처 mattpocock/skills)
 - 원본 기획서 보관: `00-original-spec-v0.2.md` (6.5절까지만 있음)
 - 사전 조사 완료: `research/cbnu-curriculum.md`, `research/final-boss-reference.md`
-- grill-me 라운드 1~3 완료 → `decisions.md` D1~D25
+- grill-me 라운드 1~4 완료 → `decisions.md` D1~D54 (충돌 시 라운드 4 우선)
 
 ## 다음 할 일
-1. grill-me 라운드 4: `decisions.md`의 "남은 인터뷰" 항목. 한 라운드에 지금 답할 수 있는 질문을 모두 묶어 번호와 추천안을 붙여 묻는다.
-2. 인터뷰를 마치면 문서를 작성한다(작업자에게 초안을 맡기고 오케스트레이터가 리뷰):
-   - `01-game-design.md` GDD, `02-curriculum.md` 과목→게임 데이터 매핑, `03-balance.md` 수치표
-   - `04-tech-architecture.md` (Vite + TS + Phaser 3, 규칙 엔진 분리, LocalStorage 스키마)
-   - `05-task-breakdown.md` 작업 단위와 완료 기준, 루트 `CLAUDE.md` 작업자 규칙
-3. 개발 단계: b4는 코어 규칙 엔진, 77은 Phaser 화면·보스전. 마일스톤 M1~M5(계획 파일 참고)
+1. 문서 초안 01~05 완료, 리뷰·2차 시뮬레이션 반영(D41~D50). 보고 페이지 원본은 `report/index.html`
+2. **진행 중: M1 개발**(`05-task-breakdown.md`). 7b = M1-1~M1-4, e3 = M1-5~M1-6. 리뷰 통과분을 오케스트레이터가 `main`에 push(D51·D52)
+3. M1 완료 후 남은 단계 브리핑(D53). 이때 D54의 잠정 항목과 루트 `CLAUDE.md` 생성 여부를 다시 확인
+4. 러브콜·번아웃 엔딩 0%, 동아리의 전설 0~2%는 M5 밸런스에서 조건 조정. private 저장소의 GitHub Pages는 요금제에 따라 막힐 수 있어 M5 전에 확인
 
 ## 계획 원본
 `/home/user/.claude/plans/94452e99-48d6-473f-965d-f58cbfe5ce22-drafts/plan-for-review.md`
