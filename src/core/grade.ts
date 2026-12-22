@@ -19,3 +19,9 @@ export function gpa(history: CourseRecord[]): number {
   }
   return credits ? points / credits : 0;
 }
+
+/** 이수 학점(D98). F는 빼고, 같은 과목은 한 번만 센다. P 교양은 포함한다. */
+export function earnedCredits(history: CourseRecord[]): number {
+  const passed = new Set(history.filter((h) => h.score === null || gradePoint(h.score) > 0).map((h) => h.course));
+  return [...passed].reduce((sum, course) => sum + COURSES[course].credits, 0);
+}

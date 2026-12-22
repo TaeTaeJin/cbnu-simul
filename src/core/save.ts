@@ -1,10 +1,11 @@
 // docs/04 §10: <버전>.<체크섬>.<base64url(JSON)>. JSON은 ASCII뿐이라 btoa로 충분하다.
 import { COURSES } from '../data/courses';
 import { CLUBS } from '../data/balance';
-import { ABILITIES, drawVacation, EXPS, JOBS, MODES, VACATIONS } from './game';
+import { parseChoices } from './log';
+import { ABILITIES, drawVacation, EXPS, ITEMS, JOBS, MODES, startBattle, VACATIONS } from './game';
 import type { CentralClubId, ClubId, DeptClubId, GameState, OfferId, Phase } from './types';
 
-const VERSION = 2; // 2: 성별(gn), 방학 후보(vc)
+const VERSION = 4; // 2: 성별(gn), 방학 후보(vc). 3: 소지품(iv), 이번 턴 구매(bt), 백지 제출(cu의 7번째). 4: 고른 방학 카드(vp), 선택 기록(lg)
 const SALT = 'cbnu-simul';
 // 아래 배열은 번호로 저장한다. 뒤에만 추가한다.
 const PHASES: Phase[] = [
@@ -35,6 +36,8 @@ export function encodeSave(s: GameState): string {
     jt: JOBS.indexOf(s.jobTrait),
     gn: s.gender === 'f' ? 1 : 0,
     vc: s.vacationCards.map((c) => VACATIONS.indexOf(c)),
+    vp: s.vacationPicked.map((c) => VACATIONS.indexOf(c)),
+    lg: s.log,
     ps: s.personality === 'intro' ? 1 : 0,
     cb: [s.clubs.dept, s.clubs.central].map((c) => (c ? CLUB_IDS.indexOf(c) : -1)),
     cd: [s.clubDone.dept, s.clubDone.central].map(Number),
@@ -49,7 +52,9 @@ export function encodeSave(s: GameState): string {
     ad: s.assignmentDone ? MODES.indexOf(s.assignmentDone) + 1 : 0,
     of: s.offer ? OFFERS.indexOf(s.offer) : -1,
     cs: s.cheatsheets,
-    cu: s.courses.map((p) => [p.course, p.readiness, p.prep, p.assignment, p.midterm, p.final]),
+    iv: s.items.map((item) => ITEMS.indexOf(item)),
+    bt: [s.bought.meal, s.bought.lecture].map(Number),
+    cu: s.courses.map((p) => [p.course, p.readiness, p.prep, p.assignment, p.midterm, p.final, Number(p.blank)]),
     hs: s.history.map((h) => [h.course, h.score, Number(h.retake)]),
   };
   const body = btoa(JSON.stringify(data)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -71,6 +76,7 @@ const list = (x: unknown, min: number, max = min): unknown[] => {
   check(Array.isArray(x) && x.length >= min && x.length <= max);
   return x;
 };
+const vacation = (x: unknown) => VACATIONS[int(x, 0, VACATIONS.length - 1)];
 const flag = (x: unknown) => int(x, 0, 1) === 1;
 const score = (x: unknown) => (x === null ? null : num(x, 0, 100));
 const course = (x: unknown) => int(x, 0, COURSES.length - 1);
@@ -92,6 +98,7 @@ function read(d: Record<string, unknown>): GameState {
   const [deptDone, centralDone] = list(d.cd, 2);
   const offer = int(d.of, -1, OFFERS.length - 1);
   const done = int(d.ad, 0, MODES.length);
+  const [meal, lecture] = list(d.bt, 2);
   return {
     seed: int(d.sd, 0, 0xffffffff),
     rng: int(d.rs, 0, 0xffffffff),
@@ -111,14 +118,20 @@ function read(d: Record<string, unknown>): GameState {
     mental: num(d.mn, 0, 100),
     money: int(d.gd, 0, 1_000_000),
     menhera: flag(d.mh),
-    ap: int(d.ap, 0, 11),
+    ap: int(d.ap, 0, 14), // 11 + 컨디션 1 + 카페인 2
     usedCaffeine: flag(d.cf),
     assignmentDone: done ? MODES[done - 1] : null,
     offer: offer < 0 ? null : OFFERS[offer],
-    vacationCards: list(d.vc, 0, VACATIONS.length).map((c) => VACATIONS[int(c, 0, VACATIONS.length - 1)]),
+    vacationCards: list(d.vc, 0, VACATIONS.length).map(vacation),
+    vacationPicked: list(d.vp, 0, 2).map(vacation),
+    log: list(d.lg, 0, 24).map((codes) => {
+      check(typeof codes === 'string');
+      parseChoices(codes);
+      return codes;
+    }),
     cheatsheets: list(d.cs, 0, 12).map(course),
     courses: list(d.cu, 0, 12).map((row) => {
-      const [c, readiness, prep, assignment, midterm, final] = list(row, 6);
+      const [c, readiness, prep, assignment, midterm, final, blank] = list(row, 7);
       return {
         course: course(c),
         readiness: score(readiness),
@@ -126,8 +139,12 @@ function read(d: Record<string, unknown>): GameState {
         assignment: score(assignment),
         midterm: score(midterm),
         final: score(final),
+        blank: flag(blank),
       };
     }),
+    items: list(d.iv, 0, ITEMS.length).map((i) => ITEMS[int(i, 0, ITEMS.length - 1)]),
+    bought: { meal: flag(meal), lecture: flag(lecture) },
+    battle: null,
     history: list(d.hs, 0, 100).map((row) => {
       const [c, value, retake] = list(row, 3);
       return { course: course(c), score: score(value), retake: flag(retake) };
@@ -135,10 +152,21 @@ function read(d: Record<string, unknown>): GameState {
   };
 }
 
-/** 버전 1에는 성별과 방학 후보가 없다. 방학 중이던 저장은 후보를 지금 뽑는다. */
-function fromVersion1(d: Record<string, unknown>): GameState {
-  const state = read({ ...d, gn: 0, vc: [] });
-  if (state.phase === 'vacation') drawVacation(state);
+/** 옛 버전의 JSON을 지금 형식으로 채운다. 1: 성별·방학 후보 없음, 2: 소지품·백지 제출 없음, 3: 고른 방학 카드·선택 기록 없음. */
+function migrate(version: number, d: Record<string, unknown>): Record<string, unknown> {
+  const v2 = version === 1 ? { ...d, gn: 0, vc: [] } : d;
+  if (version >= 4) return v2;
+  const v4: Record<string, unknown> = { ...v2, vp: [], lg: [] };
+  if (version === 3) return v4;
+  const cu = Array.isArray(v4.cu) ? v4.cu.map((row) => (Array.isArray(row) ? [...row, 0] : row)) : v4.cu;
+  return { ...v4, cu, iv: [], bt: [0, 0] };
+}
+
+function load(version: number, data: Record<string, unknown>): GameState {
+  const state = read(migrate(version, data));
+  // 버전 1의 방학 중 저장은 후보를 지금 뽑는다
+  if (version === 1 && state.phase === 'vacation') drawVacation(state);
+  startBattle(state); // 보스전은 저장하지 않고 다시 만든다
   return state;
 }
 
@@ -147,10 +175,10 @@ export function decodeSave(raw: string): DecodeResult {
   if (!match) return { ok: false, reason: 'format' };
   const [, version, sum, body] = match;
   if (checksum(`${SALT}${version}.${body}`) !== sum) return { ok: false, reason: 'checksum' };
-  if (version !== '1' && version !== String(VERSION)) return { ok: false, reason: 'version' };
+  if (!['1', '2', '3', String(VERSION)].includes(version)) return { ok: false, reason: 'version' };
   try {
     const data = JSON.parse(atob(body.replace(/-/g, '+').replace(/_/g, '/')));
-    return { ok: true, state: version === '1' ? fromVersion1(data) : read(data) };
+    return { ok: true, state: load(Number(version), data) };
   } catch {
     return { ok: false, reason: 'format' };
   }

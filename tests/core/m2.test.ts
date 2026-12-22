@@ -5,6 +5,7 @@ import {
   assignmentCourse, availableActions, bond, buddyChance, isTeamAssignment, newGame, reduce,
 } from '../../src/core';
 import type { Action, ClubId, GameEvent, GameState } from '../../src/core';
+import { fight } from './helpers';
 
 const act = (s: GameState, ...actions: Action[]) =>
   actions.reduce((state, a) => {
@@ -58,10 +59,10 @@ describe('자원 (M2-1)', () => {
     expect(end(9)).toMatchObject({ money: 20, fatigue: 30 });
   });
 
-  test('AP 최소 3 (체력 3, 피로 80)', () => {
+  test('AP: 체력 3, 피로 80이면 5 (D88)', () => {
     const s = turn1({ phase: 'clubFair', fatigue: 90 });
     s.abilities.sta = 3;
-    expect(act(s, { type: 'next' }).ap).toBe(3);
+    expect(act(s, { type: 'next' }).ap).toBe(5);
   });
 
   test('개발 공부: 코딩·태그, 인프라는 해당 직군만', () => {
@@ -215,7 +216,7 @@ describe('좋은 동료와 제안 (D59)', () => {
 
   test('팀 과목 과제에서 동료를 만나면 점수 +5, 팀 과목이 아니면 없다', () => {
     // 과제 대상은 보스 과목이라, 팀 과목이 대상인 캡스톤으로 확인한다
-    const p = { course: index('capstone_1'), readiness: 40, prep: 0, assignment: null, midterm: null, final: null };
+    const p = { course: index('capstone_1'), readiness: 40, prep: 0, assignment: null, midterm: null, final: null, blank: false };
     const t: GameState = { ...s, semester: 6, courses: [p] };
     const direct: Action = { type: 'assignment', mode: 'direct' };
     expect(course(roll(t, direct, met), 'capstone_1')).toMatchObject({ assignment: 81, readiness: 59.5 });
@@ -322,11 +323,11 @@ describe('수강신청과 성적 (M2-3)', () => {
     const targets: string[] = [];
     s = act(s, { type: 'next' });
     targets.push(COURSES[assignmentCourse(s)!].id);
-    s = act(s, { type: 'assignment', mode: 'delegate' }, { type: 'next' }, { type: 'next' });
+    s = act(fight(act(s, { type: 'assignment', mode: 'delegate' }, { type: 'next' })), { type: 'next' });
     targets.push(COURSES[assignmentCourse(s)!].id);
     expect(targets).toEqual(expected);
 
-    s = act(s, { type: 'assignment', mode: 'delegate' }, { type: 'next' }, { type: 'next' });
+    s = act(fight(act(s, { type: 'assignment', mode: 'delegate' }, { type: 'next' })), { type: 'next' });
     expect(s.phase).toBe('grades');
     const scores = s.history.filter((h) => h.score !== null);
     expect(scores).toHaveLength(s.courses.filter((p) => p.readiness !== null).length);
@@ -340,12 +341,12 @@ describe('수강신청과 성적 (M2-3)', () => {
     let s = act(register(semester), ...electives.map(toggle), { type: 'next' });
     expect(COURSES[assignmentCourse(s)!].id).toBe(first);
     expect(isTeamAssignment(s)).toBe(COURSES[index(first)].team === true);
-    s = act(s, { type: 'assignment', mode: 'delegate' }, { type: 'next' }, { type: 'next' });
+    s = act(fight(act(s, { type: 'assignment', mode: 'delegate' }, { type: 'next' })), { type: 'next' });
     expect(COURSES[assignmentCourse(s)!].id).toBe(second);
   });
 
   test('전선을 이수하면 직무 태그가 평점만큼 오른다', () => {
-    const p = { course: index('graphics'), readiness: 100, prep: 100, assignment: 100, midterm: 100, final: 100 };
+    const p = { course: index('graphics'), readiness: 100, prep: 100, assignment: 100, midterm: 100, final: 100, blank: false };
     const s: GameState = { ...newGame(1), semester: 3, phase: 'final', courses: [p] };
     expect(act(s, { type: 'next' }).jobTags.fe).toBe(4);
   });

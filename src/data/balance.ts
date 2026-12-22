@@ -1,5 +1,5 @@
 // docs/03-balance.md의 수치
-import type { ClubId, ClubSlot, ExpId, AbilityId, VacationId, WorkId } from '../core/types';
+import type { ClubId, ClubSlot, ExpId, AbilityId, ShopItemId, VacationId, WorkId } from '../core/types';
 
 export const START = { mental: 70, money: 30, ai: 10, abilityMin: 3, abilityMax: 7 };
 
@@ -11,6 +11,15 @@ export const TRAIT_BONUS = {
   emb: ['foc', 'ps'],
   ai: ['lrn', 'log'],
 } as const;
+
+/** 턴 시작 AP = clamp(base + floor(체력/staPer), base, max) - 피로, 최소 floor. 컨디션 보너스는 그 뒤에 더한다 (D88) */
+export const AP = { base: 7, max: 11, staPer: 4, floor: 5 };
+
+/** 멘탈 at 이상: 성장 효율, 턴 시작 AP 추가. 낮은 단계부터 (D89) */
+export const MOOD_STAGES = [
+  { id: 'good', at: 75, efficiency: 1.1, ap: 0 },
+  { id: 'best', at: 90, efficiency: 1.15, ap: 1 },
+] as const;
 
 export const TURN = { allowance: 20, living: 10, unpaidFatigue: 10, fatigueRecovery: 10 };
 
@@ -105,14 +114,27 @@ export interface VacationEffect {
   coding?: number;
   infra?: number;
   research?: number;
+  teamwork?: number;
+  network?: number;
+  ai?: number;
   tag?: number; // 직군 성향의 직무 태그
-  lrn?: number; // 학습 능력
+  lrn?: number; // 능력치
+  com?: number;
+  soc?: number;
+  cre?: number;
+  foc?: number;
   money?: number;
   fatigue?: number;
   mental?: number;
+  award?: { chance: number; money?: number; soc?: number }; // 확률로 더 받는 것
 }
-/** 방학 카드 (03 §6). 겨울의 2/3 값은 반올림한 것이다. */
-export const VACATION: Record<VacationId, { cost: number; summer: VacationEffect; winter: VacationEffect }> = {
+/** 방학 카드 (03 §6). 겨울의 2/3 값은 반올림한 것이다. 비용과 조건은 여름·겨울이 같다. */
+export const VACATION: Record<VacationId, {
+  cost: number;
+  needsCoding?: number;
+  summer: VacationEffect;
+  winter: VacationEffect;
+}> = {
   project: {
     cost: 0,
     summer: { project: 18, coding: 12, tag: 15, fatigue: 15, mental: -5 },
@@ -130,10 +152,100 @@ export const VACATION: Record<VacationId, { cost: number; summer: VacationEffect
     summer: { coding: 15, infra: 10, tag: 18, fatigue: 15 },
     winter: { coding: 10, infra: 7, tag: 12, fatigue: 10 },
   },
+  hackathon: {
+    cost: 0,
+    summer: { project: 10, teamwork: 10, network: 5, fatigue: 15, mental: -5, award: { chance: 0.4, money: 30 } },
+    winter: { project: 7, teamwork: 7, network: 3, fatigue: 10, mental: -3, award: { chance: 0.4, money: 20 } },
+  },
+  networking: {
+    cost: 5,
+    summer: { network: 15, fatigue: 5, award: { chance: 0.5, soc: 1 } },
+    winter: { network: 10, fatigue: 3, award: { chance: 0.5, soc: 1 } },
+  },
+  opensource: {
+    cost: 0,
+    needsCoding: 20,
+    summer: { coding: 10, infra: 8, tag: 6, network: 4, fatigue: 10 },
+    winter: { coding: 7, infra: 5, tag: 4, network: 3, fatigue: 7 },
+  },
+  contest: {
+    cost: 0,
+    summer: { project: 10, cre: 1, teamwork: 6, fatigue: 12, award: { chance: 0.3, money: 40 } },
+    winter: { project: 7, cre: 1, teamwork: 4, fatigue: 8, award: { chance: 0.3, money: 27 } },
+  },
+  cert: {
+    cost: 15,
+    summer: { coding: 6, infra: 6, foc: 1, fatigue: 8 },
+    winter: { coding: 4, infra: 4, foc: 1, fatigue: 5 },
+  },
+  travel: {
+    cost: 40,
+    summer: { mental: 35, fatigue: -25, cre: 1 },
+    winter: { mental: 23, fatigue: -17, cre: 1 },
+  },
+  volunteer: {
+    cost: 0,
+    summer: { soc: 1, com: 1, network: 6, mental: 8, fatigue: 5 },
+    winter: { soc: 1, com: 1, network: 4, mental: 5, fatigue: 3 },
+  },
+  paper: {
+    cost: 0,
+    summer: { research: 12, lrn: 1, ai: 3, fatigue: 8 },
+    winter: { research: 8, lrn: 1, ai: 2, fatigue: 5 },
+  },
 };
 /** 겨울에는 어떤 카드를 골라도 더해진다 */
 export const WINTER_BONUS: VacationEffect = { mental: 10, fatigue: -10 };
-export const VACATION_DRAW = 3;
+export const VACATION_DRAW = 5;
+export const VACATION_PICKS = { summer: 2, winter: 1 };
+
+/** 보스전 (03 §4, D63~D66, D82, D85) */
+export const BATTLE = {
+  turns: 3,
+  bossHp: 100,
+  /** 풀이 피해 = (base + 핵심 능력치×ability + 준비도×readiness) × 난이도 계수 × U(1-spread, 1+spread) */
+  damage: { base: 0.3, ability: 0.2, readiness: 0.245, spread: 0.08 },
+  difficulty: { 3: 1, 4: 0.98, 5: 0.96 } as Record<number, number>, // 3 이하는 1
+  minHp: 30, // 시작 HP = max(minHp, 멘탈)
+  mentalLoss: 0.3, // 잃은 HP 중 멘탈에서 빼는 비율 (D31)
+  /**
+   * 정답 조각(D57, D66). bonus: 조각당 다음 풀이·전략 배율, check: 마지막 회피의 검산으로 조각당 깎는 보스 HP(D82).
+   * 거리는 px, 연필 기준
+   */
+  shard: { bonus: 0.08, check: 2, max: 5, minDistance: 46, maxDistance: 96, pickRadius: 16, respawnMs: 300 },
+  dodgeMs: 7000,
+  invincibleMs: 800,
+  hitRadius: 7,
+  playerSpeed: 150,
+  /** 크기 = 기본 + 준비도 × per. max는 전략으로 넓혀도 넘지 않는다 */
+  box: { width: 150, height: 110, widthPer: 1.1, heightPer: 0.3, maxWidth: 340, maxHeight: 250 },
+  speed: { base: 1.3, per: 0.005 }, // 보스 속도 × (base - 준비도×per)
+  blankCap: 49, // 백지 제출한 과목의 점수 상한
+};
+
+/** 상점 (D84). 행동 턴에 AP 없이 산다. */
+export const SHOP: Record<ShopItemId, {
+  name: string;
+  price: number;
+  fatigue?: number;
+  devBonus?: number; // 다음 개발 공부 성장 배율 가산
+  tag?: number;
+  coding?: number;
+  hp?: number;
+  turns?: number; // 적 턴 수
+  damage?: number; // 받는 피해 배율
+  readiness?: number; // 이번 시험
+}> = {
+  meal: { name: '좋은 식사', price: 8, fatigue: -10 },
+  book: { name: '개발 서적', price: 20, devBonus: 0.5 },
+  lecture: { name: '유료 강의', price: 30, tag: 8, coding: 4 },
+  energyBar: { name: '에너지바', price: 8, hp: 20 },
+  earplugs: { name: '귀마개', price: 10, turns: 2, damage: 0.7 },
+  summary: { name: '요약 노트', price: 15, readiness: 5 },
+};
+
+/** 졸업이수기준 학점(D98). 화면 표시용이며 졸업 조건으로 쓰지 않는다. */
+export const GRADUATION_CREDITS = 130;
 
 /** 점수 하한, 등급, 평점 */
 export const GRADES = [

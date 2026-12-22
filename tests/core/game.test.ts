@@ -65,6 +65,8 @@ describe('phase 순서', () => {
     while (s.semester < until && s.phase !== 'finalBoss') {
       const actions = availableActions(s);
       const a = actions.find((x) => x.type === 'assignment' && x.mode === 'delegate')
+        ?? actions.find((x) => x.type === 'battle' && x.command === 'solve')
+        ?? actions.find((x) => x.type === 'dodge')
         ?? actions.find((x) => x.type === 'vacation')
         ?? actions.find((x) => x.type === 'next')!;
       const before = s.phase;
@@ -157,13 +159,13 @@ describe('행동', () => {
     expect(act(turn1({ mental: 30, menhera: true }), { type: 'rest' }).menhera).toBe(false);
   });
 
-  test('AP: 체력 16이면 9, 피로 80이면 -2 (D30)', () => {
+  test('AP: 체력 16이면 11, 피로 80이면 -2 (D30, D88)', () => {
     const ap = (sta: number, fatigue: number) => {
       const s = turn1({ phase: 'clubFair', fatigue });
       s.abilities.sta = sta;
       return act(s, { type: 'next' }).ap;
     };
-    expect([ap(5, 0), ap(16, 0), ap(20, 0), ap(5, 60), ap(5, 80)]).toEqual([6, 9, 9, 5, 4]);
+    expect([ap(5, 0), ap(16, 0), ap(20, 0), ap(5, 60), ap(5, 80)]).toEqual([8, 11, 11, 7, 6]);
   });
 });
 

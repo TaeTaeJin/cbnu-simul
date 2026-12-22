@@ -35,13 +35,13 @@ describe('성별 (D74)', () => {
   });
 });
 
-describe('방학 (D79)', () => {
-  test('성적 뒤에 서로 다른 3장을 뽑고, 고를 수 있는 카드가 항상 있다', () => {
+describe('방학 (D79, D90)', () => {
+  test('성적 뒤에 서로 다른 5장을 뽑고, 고를 수 있는 카드가 항상 있다', () => {
     const seen = new Set<VacationId>();
-    for (let rng = 0; rng < 500; rng++) {
+    for (let rng = 0; rng < 800; rng++) {
       const s = act({ ...newGame(1), rng, phase: 'grades', money: 0 }, { type: 'next' });
       expect(s.phase).toBe('vacation');
-      expect(new Set(s.vacationCards).size).toBe(3);
+      expect(new Set(s.vacationCards).size).toBe(5);
       expect(availableActions(s).length).toBeGreaterThan(0);
       s.vacationCards.forEach((c) => seen.add(c));
     }
@@ -53,7 +53,7 @@ describe('방학 (D79)', () => {
     for (const a of [{ type: 'next' }, { type: 'vacation', card: 'bootcamp' }, { type: 'vacation', card: 'rest' }] as Action[]) {
       expect(reduce(s, a).state).toBe(s);
     }
-    expect(take(s, 'books')).toMatchObject({ semester: 1, phase: 'semesterStart', vacationCards: [], money: 49 });
+    expect(take(s, 'books')).toMatchObject({ semester: 0, phase: 'vacation', vacationPicked: ['books'], money: 49 });
   });
 
   test('여름(1-1 뒤): 프로젝트 집중', () => {
@@ -126,14 +126,15 @@ describe('저장 버전 1 → 2', () => {
     expect(s.courses[4]).toMatchObject({ readiness: 42.5, assignment: 69.2 });
     expect(act(s, { type: 'next' }).phase).toBe('clubFair');
     expect(load(encodeSave(s))).toEqual(s);
-    expect(encodeSave(s).startsWith('2.')).toBe(true);
+    expect(encodeSave(s).startsWith('4.')).toBe(true);
   });
 
   test('방학 중이던 저장은 후보를 뽑아 다음 학기로 갈 수 있다', () => {
     const s = load(VACATION_V1);
     expect(s).toMatchObject({ phase: 'vacation', money: 50 });
-    expect(s.vacationCards).toHaveLength(3);
+    expect(s.vacationCards).toHaveLength(5);
     expect(load(VACATION_V1)).toEqual(s);
-    expect(act(s, availableActions(s)[0]).semester).toBe(1);
+    const first = act(s, availableActions(s)[0]);
+    expect(act(first, availableActions(first)[0]).semester).toBe(1);
   });
 });
