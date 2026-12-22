@@ -140,11 +140,19 @@ class Player {
   }
 }
 
+/** 지금 화면에서 할 수 있는 행동. 학기 시작은 공부법, 진로, 나머지를 한 화면씩 차례로 보여 준다(M4-5). */
+function onScreen(core, s) {
+  const actions = core.availableActions(s);
+  const step = s.phase !== 'semesterStart' ? undefined : s.methodCards.length ? 'pickMethod' : s.semester === 6 && s.career === null ? 'setCareer' : undefined;
+  return step ? actions.filter((a) => a.type === step) : actions;
+}
+
 /** 켜진 버튼과 가능한 행동이 정확히 같은지. 다르면 설명을 돌려준다. */
 async function audit(player, core, state) {
+  if (player.view.scene === 'battle' && player.view.sub === 'result') await player.press('계속'); // 행동 턴 앞의 해커톤·공모전 결과
   await player.toRoot();
   const shown = await player.enabledPaths();
-  const wanted = core.availableActions(state).map((a) => buttonPath(core, a, state));
+  const wanted = onScreen(core, state).map((a) => buttonPath(core, a, state));
   const same = (a, b) => a.length === b.length && a.every((label, i) => matches(label, b[i]));
   const missing = wanted.filter((w) => !shown.some((s) => same(s, w)));
   const extra = shown.filter((s) => !wanted.some((w) => same(s, w)));
@@ -222,7 +230,7 @@ async function playRoute(browser, url, core, id, route, covered) {
         result.audits += 1;
         if (problem) result.errors.push(problem);
       }
-      const fresh = o.cover ? core.availableActions(state).filter((a) => a.type !== 'next' && !covered.has(actionKey(a))) : [];
+      const fresh = o.cover ? onScreen(core, state).filter((a) => a.type !== 'next' && !covered.has(actionKey(a))) : [];
       const action = fresh.find((a) => /Offer/.test(a.type)) ?? fresh.find((a) => a.type !== 'assignment') ?? fresh[0] ?? decide(core, state, route, memo);
       covered.add(actionKey(action));
       const before = state;

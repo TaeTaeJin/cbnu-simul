@@ -13,7 +13,7 @@ export const BATTLE_SUBMENUS = ['소지품', '백지 제출'];
 export const BROWSE = ['동아리 바꾸기', '둘러보기'];
 export const BROWSE_NEXT = '수강신청하러 가기';
 /** 규칙 엔진의 행동이 아닌 버튼 */
-export const NOT_ACTIONS = ['돌아가기', '다시 뽑기', '도움말', '선택 기록', '전체 화면', '효과 끄기', '효과 켜기', '보스전 안내', '안내 다시 보기'];
+export const NOT_ACTIONS = ['돌아가기', '다시 뽑기', '도움말', '선택 기록', '전체 화면', '효과 끄기', '효과 켜기', '보스전 안내', '안내 다시 보기', '소리'];
 
 export function buttonPath({ names, COURSES, SHOP, METHODS, ACTIVITIES, assignmentCourse }, a, s) {
   const job = names.JOB[a.job];

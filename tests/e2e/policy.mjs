@@ -5,7 +5,8 @@ import { pathToFileURL } from 'node:url';
 import { build } from 'vite';
 
 export const ROOT = resolve(import.meta.dirname, '../..');
-export const CACHE = resolve(ROOT, 'node_modules/.cache/e2e');
+/** 저장소를 복사해 따로 점검할 때는 E2E_CACHE로 빌드 자리를 나눈다 */
+export const CACHE = process.env.E2E_CACHE ?? resolve(ROOT, 'node_modules/.cache/e2e');
 const CORE = resolve(CACHE, 'core/core.js');
 
 export async function buildCore() {
@@ -76,8 +77,8 @@ export function decide(core, s, r, memo) {
   }
   if (s.phase === 'create' && r.gender && s.gender !== r.gender) return find('setGender', (a) => a.gender === r.gender);
   const chosen = find('chooseTrack', (a) => a.track === (r.track ?? 'sw'))
-    ?? (s.career === null || (r.change && s.semester === 7) ? find('setCareer', (a) => a.career === (s.semester === 7 && r.change ? r.change : r.career ?? 'job')) : undefined)
     ?? (r.methods ?? []).map((id) => find('pickMethod', (a) => a.method === id)).find(Boolean) ?? find('pickMethod')
+    ?? (s.career === null || (r.change && s.semester === 7) ? find('setCareer', (a) => a.career === (s.semester === 7 && r.change ? r.change : r.career ?? 'job')) : undefined)
     ?? (r.join ?? []).map((id) => find('joinActivity', (a) => a.activity === id)).find(Boolean);
   if (chosen && !(chosen.type === 'setCareer' && chosen.career === s.career) && !(chosen.type === 'chooseTrack' && chosen.track === s.track)) return chosen;
   if (s.phase === 'vacation') {
