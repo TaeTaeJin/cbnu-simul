@@ -6,6 +6,12 @@
 
 ## 해 보기
 
+**<https://taetaejin.github.io/cbnu-simul/>**
+
+PC와 키보드로 하는 게임이고 한국어만 지원합니다.
+
+### 직접 실행하기
+
 [Node.js](https://nodejs.org/) 22.12 이상(22 또는 24)이 필요합니다.
 
 ```bash
@@ -15,7 +21,7 @@ npm ci
 npm run dev
 ```
 
-브라우저에서 <http://localhost:5173/cbnu-simul/>을 엽니다. PC와 키보드로 하는 게임이고 한국어만 지원합니다. 온라인에서 바로 할 수 있는 주소는 아직 없습니다.
+브라우저에서 <http://localhost:5173/cbnu-simul/>을 엽니다.
 
 ## 어떤 게임인가
 
@@ -67,6 +73,8 @@ Vite, TypeScript, Phaser 3를 씁니다. 게임 규칙은 화면과 분리된 �
 | `npm run build` | 타입 검사와 배포용 빌드(`dist/`) |
 | `npm test` | 단위 테스트 |
 | `npm run e2e` | 실제 브라우저로 끝까지 플레이하는 점검. Playwright의 크로미움이나 `CHROME_PATH`가 필요합니다 |
+
+`main`에 푸시하면 테스트와 빌드를 거쳐 GitHub Pages에 자동으로 배포됩니다.
 
 설계와 결정의 기록은 [`docs/`](docs/)에 있습니다. [게임 디자인](docs/01-game-design.md), [밸런스](docs/03-balance.md), [기술 구조](docs/04-tech-architecture.md), [테스트](docs/06-testing.md)부터 보면 됩니다.
 
