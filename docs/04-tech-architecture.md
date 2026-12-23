@@ -130,9 +130,9 @@ interface DodgeSpec {
 - 배경은 고정하고 작은 움직임만 남긴다(D69).
 - 글꼴은 Galmuri11(SIL OFL 1.1, `public/CREDITS.md`). 원본 크기의 정수배로만 쓴다.
 
-## 9. 배포 (보류, D117)
+## 9. 배포 (D154)
 
-배포하지 않고 로컬호스트에서 완성한다. `.github/workflows/`는 만들지 않았다. `vite.config.ts`의 `base`는 `/cbnu-simul/`이고 브랜치는 `main`이다.
+`main`에 푸시하면 `.github/workflows/deploy.yml`이 단위 테스트와 빌드를 거쳐 GitHub Pages에 올린다. 브라우저 점검(e2e)은 푸시 전에 직접 돌린다. `vite.config.ts`의 `base`는 `/cbnu-simul/`이고 브랜치는 `main`이다.
 
 스크립트: `dev`, `build`(`tsc --noEmit && vite build`), `test`(`vitest run`), `typecheck`, `e2e`(`docs/06-testing.md`).
 
