@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { PENCIL } from './game/cursor';
+import { fitDisplay } from './game/display';
 import { spark } from './game/fx';
 import { FONT } from './game/menu';
 import { HEIGHT, WIDTH, screenZoom } from './game/scale';
@@ -48,6 +49,7 @@ async function main(): Promise<void> {
   game.events.once('ready', () => {
     game.input.defaultCursor = PENCIL;
     game.canvas.style.cursor = PENCIL;
+    fitDisplay(game); // 창 크기와 dpr을 매 프레임 살핀다. dpr만 바뀌면 resize 이벤트가 오지 않는다
   });
   window.addEventListener('pointerdown', (e) => spark(e.clientX, e.clientY));
   initSound();
@@ -63,11 +65,6 @@ async function main(): Promise<void> {
   // code는 한글 입력 상태에서도 같다
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFullscreen();
-  });
-  // dpr만 바뀌면 resize 이벤트가 오지 않으므로 매 프레임 비교한다.
-  game.events.on('step', () => {
-    const next = zoom();
-    if (game.scale.zoom !== next) game.scale.setZoom(next);
   });
 }
 

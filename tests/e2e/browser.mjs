@@ -80,7 +80,7 @@ class Player {
     await this.page.evaluate(() => { window.__g.scene.getScenes(true)[0].children.list[0].e2eSeen = true; });
     if (this.mouse) {
       await this.page.waitForTimeout(320); // 장면 시작 직후의 클릭은 게임이 무시한다
-      const box = await this.page.locator('canvas').boundingBox();
+      const box = await this.page.locator('canvas').first().boundingBox();
       const { x, y } = spot ?? buttons[i];
       await this.page.mouse.click(box.x + (x * box.width) / 640, box.y + (y * box.height) / 360);
     } else if (spot) {

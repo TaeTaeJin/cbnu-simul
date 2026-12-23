@@ -12,6 +12,14 @@ export function px(g: G, color: string, x: number, y: number, w: number, h: numb
   g.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, Math.round(w / 2) * 2, Math.round(h / 2) * 2);
 }
 
+/** 움직이는 것은 모양째로 1px씩 옮긴다. 줄마다 따로 반올림하면 흐르는 동안 모양이 일그러진다(D155). */
+function moved(g: G, x: number, y: number, draw: () => void): void {
+  g.save();
+  g.translate(Math.round(x), Math.round(y));
+  draw();
+  g.restore();
+}
+
 export const noise = (n: number): number => {
   const s = Math.sin(n * 127.1) * 43758.5;
   return s - Math.floor(s);
@@ -91,11 +99,11 @@ function drifting(g: G, t: number): void {
     const y = ((noise(i + 90) * 380 + t * 22 * z) % 380) - 10;
     const at = x + Math.sin(t * 1.7 + i) * 6;
     const size = z > 1 ? 4 : 2;
-    if (season === 'spring') px(g, i % 3 ? '#ffc4cf' : '#fff0f2', at, y, size, size);
-    else if (season === 'winter') px(g, '#ffffff', at, y, size, size);
+    if (season === 'spring') moved(g, at, y, () => px(g, i % 3 ? '#ffc4cf' : '#fff0f2', 0, 0, size, size));
+    else if (season === 'winter') moved(g, at, y, () => px(g, '#ffffff', 0, 0, size, size));
     else if (season === 'summer') {
       if (Math.sin(t * 2 + i * 1.7) > 0.3) px(g, '#fff7c4', noise(i + 3) * 640, 30 + noise(i + 7) * 200, 2, 2);
-    } else px(g, ['#d9702e', '#f2b03a', '#a8402a'][i % 3], at, y, size + 2, size);
+    } else moved(g, at, y, () => px(g, ['#d9702e', '#f2b03a', '#a8402a'][i % 3], 0, 0, size + 2, size));
   }
 }
 
@@ -114,8 +122,10 @@ export function drawCampus(g: G, t: number): void {
   for (let i = 0; i < 5; i++) {
     const x = ((i * 170 + t * 4 * (1 + (i % 2))) % 840) - 100;
     const y = 26 + noise(i) * 50;
-    [[0, 0, 14], [18, -6, 18], [40, 0, 14]].forEach(([a, b, r]) => blob(g, '#fff7f0', x + a, y + b, r));
-    px(g, '#dfe9ea', x - 12, y + 6, 64, 6);
+    moved(g, x, y, () => {
+      [[0, 0, 14], [18, -6, 18], [40, 0, 14]].forEach(([a, b, r]) => blob(g, '#fff7f0', a, b, r));
+      px(g, '#dfe9ea', -12, 6, 64, 6);
+    });
   }
   for (let i = 0; i < 14; i++) blob(g, look.hills[0], i * 56 - 30, 214, 44);
   for (let i = 0; i < 16; i++) blob(g, look.hills[1], i * 50 - 20, 232, 34);
