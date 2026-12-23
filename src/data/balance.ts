@@ -60,7 +60,7 @@ export const TUTOR_NEEDS = { lrn: 8, gpa: 3.5 }; // 둘 중 하나
 export const PLACE = {
   // softRate: 문턱(READINESS.soft)을 넘은 뒤에 공부가 오르는 비율의 최솟값. 1이면 감속이 없다. 높은 점수는 도서관, 관계와 멘탈은 동아리방
   library: { mental: -8, network: 0, softRate: 0.4 },
-  clubRoom: { mental: 8, network: grow(3), slack: 0.3, slackRate: 0.3, rate: 0.65, softRate: 0 },
+  clubRoom: { mental: 8, network: grow(3), slack: 0.3, slackRate: 0.3, rate: 0.6, softRate: 0 },
 } as const;
 /** 족보 확률 = base + 인맥×perNetwork. 중앙 동아리만 가입했으면 절반(D58) */
 export const CHEATSHEET = { base: 0.15, perNetwork: 0.0025, bonus: 15 };
@@ -86,6 +86,11 @@ export const CLUB_FATIGUE = 5;
 /** 인연 점수와 좋은 동료·제안 확률 (D59) */
 export const BOND = { network: 0.6, soc: 2, buddyBase: 0.1, buddyPer: 0.006, offerBase: 0.1, offerPer: 0.006 };
 export const BUDDY = { costRate: 0.5, growthRate: 1.3, assignmentBonus: 5 };
+/** 친구의 제안을 크게 벌이기 (D159): 성공 확률 = base + 소통×com + 협업×teamwork, max까지. 배율과 가산은 무난할 때에 견준 값 */
+export const BOLD = {
+  base: 0.35, com: 0.015, teamwork: 0.0015, max: 0.9,
+  win: 2, winFatigue: 5, lose: 0.4, loseFatigue: 18, loseMental: -15,
+};
 export const GROUP_STUDY = { readiness: 15, mental: 5, network: grow(3) };
 
 /** max는 1·2학년만. 3학년부터는 21학점이 허락하는 만큼 듣는다(D108) */
@@ -294,14 +299,14 @@ export const BATTLE = {
 export const STYLES = {
   solve: { damage: 1, heal: 0, bulletRate: 1, bulletSpeed: 1, hitDamage: 1 },
   rush: { damage: 1.1, heal: 0, bulletRate: 1.35, bulletSpeed: 1.1, hitDamage: 1.4 },
-  check: { damage: 0.75, heal: 8, bulletRate: 0.7, bulletSpeed: 1, hitDamage: 1 },
+  check: { damage: 0.85, heal: 8, bulletRate: 0.7, bulletSpeed: 1, hitDamage: 1 },
 };
 /**
  * 보스와 풀이 방식의 상성 (D127). 전략 턴에는 붙지 않는다.
  * favored는 잘 먹힐 때의 방식별 피해 배율(STYLES의 damage를 대신한다). 그 보스에서는 늘 가장 센 피해가 된다.
  * resisted는 안 먹힐 때 곱하는 값. scale은 상성을 따라도 D85의 평균 난이도가 유지되게 모든 피해에 곱한다.
  */
-export const MATCHUP = { favored: { solve: 1.22, rush: 1.32, check: 1.22 }, resisted: 0.75, scale: 0.83 };
+export const MATCHUP = { favored: { solve: 1.16, rush: 1.24, check: 1.16 }, resisted: 0.88, scale: 0.82 };
 /** 간파 (D135): from 학기부터 직전 턴과 같은 풀이 방식이면 피해 damage배 */
 export const SEEN = { from: 4, damage: 0.8 };
 /** 기세 (D112): 보스 점수와 그 과목 준비도의 차이의 rate를 같은 시험의 다른 과목에 더한다 */

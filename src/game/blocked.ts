@@ -1,5 +1,5 @@
 // 꺼진 버튼의 이유(D106). 켜고 끄는 판정은 코어의 availableActions가 하고, 여기는 화면에 적을 말만 고른다.
-import { assignmentCourse, studyCost } from '../core';
+import { assignmentCourse, studyCost, teamCost } from '../core';
 import type { Action, GameState } from '../core/types';
 import { ASSIGNMENT, CAFFEINE, COST, LEISURE_MONEY, TUTOR_NEEDS } from '../data/balance';
 
@@ -17,14 +17,15 @@ export function blocked(s: GameState, action: Partial<Action> & { type: Action['
     case 'review':
     case 'devStudy':
     case 'project':
-    case 'teamProject':
     case 'exercise':
     case 'rest':
       return needs(s, COST[action.type]);
+    case 'teamProject':
+      return needs(s, teamCost(s, 'teamProject'));
     case 'clubActivity': {
       const { slot } = action as Extract<Action, { type: 'clubActivity' }>;
       if (!s.clubs[slot]) return '이 갈래의 동아리에 가입하지 않았습니다';
-      return s.clubDone[slot] ? '이번 턴에 이미 했습니다' : needs(s, COST.clubActivity);
+      return s.clubDone[slot] ? '이번 턴에 이미 했습니다' : needs(s, teamCost(s, 'clubActivity'));
     }
     case 'work':
       return needs(s, COST.work)

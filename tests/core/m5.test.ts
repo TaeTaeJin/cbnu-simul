@@ -1,12 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import { GRAD, ROUND_RECOVER, SIZES } from '../../src/data/final';
-import { BATTLE } from '../../src/data/balance';
+import { BATTLE, STYLES } from '../../src/data/balance';
 import { BOSSES } from '../../src/data/bosses';
 import { COURSES } from '../../src/data/courses';
 import { ENDINGS } from '../../src/data/endings';
 import {
   addEnding, availableActions, decodeDex, decodeSave, dodgeSpec, emptyDex, encodeDex, encodeSave, gradDocument,
   gradTotal, jobDocument, jobOutlook, newGame, percentile, reduce, roundReadiness, specialOffers,
+  matchup,
 } from '../../src/core';
 import type { Action, CourseRecord, EndingId, GameEvent, GameState } from '../../src/core';
 import { settled, v8Data } from './helpers';
@@ -54,7 +55,7 @@ function fight(s: GameState, hits: number, shards = 5, plan = false) {
     const spec = dodgeSpec(s);
     // 화면의 안내를 따라 잘 먹히는 방식을 쓴다(D127)
     const usePlan = plan && availableActions(s).some((a) => a.type === 'battle' && a.command === 'plan');
-    const command: Action = { type: 'battle', command: usePlan ? 'plan' : BOSSES[s.battle.boss].favors };
+    const command: Action = { type: 'battle', command: usePlan ? 'plan' : matchup(s, s.battle.boss).favors };
     const result = reduce(s, s.battle.step === 'command' ? command : { type: 'dodge', hits: Math.min(hits, spec!.maxHits), shards });
     expect(result.state).not.toBe(s);
     events.push(...result.events);
@@ -80,8 +81,9 @@ describe('취업 전형 (D21, D119)', () => {
       expect(BOSSES[s.battle!.boss].round).toBe(round);
       expect(load(encodeSave(s))).toEqual(s); // 보스전은 처음부터 다시
       const mental = s.mental;
-      s = act(s, solve);
-      expect(dodgeSpec(s)!.hitDamage).toBeCloseTo(SIZES.big.damage * BATTLE.hitScale[BOSSES[s.battle!.boss].mode]);
+      const { favors } = matchup(s, s.battle!.boss);
+      s = act(s, { type: 'battle', command: favors });
+      expect(dodgeSpec(s)!.hitDamage).toBeCloseTo(SIZES.big.damage * STYLES[favors].hitDamage * BATTLE.hitScale[BOSSES[s.battle!.boss].mode]);
       const done = fight(s, 0, 5, true);
       expect(done.events.find((e) => e.type === 'stageEnd')).toMatchObject({ round, pass: true });
       expect(done.s.mental).toBe(Math.min(100, mental + ROUND_RECOVER));

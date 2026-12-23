@@ -6,7 +6,7 @@ const NEXT = {
   turn2: '턴 마치기', midterm: '계속', final: '계속', grades: '방학으로', seasonal: '계속',
 };
 /** Campus에서 하위 메뉴를 여는 버튼 */
-export const SUBMENUS = ['공부', '도서관', '동아리방', '짧은 복습', '개발·프로젝트', '개발 공부', '개인 프로젝트', '팀 프로젝트', '동아리', '과제', '알바', '휴식·운동', '친구의 제안', '턴 마치기', '상점', '유료 강의'];
+export const SUBMENUS = ['공부', '도서관', '동아리방', '짧은 복습', '개발·프로젝트', '개발 공부', '개인 프로젝트', '팀 프로젝트', '동아리', '과제', '알바', '휴식·운동', '친구의 제안', '무난하게', '크게 벌이기', '턴 마치기', '상점', '유료 강의'];
 /** Campus의 작은 단추와 단축키. 메뉴 번호가 없다 */
 export const QUICK = { 상점: 'KeyS', 도움말: 'KeyH', 가방: 'KeyB' };
 /** 보스전에서 하위 메뉴를 여는 버튼 */
@@ -15,13 +15,13 @@ export const BATTLE_SUBMENUS = ['백지 제출', '발표 포기', '기권', '면
 export const BROWSE = ['동아리 바꾸기', '둘러보기'];
 export const BROWSE_NEXT = '수강신청하러 가기';
 /** 규칙 엔진의 행동이 아닌 버튼 */
-export const NOT_ACTIONS = ['돌아가기', '다시 뽑기', '도움말', '선택 기록', '전체 화면', '효과 끄기', '효과 켜기', '보스전 안내', '안내 다시 보기', '소리', '도감'];
+export const NOT_ACTIONS = ['돌아가기', '다시 뽑기', '도움말', '선택 기록', '전체 화면', '효과 끄기', '효과 켜기', '보스전 안내', '안내 다시 보기', '소리', '도감', '크레딧', '4년의 회고', '지난번처럼 R'];
 
 /** 최종 전형에서 넘어가는 버튼: 서류 결과는 "계속", 전형 앞은 "{전형} 시작" */
 const finalNext = ({ finalRun: { step, lab, round } }, ROUND_NAMES, JOB_ROUNDS) =>
   (step === 'ready' ? `${ROUND_NAMES[lab ? ['oral', 'interview'][round] : JOB_ROUNDS[round].round]} 시작` : '계속');
 
-export function buttonPath({ names, COURSES, SHOP, METHODS, ACTIVITIES, BOSSES, EVENTS, guide, LABS, ROUND_NAMES, JOB_ROUNDS, assignmentCourse }, a, s) {
+export function buttonPath({ names, COURSES, SHOP, METHODS, TRAITS, ACTIVITIES, BOSSES, EVENTS, guide, LABS, ROUND_NAMES, JOB_ROUNDS, assignmentCourse }, a, s) {
   const job = names.JOB[a.job];
   const course = COURSES[a.course]?.name;
   // Campus의 버튼은 띄어쓰기 없는 긴 과목명을 줄여 쓴다(scenes/campus.ts의 buttonName)
@@ -42,6 +42,7 @@ export function buttonPath({ names, COURSES, SHOP, METHODS, ACTIVITIES, BOSSES, 
     },
     pickMethod: () => [METHODS[a.method].name],
     joinActivity: () => [`공고: ${ACTIVITIES[a.activity].name}`],
+    setTrait: () => ['입학 특성', TRAITS[a.trait].name],
     setGender: () => [a.gender === 'f' ? '여자' : '남자'],
     vacation: () => [names.VACATION_NAME[a.card]],
     focusStudy: () => ['공부', names.PLACE_NAME[a.place], short],
@@ -63,7 +64,7 @@ export function buttonPath({ names, COURSES, SHOP, METHODS, ACTIVITIES, BOSSES, 
     acceptHire: () => ['입사하기'],
     skipRecruit: () => [s.finalRun.step === 'hired' ? '사양하기' : '이번에는 넘기기'],
     assignment: () => ['과제', MODE[a.mode]],
-    acceptOffer: () => ['친구의 제안', job ?? short],
+    acceptOffer: () => ['친구의 제안', a.bold ? '크게 벌이기' : '무난하게', job ?? short],
     acceptSpecial: () => [names.ENDING_NAME?.[a.ending] ?? { founder: '창업', professor: '교수님의 러브콜', clubLegend: '동아리의 전설' }[a.ending]],
     declineSpecial: () => ['사양하고'],
     applyJob: () => [job, { startup: '스타트업', mid: '중견기업', big: '대기업' }[a.size]],

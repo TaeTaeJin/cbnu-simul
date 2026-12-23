@@ -10,6 +10,7 @@ import { initSound, music, type SongId } from './game/sound';
 import { Battle } from './game/scenes/battle';
 import { Campus } from './game/scenes/campus';
 import { ClubFair } from './game/scenes/clubFair';
+import { Credits } from './game/scenes/credits';
 import { Create } from './game/scenes/create';
 import { Dex } from './game/scenes/dex';
 import { Ending } from './game/scenes/ending';
@@ -18,6 +19,7 @@ import { Grades } from './game/scenes/grades';
 import { Intro } from './game/scenes/intro';
 import { Records } from './game/scenes/records';
 import { Register } from './game/scenes/register';
+import { Retrospect } from './game/scenes/retrospect';
 import { Title } from './game/scenes/title';
 import { TurnEnd } from './game/scenes/turnEnd';
 import { Tutorial } from './game/scenes/tutorial';
@@ -41,7 +43,7 @@ async function main(): Promise<void> {
     pixelArt: true,
     roundPixels: true,
     scale: { mode: Phaser.Scale.NONE, zoom: zoom() },
-    scene: [Title, Create, ClubFair, Register, Campus, Exam, Grades, Vacation, Ending, Dex, Intro, TurnEnd, Battle, Tutorial, Records], // 겹쳐 띄우는 장면은 뒤에 둔다
+    scene: [Title, Create, ClubFair, Register, Campus, Exam, Grades, Vacation, Ending, Dex, Intro, TurnEnd, Battle, Credits, Tutorial, Retrospect, Records], // 겹쳐 띄우는 장면은 뒤에 둔다
   });
   // E2E 점검용(docs/06). 배포 빌드에서는 이 줄이 사라진다.
   if (import.meta.env.MODE === 'e2e') Object.assign(window, { __g: game });
@@ -56,7 +58,7 @@ async function main(): Promise<void> {
   // 곡은 지금 화면에 맞춘다. 겹쳐 띄운 장면에서는 아래 화면의 곡이 이어진다
   game.events.on('step', () => {
     const on = (key: string) => game.scene.isActive(key) || game.scene.isPaused(key);
-    if (on('ending') || on('dex')) return music('ending');
+    if (on('ending') || on('dex') || on('credits')) return music('ending');
     const scene = game.scene.getScenes(false).find((s) => on(s.scene.key));
     const state = (scene?.sys.settings.data as { state?: GameState } | undefined)?.state;
     if (on('battle')) return state?.battle ? music(examMode(state.battle)) : undefined; // 결과 화면은 곡을 잇는다

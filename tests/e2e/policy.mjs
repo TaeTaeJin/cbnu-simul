@@ -13,7 +13,7 @@ export async function buildCore() {
   mkdirSync(CACHE, { recursive: true });
   const entry = resolve(CACHE, 'entry.ts');
   const from = (path) => JSON.stringify(resolve(ROOT, 'src', path));
-  writeFileSync(entry, `export * from ${from('core')}; export { COURSES } from ${from('data/courses')}; export { SHOP } from ${from('data/balance')}; export { METHODS } from ${from('data/methods')}; export { ACTIVITIES } from ${from('data/activities')}; export { EVENTS } from ${from('data/events')}; export { BOSSES } from ${from('data/bosses')}; export { LABS, ROUND_NAMES, JOB_ROUNDS } from ${from('data/final')}; export * as guide from ${from('game/battle/guide')}; export * as names from ${from('game/names')};`);
+  writeFileSync(entry, `export * from ${from('core')}; export { COURSES } from ${from('data/courses')}; export { SHOP } from ${from('data/balance')}; export { METHODS, FAMILIES } from ${from('data/methods')}; export { TRAITS } from ${from('data/traits')}; export { ACTIVITIES } from ${from('data/activities')}; export { ENDINGS } from ${from('data/endings')}; export { EVENTS } from ${from('data/events')}; export { BOSSES } from ${from('data/bosses')}; export { LABS, ROUND_NAMES, JOB_ROUNDS } from ${from('data/final')}; export * as guide from ${from('game/battle/guide')}; export * as names from ${from('game/names')};`);
   await build({
     root: ROOT, configFile: false, publicDir: false, logLevel: 'error',
     build: { outDir: resolve(CACHE, 'core'), minify: false, lib: { entry, formats: ['es'], fileName: () => 'core.js' } },
@@ -35,7 +35,7 @@ function fight(core, s, r, find) {
 }
 /** 풀이 방식(D110). 배열이면 턴마다 다르게 */
 /** 따로 정하지 않은 루트는 화면의 안내대로 보스에게 잘 먹히는 방식으로 푼다(D127) */
-const styleOf = (core, s, r) => (Array.isArray(r.style) ? r.style[s.battle.turn - 1] : r.style) ?? core.BOSSES[s.battle.boss].favors ?? 'solve';
+const styleOf = (core, s, r) => (Array.isArray(r.style) ? r.style[s.battle.turn - 1] : r.style) ?? core.matchup(s, s.battle.boss).favors;
 
 /** 계절학기를 들어야 하는가: F가 남았거나, 남은 학기마다 15학점으로는 모자랄 때(D108). seasonal false면 듣지 않는다 */
 function needsSeasonal(core, s, r) {
@@ -79,8 +79,10 @@ export function decide(core, s, r, memo) {
     if ((!find('next') || taken < (s.semester === 1 ? (r.team ? 1 : 0) : s.semester > 3 && !r.light ? 9 : 2)) && wanted.length) return wanted[0];
   }
   if (s.phase === 'create' && r.gender && s.gender !== r.gender) return find('setGender', (a) => a.gender === r.gender);
+  if (s.phase === 'create' && r.trait && s.trait !== r.trait) return find('setTrait', (a) => a.trait === r.trait);
   const chosen = find('chooseTrack', (a) => a.track === (r.track ?? 'sw'))
-    ?? (r.methods ?? []).map((id) => find('pickMethod', (a) => a.method === id)).find(Boolean) ?? find('pickMethod')
+    ?? (r.methods ?? []).map((id) => find('pickMethod', (a) => a.method === id)).find(Boolean)
+    ?? find('pickMethod', (a) => core.METHODS[a.method].family === r.family) ?? find('pickMethod')
     ?? ((s.career === null && (s.semester !== 5 || r.early)) || (r.change && s.semester === 7) ? find('setCareer', (a) => a.career === (s.semester === 7 && r.change ? r.change : r.career ?? 'job')) : undefined)
     ?? (r.join ?? []).map((id) => find('joinActivity', (a) => a.activity === id)).find(Boolean);
   if (chosen && !(chosen.type === 'setCareer' && chosen.career === s.career) && !(chosen.type === 'chooseTrack' && chosen.track === s.track)) return chosen;
@@ -113,7 +115,7 @@ export function decide(core, s, r, memo) {
     if (assignment) return assignment;
   }
   if (s.offer) {
-    const accept = s.offer === 'teamProject' ? find('acceptOffer', job) : find('acceptOffer', (a) => a.course === low);
+    const accept = s.offer === 'teamProject' ? find('acceptOffer', (a) => job(a) && Boolean(a.bold) === Boolean(r.bold)) : find('acceptOffer', (a) => a.course === low && Boolean(a.bold) === Boolean(r.bold));
     return (r.offer !== false && accept) || find('declineOffer');
   }
   if (r.caf && find('caffeine')) return find('caffeine');

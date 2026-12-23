@@ -1,10 +1,10 @@
 // 학기 시작(D4, D25, D77, D111). 고를 것(전공·공부법·진로)을 차례로 묻고, 다 고르면 공고와 동아리를 보여 준다.
 import type Phaser from 'phaser';
-import { activityBlock, activityNeeds, availableActions, bossOutlook, creditPlan } from '../core';
+import { activityBlock, activityNeeds, availableActions, bossOutlook, creditPlan, familyCount } from '../core';
 import type { ActivityId, CareerId, GameState, TrackId } from '../core/types';
 import { ACTIVITIES, type ActivityDef } from '../data/activities';
 import { EARLY_JOB } from '../data/balance';
-import { METHODS } from '../data/methods';
+import { FAMILIES, METHODS } from '../data/methods';
 import { GRAD_TIPS, ROUND_TIPS } from './help';
 import { label, menu, panel, type MenuItem } from './menu';
 import { ABILITY, CAREER, CLUB, EXP, TRACK, semesterName } from './names';
@@ -82,9 +82,11 @@ export function semesterStart(scene: Phaser.Scene, data: SceneData): void {
     })));
   }
   if (state.methodCards.length) {
-    return choose(scene, data, '공부법을 하나 고르세요. 졸업할 때까지 남습니다.', state.methodCards.map((method) => {
-      const { name, help, boss } = METHODS[method];
-      return { text: `${name}${boss ? '  [보스전]' : ''}\n${help}`, help: `${name}\n${help}`, run: run({ type: 'pickMethod', method }) };
+    return choose(scene, data, '공부법을 하나 고르세요. 졸업할 때까지 남습니다.\n같은 계열을 2개, 3개 모으면 보너스가 붙습니다.', state.methodCards.map((method) => {
+      const { name, help, boss, family } = METHODS[method];
+      const kin = FAMILIES[family];
+      const count = familyCount(state, family) + 1; // 고르면 몇 개가 되는가
+      return { text: `${name} · ${kin.name} 계열 ${count > 3 ? count : `${count}/3`}${boss ? '  [보스전]' : ''}\n${help}`, help: `${kin.name} 계열  2개: ${kin.two}\n3개: ${kin.three}`, run: run({ type: 'pickMethod', method }) };
     }));
   }
   const careers = (Object.keys(CAREER) as CareerId[]).filter((career) => actions.some((a) => a.type === 'setCareer' && a.career === career));
@@ -149,6 +151,6 @@ export function semesterStart(scene: Phaser.Scene, data: SceneData): void {
     const x = 338 + (i % 2) * 118;
     const y = top + 30 + Math.floor(i / 2) * 14;
     label(scene, x, y, METHODS[id].name);
-    return { x: x - 2, y, w: 114, h: 14, help: `${METHODS[id].name}\n${METHODS[id].help}` };
+    return { x: x - 2, y, w: 114, h: 14, help: `${METHODS[id].name} (${FAMILIES[METHODS[id].family].name} 계열)\n${METHODS[id].help}` };
   }), 356);
 }

@@ -3,7 +3,9 @@ import { BATTLE, MATCHUP } from '../data/balance';
 import { BOSSES } from '../data/bosses';
 import { COURSES } from '../data/courses';
 import { DELEGATED, DOCUMENT, GRAD, JOB_ROUNDS, LABS, OUTLOOK, SIZES, SPECIAL_OFFERS } from '../data/final';
+import { TRAITS } from '../data/traits';
 import { gpa } from './grade';
+import { matchup } from './matchup';
 import type {
   CompanySize, DocumentScore, ExpId, GameState, JobId, LabId, Outlook, RoundId, SpecialEndingId,
 } from './types';
@@ -58,7 +60,8 @@ export function roundReadiness(s: GameState, id: RoundId): number {
   const def = JOB_ROUNDS.find((r) => r.round === id)!;
   const exp = def.exps.reduce((sum, e) => sum + s.exp[e], 0) / def.exps.length;
   const penalty = def.ai ? Math.min(DELEGATED.max, s.delegated * DELEGATED.per) : 0;
-  return round(clamp(def.base + exp * def.scale - penalty, 0, 100));
+  const again = s.finalRun?.retried ? TRAITS[s.trait].retake ?? 0 : 0;
+  return round(clamp(def.base + exp * def.scale - penalty + again, 0, 100));
 }
 
 /** 전형 보스의 탄 속도와 피격 피해 (규모별) */
@@ -76,7 +79,7 @@ function estimate(s: GameState, id: RoundId): number {
   const boss = BOSSES.find((b) => b.round === id)!;
   const { base, ability, readiness } = BATTLE.damage;
   const turn = base + s.abilities[boss.ability!] * ability + roundReadiness(s, id) * readiness;
-  return Math.min(100, turn * MATCHUP.favored[boss.favors] * MATCHUP.scale * BATTLE.turns * (1 + 4 * BATTLE.shard.bonus * 0.7));
+  return Math.min(100, turn * MATCHUP.favored[matchup(s, BOSSES.indexOf(boss)).favors] * MATCHUP.scale * BATTLE.turns * (1 + 4 * BATTLE.shard.bonus * 0.7));
 }
 
 /** margin은 어림 점수 - 통과선. 어림이 실제보다 낮아 기준이 음수다(OUTLOOK) */

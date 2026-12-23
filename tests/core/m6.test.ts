@@ -52,7 +52,7 @@ describe('랜덤 이벤트 (D131)', () => {
     const seen = EVENTS.filter((e) => e.id !== 'cold').map((e) => e.id);
     for (let rng = 0; rng < 100; rng++) expect([null, 'cold']).toContain(nextTurn(rng, { seenEvents: seen }).event);
     for (let rng = 0; rng < 200; rng++) { // 1-2 겨울, 동아리도 성적도 없다
-      expect([null, 'seniorMeal', 'laptop', 'cold', 'eventStaff', 'gameNight', 'firstSnow']).toContain(nextTurn(rng, { semester: 1 }).event);
+      expect([null, 'seniorMeal', 'laptop', 'cold', 'eventStaff', 'gameNight', 'firstSnow', 'weekendHack', 'resale', 'examRumor']).toContain(nextTurn(rng, { semester: 1 }).event);
     }
   });
 
@@ -81,21 +81,21 @@ describe('랜덤 이벤트 (D131)', () => {
     expect(eventOptions(card('cold', { ap: 1 }))[0].blocked).toBe('ap');
     expect(eventOptions(card('laptop', { money: 0 }))[0].blocked).toBe('money');
     const out = reduce(card('laptop', { ap: 0, money: 0 }), { type: 'event', choice: 1 });
-    expect(out.state).toMatchObject({ ap: 0, mental: 40, event: null });
+    expect(out.state).toMatchObject({ ap: 0, mental: 32, event: null });
     expect(out.events).toContainEqual({ type: 'eventResult', event: 'laptop', choice: 1, success: true, short: true });
   });
 
   test('효과는 데이터의 숫자 그대로이고, check를 못 넘으면 fail', () => {
     const s = card('seniorMeal');
     const out = act(s, { type: 'event', choice: 0 });
-    expect(out).toMatchObject({ event: null, ap: 5, mental: 55 });
-    expect(out.exp.network).toBeCloseTo(s.exp.network + 6);
+    expect(out).toMatchObject({ event: null, ap: 5, mental: 59 });
+    expect(out.exp.network).toBeCloseTo(s.exp.network + 11);
     const low = card('ghostMember', { abilities: { ...newGame(1).abilities, com: 3 } });
     const failed = reduce(low, { type: 'event', choice: 1 });
-    expect(failed.state.mental).toBe(45);
+    expect(failed.state.mental).toBe(41);
     expect(failed.events).toContainEqual({ type: 'eventResult', event: 'ghostMember', choice: 1, success: false, short: false });
     const high = card('ghostMember', { abilities: { ...newGame(1).abilities, com: 8 } });
-    expect(act(high, { type: 'event', choice: 1 }).exp.teamwork).toBeCloseTo(high.exp.teamwork + 8);
+    expect(act(high, { type: 'event', choice: 1 }).exp.teamwork).toBeCloseTo(high.exp.teamwork + 14);
   });
 });
 

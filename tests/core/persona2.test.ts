@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { BATTLE, MATCHUP, STYLES } from '../../src/data/balance';
 import { BOSSES } from '../../src/data/bosses';
 import { METHODS } from '../../src/data/methods';
-import { activityNeeds, availableActions, bossOutlook, decodeSave, dodgeSpec, encodeSave, newGame, reduce } from '../../src/core';
+import { activityNeeds, availableActions, bossOutlook, decodeSave, dodgeSpec, encodeSave, matchup, newGame, reduce } from '../../src/core';
 import type { Action, GameEvent, GameState, MethodId, SolveStyle } from '../../src/core';
 
 const run = (s: GameState, action: Action): { state: GameState; events: GameEvent[] } => {
@@ -61,18 +61,24 @@ describe('D126 공고', () => {
 });
 
 describe('D127 상성', () => {
-  test('보스마다 잘 먹히는 방식과 안 먹히는 방식이 다르고, 여섯 조합이 고르다', () => {
+  test('판마다 바뀌고, 같은 판에서는 같고, 여섯 조합이 고르다 (D158)', () => {
     const count: Record<string, number> = {};
-    for (const b of BOSSES) {
-      expect(b.favors).not.toBe(b.resists);
-      count[b.favors + b.resists] = (count[b.favors + b.resists] ?? 0) + 1;
+    for (let seed = 0; seed < 600; seed++) {
+      BOSSES.forEach((_, boss) => {
+        const { favors, resists } = matchup({ seed }, boss);
+        expect(favors).not.toBe(resists);
+        expect(matchup({ seed }, boss)).toEqual({ favors, resists });
+        count[favors + resists] = (count[favors + resists] ?? 0) + 1;
+      });
     }
-    expect(Object.values(count)).toEqual([4, 4, 4, 4, 4, 4]);
+    const expected = (600 * BOSSES.length) / 6;
+    expect(Object.keys(count)).toHaveLength(6);
+    for (const n of Object.values(count)) expect(Math.abs(n - expected)).toBeLessThan(expected * 0.1);
   });
 
   test('풀이 피해에 상성 배율이 붙는다', () => {
     const s = inBattle();
-    const boss = BOSSES[s.battle!.boss];
+    const boss = matchup(s, s.battle!.boss);
     const damage = (command: SolveStyle) => {
       const e = run(s, { type: 'battle', command }).events.find((x) => x.type === 'attack');
       return (e as { damage: number }).damage / STYLES[command].damage;
@@ -104,7 +110,7 @@ describe('D128 공부법', () => {
     expect(act(dodge(inBattle(['graze'])), over).battle!.shards).toBe(BATTLE.shard.max);
   });
 
-  test('기사회생은 보스전마다 한 번 10으로 버틴다', () => {
+  test('기사회생은 보스전마다 한 번 25로 버틴다', () => {
     const down: Action = { type: 'dodge', hits: 5, shards: 0 }; // 해커톤은 타이밍이라 다섯 번까지 틀린다
     const weak = (methods: MethodId[]) => {
       const s = dodge(inBattle(methods));
@@ -113,8 +119,8 @@ describe('D128 공부법', () => {
     };
     expect(act(weak([]), down).battle).toBeNull();
     const first = run(weak(['secondWind']), down);
-    expect(first.events).toContainEqual({ type: 'revived', hp: 10 });
-    expect(first.state.battle).toMatchObject({ hp: 10, revived: true });
+    expect(first.events).toContainEqual({ type: 'revived', hp: 25 });
+    expect(first.state.battle).toMatchObject({ hp: 25, revived: true });
     const again = dodge(first.state);
     again.battle!.hp = 3;
     expect(act(again, down).battle).toBeNull();

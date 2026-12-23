@@ -31,6 +31,9 @@ export type Choice =
   | { type: 'buy'; item: 'lecture'; job: JobId }
   | { type: 'acceptOffer'; job: JobId }
   | { type: 'acceptOffer'; course: number }
+  | { type: 'boldOffer'; job: JobId; success: boolean } // 크게 벌인 제안과 그 결과 (D159)
+  | { type: 'boldOffer'; course: number; success: boolean }
+  | { type: 'event'; event: EventId; choice: 0 | 1 }
   | { type: 'vacation'; card: VacationId };
 
 export type Phase =
@@ -57,9 +60,14 @@ export type MethodId = // 공부법 (D111). 뒤에만 추가한다
   | 'errorNote' | 'questionKing' | 'modelAnswer' | 'strongHeart' | 'caffeineBody' | 'earlyBird' | 'nightOwl'
   | 'summarizer' | 'teamLeader' | 'promptSmith' | 'lastMinute' | 'frugal' | 'walker' | 'checker' | 'deepFocus'
   | 'sharpSolver' | 'graze' | 'eraser' | 'bigDesk' | 'secondWind';
+export type FamilyId = 'night' | 'study' | 'people' | 'field'; // 공부법의 계열 (D160)
+export type TraitId = // 입학 특성 (D161). 뒤에만 추가한다
+  | 'plain' | 'builder' | 'diligent' | 'prodigy' | 'scholar' | 'founder' | 'social' | 'comeback' | 'easygoing';
 export type EventId = // 랜덤 이벤트 (D131). 뒤에만 추가한다
   | 'seniorMeal' | 'laptop' | 'cold' | 'eventStaff' | 'gameNight' | 'ghostMember' | 'scholarship' | 'serverDown'
-  | 'festival' | 'heatWave' | 'clubShow' | 'ossIssue' | 'juniorAsk' | 'firstSnow';
+  | 'festival' | 'heatWave' | 'clubShow' | 'ossIssue' | 'juniorAsk' | 'firstSnow'
+  | 'weekendHack' | 'resale' | 'examRumor' | 'labDoor' | 'speechSub' | 'portfolio' // D159
+  | 'ghostReturn' | 'labSeminar' | 'juniorReturn' | 'prMerged'; // 앞의 선택에서 이어지는 카드
 export type Season = 'spring' | 'summer' | 'fall' | 'winter'; // 1학기 턴1 봄, 턴2 여름, 2학기 가을, 겨울 (D95)
 /** 선택지의 효과. 화면이 그대로 숫자로 보여 준다. 성장 효율과 성향 보너스는 곱하지 않는다 */
 export type EventEffect = Partial<Record<ExpId | AbilityId | 'ap' | 'money' | 'fatigue' | 'mental' | 'readiness', number>>;
@@ -67,6 +75,8 @@ export interface EventChoice {
   label: string;
   effect: EventEffect;
   check?: { ability: AbilityId; min: number; fail: EventEffect }; // 능력치가 모자라면 effect 대신 fail
+  gamble?: { base: number; ability: AbilityId; per: number; fail: EventEffect }; // 확률 = base + 능력치×per. 실패하면 effect 대신 fail (D159)
+  then?: EventId; // 다음 학기에 이어질 카드. gamble이면 성공했을 때만
   short?: EventEffect; // AP가 모자라도 고를 수 있고, 그때는 effect 대신 이것
 }
 /** 지금 뜬 카드의 선택지 하나. 화면은 effect를 보여 주고, blocked면 끄고 이유를 적는다 */
@@ -74,6 +84,7 @@ export interface EventOption {
   effect: EventEffect;
   blocked: 'money' | 'ap' | null;
   short: boolean; // AP가 모자라 short 효과가 적용된다
+  chance: number | null; // 성공 확률. 확실한 선택이면 null
 }
 export interface EventDef {
   id: EventId;
@@ -83,6 +94,7 @@ export interface EventDef {
   season?: Season;
   club?: true; // 동아리원만
   gpa?: number; // 누적 평점이 이 이상
+  chain?: true; // 앞의 선택에서만 나온다
   choices: [EventChoice, EventChoice];
 }
 export type EndingId = // D23, D49, D118
@@ -145,6 +157,7 @@ export interface Battle {
   boost: number; // 전략으로 얻은 다음 풀이 배율. 없으면 1
   planUsed: boolean; // 전략을 더 쓸 수 없다
   plans: number; // 전략을 쓴 횟수
+  tried: SolveStyle[]; // 이번 보스전에서 써 봐서 상성을 아는 방식 (D158)
   style: SolveStyle; // 이번 회피에 걸린 풀이 방식
   last: SolveStyle | null; // 직전 턴의 풀이 방식. 전략 턴 뒤에는 null (D135 간파)
   errorBoost: number; // 오답 노트로 쌓은 다음 풀이 가산
@@ -247,6 +260,11 @@ export interface GameState {
   history: CourseRecord[];
   event: EventId | null; // 지금 뜬 카드. 고를 때까지 다른 행동을 할 수 없다 (D131)
   seenEvents: EventId[]; // 이번 판에 나온 카드
+  follow: { event: EventId; semester: number }[]; // 이 학기부터 이어질 카드 (D159)
+  trait: TraitId; // 입학 특성 (D161)
+  thisTurn: string; // 이번 턴의 선택(log와 같은 글자)
+  lastTurn: string; // 지난 턴의 선택. "지난번처럼"이 쓴다 (D157)
+  done: { semester: number; activity: ActivityId; success: boolean }[]; // 끝낸 대외활동
 }
 
 export type AssignmentMode = 'direct' | 'assist' | 'delegate';
@@ -281,13 +299,14 @@ export type Action =
   | { type: 'applyGrad'; lab: LabId }
   | { type: 'dodge'; hits: number; shards: number }
   | { type: 'skipPractice' } // 모의시험 건너뛰기
-  | { type: 'acceptOffer'; job: JobId } // 팀 프로젝트 제안
-  | { type: 'acceptOffer'; course: number } // 그룹 스터디 제안
+  | { type: 'acceptOffer'; job: JobId; bold?: boolean } // 팀 프로젝트 제안. bold면 크게 벌인다 (D159)
+  | { type: 'acceptOffer'; course: number; bold?: boolean } // 그룹 스터디 제안
   | { type: 'declineOffer' }
   | { type: 'event'; choice: 0 | 1 } // 랜덤 이벤트의 선택지
   | { type: 'toggleElective'; course: number } // 수강신청: 전선 넣기·빼기
   | { type: 'joinClub'; club: ClubId } // 같은 갈래의 동아리는 바뀐다
   | { type: 'setGender'; gender: Gender } // create에서만
+  | { type: 'setTrait'; trait: TraitId } // create에서만. 열린 특성인지는 화면이 도감으로 거른다
   | { type: 'vacation'; card: VacationId } // 여름은 2장, 겨울은 1장 고르면 다음 학기로 간다
   | { type: 'leaveClub'; slot: ClubSlot };
 
@@ -296,14 +315,16 @@ export type GameEvent =
   | { type: 'turn' } // 시험 구간의 둘째 턴이 시작됐다. 저장 시점
   | { type: 'menhera'; on: boolean }
   | { type: 'buddy' } // 좋은 동료를 만났다
+  | { type: 'bold'; success: boolean } // 크게 벌인 제안의 결과
   | { type: 'award'; card: VacationId; money: number; soc: number } // 방학 카드의 확률 보상
   | { type: 'cheatsheet'; course: number }
   | { type: 'offer'; offer: OfferId }
   | { type: 'attack'; command: SolveStyle | 'plan'; damage: number }
   | { type: 'damaged'; amount: number }
   | { type: 'revived'; hp: number } // 기사회생(D128)
+  | { type: 'method'; method: MethodId | FamilyId } // 보스전에서 공부법이나 계열 보너스가 발동했다 (D158)
   | { type: 'randomEvent'; event: EventId }
-  | { type: 'eventResult'; event: EventId; choice: 0 | 1; success: boolean; short: boolean } // success는 check 통과, short는 AP가 모자라 short 효과
+  | { type: 'eventResult'; event: EventId; choice: 0 | 1; success: boolean; short: boolean } // success는 check나 gamble 통과, short는 AP가 모자라 short 효과
   | { type: 'battleEnd'; course: number; exam: ExamId; score: number; reason: BattleEndReason } // 저장 시점
   | { type: 'practiceEnd'; score: number; skipped: boolean } // 저장 시점. 성적에는 남지 않는다
   | { type: 'missedAssignment'; course: number }

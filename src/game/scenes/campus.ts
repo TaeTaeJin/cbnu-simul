@@ -1,13 +1,14 @@
 import Phaser from 'phaser';
 import {
-  assignmentCourse, availableActions, buddyChance, creditsOf, isTeamAssignment, moodStage, atRisk, studyCost, tolerance } from '../../core';
+  assignmentCourse, availableActions, boldChance, buddyChance, familyCount, repeatPlan, teamCost, creditsOf, isTeamAssignment, moodStage, atRisk, studyCost, tolerance } from '../../core';
 import type {
-  Action, AssignmentMode, ClubSlot, GameState, Place, ShopItemId, WorkId,
+  Action, AssignmentMode, ClubSlot, FamilyId, GameState, Place, ShopItemId, WorkId,
 } from '../../core/types';
 import {
-  ASSIGNMENT, BURNOUT, CAFFEINE, CHEATSHEET, CLUBS, COST, EFFECT, GRADUATION_CREDITS, GROUP_STUDY, LEISURE_MONEY, MOOD_STAGES, PLACE, SHOP, TUTOR_NEEDS, WORK,
+  ASSIGNMENT, BOLD, BURNOUT, CAFFEINE, CHEATSHEET, CLUBS, COST, EFFECT, GRADUATION_CREDITS, GROUP_STUDY, LEISURE_MONEY, MENHERA, MOOD_STAGES, PLACE, SHOP, TUTOR_NEEDS, WORK,
 } from '../../data/balance';
-import { METHODS } from '../../data/methods';
+import { FAMILIES, METHODS } from '../../data/methods';
+import { TRAITS } from '../../data/traits';
 import { ACTIVITIES } from '../../data/activities';
 import { COURSES } from '../../data/courses';
 import { blocked } from '../blocked';
@@ -24,7 +25,8 @@ import { icon, type IconName } from '../icons';
 import { BOSS_GUIDE } from '../battle/guide';
 import { covered, label, menu, onKey, panel, type MenuItem } from '../menu';
 import { ABILITY, CAREER, CLUB, EXP, JOB, PLACE_NAME, WORK_NAME, semesterName, shortName } from '../names';
-import { act, type SceneData } from '../play';
+import { act, repeat, type SceneData } from '../play';
+import { choiceName, grouped } from '../recordText';
 import { placeScenery } from '../scenery';
 import { toggleFullscreen } from '../../platform/fullscreen';
 import { cycleSound, soundLabel } from '../sound';
@@ -42,7 +44,8 @@ const SHEET_NEXT = ['과목 보기 (C)', '능력치 보기 (C)', '접기 (C)'];
 /** 과목을 고르는 메뉴에서는 접어 두었어도 과목을 보여 준다 */
 const PICKS_COURSE = /^(study|review|offer)/;
 
-/** 친구의 제안이 있어 다섯 칸일 때의 열 너비. 카페인의 비용 줄이 들어가는 둘째 열이 넓다 */
+const HOLD = { offer: '친구의 제안이 기다리고 있습니다', assignment: '과제를 못 내 0점이 됩니다', risk: '이대로면 F가 나오는 과목이 있습니다' };
+/** 친구의 제안이나 지난번처럼이 있어 다섯 칸일 때의 열 너비. 카페인의 비용 줄이 들어가는 둘째 열이 넓다 */
 const FIVE = [113, 148, 113, 113, 113];
 /** 첫 메뉴에서 바로 여는 작은 단추(M6). [글, 키, 하위 메뉴] */
 const QUICK: [string, string, string][] = [['상점 S', 'KeyS', 'shop'], ['가방 B', 'KeyB', 'bag'], ['도움말 H', 'KeyH', 'help']];
@@ -87,6 +90,11 @@ export class Campus extends Phaser.Scene {
       });
     }
     this.quick(open);
+    if (repeatPlan(state)) {
+      onKey(this, (e) => {
+        if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !covered.has(this)) open('repeat');
+      });
+    }
     // 첫 메뉴는 두 줄에 담는다. 친구의 제안이 있으면 다섯 칸
     const many = sub !== '' && view.items.length > 8; // 과목이 많으면 두 줄에 담게 한 칸 늘린다
     const cols = sub ? (many ? 5 : 4) : view.items.length > 8 ? 5 : 4;
@@ -183,7 +191,7 @@ export class Campus extends Phaser.Scene {
         items: [
           group(`개발 공부 AP-${COST.devStudy}`, ACTION_HELP.devStudy, 'devStudy', blocked(state, { type: 'devStudy' }), ['devStudy']),
           group(`개인 프로젝트 AP-${COST.project}`, ACTION_HELP.project, 'project', blocked(state, { type: 'project' }), ['project']),
-          group(`팀 프로젝트 AP-${COST.teamProject}\n동료 ${Math.round(buddyChance(state) * 100)}%`, ACTION_HELP.teamProject, 'teamProject', blocked(state, { type: 'teamProject' }), ['teamProject']),
+          group(`팀 프로젝트 AP-${teamCost(state, 'teamProject')}\n동료 ${Math.round(buddyChance(state) * 100)}%`, ACTION_HELP.teamProject, 'teamProject', blocked(state, { type: 'teamProject' }), ['teamProject']),
         ],
         back: '',
       };
@@ -194,7 +202,7 @@ export class Campus extends Phaser.Scene {
     }
     if (sub === 'club') {
       return {
-        title: `동아리 활동 AP-${COST.clubActivity}. 가입한 곳마다 턴당 한 번.`,
+        title: `동아리 활동 AP-${teamCost(state, 'clubActivity')}. 가입한 곳마다 턴당 한 번.`,
         items: (['dept', 'central'] as ClubSlot[]).map((slot) => {
           const id = state.clubs[slot];
           const kind = slot === 'dept' ? '학부' : '중앙';
@@ -236,21 +244,55 @@ export class Campus extends Phaser.Scene {
         back: '',
       };
     }
-    if (sub === 'offer' && state.offer) {
+    if (sub.startsWith('offer') && state.offer) {
       const team = state.offer === 'teamProject';
-      const offered = team
-        ? jobs((job) => ({ type: 'acceptOffer', job }), ACTION_HELP.offerJob)
-        : majors.map((course) => button(shortName(COURSES[course].name), ACTION_HELP.groupStudy(COURSES[course].name), { type: 'acceptOffer', course }));
       const who = companionOf(state);
       const intro = introOf(state, who);
       const friend = `${COMPANIONS[who].name}${intro ? `(${intro})` : ''}`;
+      const cost = team ? teamCost(state, 'offerTeam') : COST.offerStudy;
+      const chance = Math.round(boldChance(state) * 100);
+      if (sub === 'offer') {
+        const can = actions.some((a) => a.type === 'acceptOffer');
+        const why = `AP가 모자랍니다 (필요 ${cost}, 남음 ${state.ap})`;
+        const { team: together, study } = COMPANIONS[who];
+        return {
+          title: `★ ${friend}: "${team ? together : study}"\n${team ? `팀 프로젝트 제안. AP-${cost}, 좋은 동료 확정.` : `스터디 제안. AP-${cost}, 준비도+${GROUP_STUDY.readiness} 멘탈+${GROUP_STUDY.mental} 인맥+${GROUP_STUDY.network}.`} 크게 벌이면 성공 ${chance}%.`,
+          items: [
+            { text: '무난하게', help: '정해진 만큼 함께 합니다. 실패하지 않습니다.', enabled: can, why, run: open('offer:plain') },
+            {
+              text: `크게 벌이기\n성공 ${chance}%`,
+              help: `성공하면 성장 ×${BOLD.win}, 피로+${BOLD.winFatigue}. 실패하면 성장 ×${BOLD.lose}, 피로+${BOLD.loseFatigue} 멘탈${BOLD.loseMental}.\n소통과 협업 경험이 높을수록 잘 풀립니다.`,
+              enabled: can, why, run: open('offer:bold'),
+            },
+            button('거절하기', ACTION_HELP.decline, { type: 'declineOffer' }),
+          ],
+          back: '', // 돌아가기는 결정을 미룬다. 턴이 끝나면 사라진다
+        };
+      }
+      const bold = sub === 'offer:bold';
       return {
-        title: team
-          ? `★ ${friend}: "같이 팀 프로젝트 하자!"  AP-${COST.offerTeam}, 좋은 동료 확정. 직군을 고르면 수락.`
-          : `★ ${friend}: "같이 스터디 하자!"  AP-${COST.offerStudy}, 준비도+${GROUP_STUDY.readiness}, 멘탈+${GROUP_STUDY.mental}, 인맥+${GROUP_STUDY.network}. 과목을 고르면 수락.`,
-        items: [...offered, button('거절하기', ACTION_HELP.decline, { type: 'declineOffer' })],
-        back: '', // 돌아가기는 결정을 미룬다. 턴이 끝나면 사라진다
+        title: `${bold ? `크게 벌이기(성공 ${chance}%)` : '무난하게'}: ${team ? '어느 직군으로 만들까?' : '어느 과목을 공부할까?'} 고르면 수락합니다.`,
+        items: team ? jobs((job) => ({ type: 'acceptOffer', job, ...(bold ? { bold } : {}) }), ACTION_HELP.offerJob)
+          : majors.map((course) => button(shortName(COURSES[course].name), ACTION_HELP.groupStudy(COURSES[course].name), { type: 'acceptOffer', course, ...(bold ? { bold } : {}) })),
+        back: 'offer',
       };
+    }
+
+    if (sub === 'repeat') {
+      const plan = repeatPlan(state);
+      if (plan) {
+        const names = (ok: boolean) => grouped(plan.steps.filter((step) => Boolean(step.action) === ok)
+          .map(({ choice, action }) => choiceName(action && 'course' in action && 'course' in choice ? { ...choice, course: action.course } : choice)));
+        const skipped = names(false);
+        return {
+          title: [`지난번처럼: ${names(true)}`, skipped ? `못 해서 뺀 것: ${skipped}` : '', `하고 나면 AP ${plan.ap} 남음${plan.hold ? ` · 턴은 직접 마치세요: ${HOLD[plan.hold]}` : ''}`].filter(Boolean).join('\n'),
+          items: [
+            { text: '이대로 하고\n턴 마치기', help: '위의 행동을 하고 바로 턴을 마칩니다.', enabled: plan.hold === null, why: plan.hold ? HOLD[plan.hold] : '', run: () => repeat(this, state, true) },
+            { text: '행동만 하기', help: '위의 행동만 하고 남은 AP는 직접 씁니다.', run: () => repeat(this, state, false) },
+          ],
+          back: '',
+        };
+      }
     }
 
     if (sub === 'shop') {
@@ -281,7 +323,14 @@ export class Campus extends Phaser.Scene {
           `머니 ${state.money}`,
           ...(gear.length ? gear : ['장비와 책이 없습니다. 상점(S)에서 살 수 있습니다.']),
           `족보: ${sheets.join(', ') || '없음'}${sheets.length ? ` (그 시험의 준비도+${CHEATSHEET.bonus})` : ''}`,
-          `공부법 ${state.methods.length}개: ${state.methods.map((m) => METHODS[m].name).join(', ') || '없음'}`,
+          `입학 특성: ${TRAITS[state.trait].name}${state.trait === 'plain' ? '' : ` (${TRAITS[state.trait].good} / ${TRAITS[state.trait].bad})`}`,
+          state.methods.length ? '공부법' : '공부법: 없음',
+          ...(Object.keys(FAMILIES) as FamilyId[]).flatMap((id) => {
+            const count = familyCount(state, id);
+            const { name, two, three } = FAMILIES[id];
+            const mine = state.methods.filter((m) => METHODS[m].family === id).map((m) => METHODS[m].name).join(', ');
+            return count ? [`  ${name} ${count}개: ${mine} · ${count > 2 ? three : count === 2 ? `${two} (3개: ${three})` : `2개: ${two}`}`] : [];
+          }),
         ].join('\n'),
         items: [{ text: '선택 기록', help: '학기·턴별로 고른 것과 성적을 봅니다.', run: () => openRecords(this, state) }],
         back: '',
@@ -296,7 +345,7 @@ export class Campus extends Phaser.Scene {
           '시험마다 두 턴입니다. AP로 행동을 고르고, 과제는 시험 전까지 안 내면 0점입니다.',
           `멘탈이 ${GAUGE.menhera} 이하면 스트레스 과부하, 피로는 ${GAUGE.fatigue.join('·')}부터 효율이 떨어집니다.`,
           '설명의 수치는 기본값이며 피로와 성향에 따라 달라집니다.',
-          '숫자키·방향키+Enter 고르기 · S 상점 · B 가방 · H 도움말 · Q 할 일 · C 과목·능력치\ni 수치 설명 · Tab 일정 · F 전체 화면 · Esc 뒤로',
+          '숫자키·방향키+Enter 고르기 · S 상점 · B 가방 · H 도움말 · Q 할 일 · C 과목·능력치\nR 지난번처럼 · i 수치 설명 · Tab 일정 · F 전체 화면 · Esc 뒤로',
           ...(state.semester < 4 ? [] : state.career === 'grad' ? [GRAD_TIPS] : state.career === 'job' ? [ROUND_TIPS] : [ROUND_TIPS, GRAD_TIPS]),
         ].join('\n'),
         items: [{
@@ -361,6 +410,7 @@ export class Campus extends Phaser.Scene {
         : button('턴 마치기', ACTION_HELP.next, { type: 'next' }, 'end'),
     ];
     if (state.offer) items.push({ text: '친구의 제안', help: ACTION_HELP.offerMenu, icon: 'offer', run: open('offer') });
+    if (repeatPlan(state)) items.push({ text: '지난번처럼 R', help: '지난 턴에 한 행동을 한 번에 다시 합니다. 먼저 목록을 보여 줍니다.', icon: 'study', run: open('repeat') });
     return { title: message || `이번 턴에 할 일을 고르세요. ${state.half === 1 ? '시험까지 두 턴입니다.' : '이 턴이 끝나면 시험입니다.'}`, items };
   }
 
@@ -481,7 +531,7 @@ export class Campus extends Phaser.Scene {
     lines.push([`□ ${state.half === 1 ? '다음 턴이' : '이 턴이'} 끝나면 ${state.phase === 'turn1' ? '중간고사' : mock ? '모의시험 → 기말고사' : '기말고사'}`, '#fff0f2', `${VALUE_HELP.readiness}\n${softNote(state.semester)}`]);
     const risk = atRisk(state).map((c) => shortName(COURSES[c].name));
     if (risk.length) {
-      lines.push([`⚠ 이대로면 F: ${risk[0]}${risk.length > 1 ? ` 외 ${risk.length - 1}` : ''}`, '#ff6b7a',
+      lines.push([todoOpen ? `⚠ 이대로면 F: ${risk[0]}${risk.length > 1 ? ` 외 ${risk.length - 1}` : ''}` : `⚠ F 위험 ${risk.length}과목`, '#ff6b7a',
         `지금 준비도로 보면 F가 될 과목:\n${risk.join(', ')}`]);
     }
     if (state.offer) {
@@ -495,6 +545,9 @@ export class Campus extends Phaser.Scene {
       lines.push([`${name} AP-${ap}: ${when}`, '#ffd94f', '대외활동이 이번 턴의 AP를 먼저 가져갔습니다.']);
     }
     if (state.career) lines.push([`진로: ${CAREER[state.career]}`, '#ffc4cf', '4-2 첫 턴까지 도움말에서 바꿀 수 있습니다.']);
+    if (state.menhera) {
+      lines.push([`⚠ 과부하: 멘탈 ${MENHERA.off}이면 풀림`, '#ff6b7a', `스트레스 과부하라 성장이 ×${MENHERA.efficiency}입니다. 휴식이나 여가로 멘탈을 ${MENHERA.off} 이상으로 올리면 풀립니다.`]);
+    }
     if (state.burnout > 0) {
       lines.push(['⚠ 휴학 위험', '#ff6b7a', `스트레스 과부하에 피로 ${BURNOUT.fatigue} 이상으로 학기를 또 마치면 휴학합니다.`]);
     }

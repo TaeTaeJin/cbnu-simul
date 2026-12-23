@@ -127,7 +127,7 @@ describe('저장 버전 1 → 2', () => {
     expect(s.courses[4]).toMatchObject({ readiness: 42.5, assignment: 69.2 });
     expect(act(s, { type: 'next' }, { type: 'next' }).phase).toBe('clubFair');
     expect(load(encodeSave(s))).toEqual(s);
-    expect(encodeSave(s).startsWith('9.')).toBe(true);
+    expect(encodeSave(s).startsWith('10.')).toBe(true);
   });
 
   test('방학 중이던 저장은 후보를 뽑아 다음 학기로 갈 수 있다', () => {

@@ -117,6 +117,7 @@ class Player {
     const isOffer = action.type === 'acceptOffer' || action.type === 'declineOffer';
     const path = buttonPath(this.core, action, state);
     if (isOffer && this.view.sub === 'offer') path.shift();
+    else if (this.view.scene === 'create' && this.view.sub === 'trait') path.shift();
     else if (this.view.sub === 'browse' && state.phase === 'semesterStart') path.splice(0, 1, ...(action.type === 'next' ? [BROWSE_NEXT] : []));
     else await this.toRoot();
     if (this.view.scene === 'battle' && this.view.sub === 'result') await this.press('계속');
@@ -136,6 +137,12 @@ class Player {
         continue;
       }
       if (NOT_ACTIONS.some((n) => matches(label, n))) continue;
+      if (scene === 'create' && !trail.length && matches(label, '입학 특성')) {
+        await this.press(label);
+        found.push(...(await this.enabledPaths([label])));
+        await this.press('돌아가기');
+        continue;
+      }
       if (scene === 'clubFair' && BROWSE.some((m) => matches(label, m))) {
         await this.press(label);
         found.push(...(await this.enabledPaths([label])).filter((p) => !matches(p[1], BROWSE_NEXT)));
@@ -202,10 +209,30 @@ async function wiggle(page, until) {
   }
 }
 
+/** 엔딩에서 회고를 끝까지 넘겨 보고, 타이틀로 가는 길의 크레딧을 아무 키로 넘긴다(D163, D164). */
+async function finale(player, page) {
+  if (player.view.scene === 'battle') await player.press('계속'); // 마지막 전형의 결과 화면
+  await player.press('4년의 회고');
+  for (let i = 0; i < 2; i++) await player.press('다음');
+  // 엔딩 화면은 멈춰 있다 돌아오므로 다시 읽을 수 있게 표시를 지운다
+  await page.evaluate(() => { window.__g.scene.getScene('ending').children.list[0].e2eSeen = false; });
+  await player.press('닫기');
+  await player.press('타이틀로');
+  if (player.view.scene !== 'credits') throw new Error(`크레딧이 나오지 않음: ${player.view.scene}`);
+  await page.evaluate(() => { window.__g.scene.getScene('credits').children.list[0].e2eSeen = true; });
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Space');
+  await player.read();
+  if (player.view.scene !== 'title') throw new Error(`크레딧 뒤에 타이틀이 아님: ${player.view.scene}`);
+}
+
 async function playRoute(browser, url, core, id, route, covered) {
   const o = route.browser ?? {};
   const result = { id, name: route.name, actions: 0, clicks: 0, checks: 0, audits: 0, reloads: 0, errors: [], clipped: new Set() };
   const context = await browser.newContext({ viewport: o.mouse ? { width: 1920, height: 1080 } : { width: 640, height: 360 } });
+  // 도감에 엔딩이 있어야 입학 특성이 열린다(D161). 따로 정하지 않으면 다 본 것으로 하고, R01은 처음 켠 사람이다
+  const seen = o.dex ?? (id === 'R01' ? [] : core.ENDINGS.map((e) => e.id));
+  if (seen.length) await context.addCookies([{ name: 'cbnu_dex', value: core.encodeDex({ seen, clears: 1 }), url }]);
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   page.on('pageerror', (e) => result.errors.push(`페이지 오류: ${e.message}`));
@@ -248,6 +275,19 @@ async function playRoute(browser, url, core, id, route, covered) {
         const problem = await audit(player, core, state);
         result.audits += 1;
         if (problem) result.errors.push(problem);
+      }
+      // 지난번처럼(D157): 할 수 있는 턴마다 쓴다. 고르는 규칙은 코어와 같다
+      const plan = o.repeat && state.semester >= 1 && !state.thisTurn && !state.offer ? core.repeatPlan(state) : null;
+      if (plan) {
+        for (const { action } of plan.steps) if (action) state = core.reduce(state, action).state;
+        if (!plan.hold) state = core.reduce(state, { type: 'next' }).state;
+        await player.toRoot();
+        await player.press('지난번처럼 R');
+        await player.press(plan.hold ? '행동만 하기' : '이대로 하고');
+        result.actions += 1;
+        result.repeats = (result.repeats ?? 0) + 1;
+        compare('지난번처럼');
+        continue;
       }
       const fresh = o.cover ? onScreen(core, state).filter((a) => a.type !== 'next' && !covered.has(actionKey(a))) : [];
       const action = fresh.find((a) => /Offer/.test(a.type)) ?? fresh.find((a) => a.type !== 'assignment') ?? fresh[0] ?? decide(core, state, route, memo);
@@ -300,6 +340,8 @@ async function playRoute(browser, url, core, id, route, covered) {
       }
       if (result.actions > 2000) throw new Error('진행이 막힘');
     }
+    if (o.repeat && !(result.repeats > 5)) throw new Error(`지난번처럼을 ${result.repeats ?? 0}번밖에 못 씀`);
+    if (o.finale) await finale(player, page);
   } catch (e) {
     result.errors.push(e.message.split('\n')[0]);
     mkdirSync(resolve(CACHE, 'shots'), { recursive: true });
@@ -314,10 +356,10 @@ async function playRoute(browser, url, core, id, route, covered) {
   return result;
 }
 
-/** 브라우저 두 개에 3판씩. 한 브라우저에 더 늘리면 그래픽 처리가 밀려 오히려 느리다. */
+/** 브라우저 세 개에 3판씩. 한 브라우저에 더 늘리면 그래픽 처리가 밀려 오히려 느리다. */
 export async function playAll(core, routes, onResult, parallel = 3) {
   const site = await serve();
-  const browsers = await Promise.all(Array.from({ length: Math.min(2, Math.ceil(Object.keys(routes).length / parallel)) }, () => chromium.launch({ executablePath: findBrowser() })));
+  const browsers = await Promise.all(Array.from({ length: Math.min(3, Math.ceil(Object.keys(routes).length / parallel)) }, () => chromium.launch({ executablePath: findBrowser() })));
   const queue = Object.entries(routes);
   const covered = new Set();
   const results = [];

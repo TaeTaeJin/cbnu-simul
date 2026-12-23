@@ -12,7 +12,8 @@ export const SEED = 20261222;
  * early 3-2에 취업 준비를 시작해 상반기 공채를 본다('decline'이면 합격해도 사양한다)
  * light 3학년부터도 전선을 최소로만 듣는다
  * real 탄막을 실제로 끝까지 한다(없으면 skill의 결과를 넣어 바로 끝낸다)
- * browser: mouse 마우스로 플레이, reload 중간에 새로고침, audit 단계마다 모든 버튼 확인
+ * trait 입학 특성 / family 먼저 고를 공부법 계열 / bold 친구의 제안을 크게 벌인다
+ * browser: mouse 마우스로 플레이, reload 중간에 새로고침, audit 단계마다 모든 버튼 확인, repeat 턴마다 지난번처럼, finale 엔딩에서 회고와 크레딧까지, dex 이미 본 엔딩(없으면 전부)
  */
 export const ROUTES = {
   R01: { name: '학업 도서관', style: 'solve', track: 'ai', career: 'grad', join: ['academic', 'researcher'], place: 'library', asg: 'direct', focus: 'study', job: 'be' },
@@ -33,6 +34,8 @@ export const ROUTES = {
   R17: { name: '학점과 연구', special: 'professor', track: 'ai', career: 'grad', join: ['researcher', 'academic'], methods: ['deepFocus', 'modelAnswer'], skill: [0, 5], dept: 'ai', vacation: 'study', buy: ['laptop'], place: 'library', asg: 'direct', focus: 'study', job: 'ai', caf: true },
   R18: { name: '조기 취업', early: true, size: 'mid', join: ['openSource', 'intern'], methods: ['sharpSolver', 'modelAnswer'], skill: [0, 5], buy: ['book'], vacation: 'project', place: 'library', asg: 'direct', focus: 'project', second: 'dev', study: 1, job: 'be', browser: { reload: true } },
   R19: { name: '상반기 합격 뒤 하반기', early: 'decline', size: 'startup', skill: [1, 5], buy: ['credit', 'homelab'], vacation: 'project', place: 'library', asg: 'assist', focus: 'project', second: 'dev', study: 1, job: 'cloud' },
+  R20: { name: '지난번처럼', dept: 'algo', size: 'startup', place: 'library', asg: 'direct', focus: 'project', second: 'review', study: 1, job: 'emb', vacation: 'cert', browser: { repeat: true } },
+  R21: { name: '특성과 크게 벌이기', trait: 'diligent', family: 'people', bold: true, size: 'startup', join: ['openSource'], central: 'hobby', place: 'library', asg: 'direct', focus: 'project', second: 'club', study: 1, job: 'fe', vacation: 'project', browser: { finale: true, dex: ['jobMid'] } },
   R15: { track: 'ai', methods: ['summarizer'], name: '자투리 복습', mock: false, place: 'library', asg: 'direct', focus: 'project', second: 'review', study: 1, job: 'be', browser: { reload: true } },
 };
 /** 보스전(탄막·타이밍·순서)을 실제 시간으로 하는 판. 오래 걸려 --all과 --routes B1에서만 돈다. */

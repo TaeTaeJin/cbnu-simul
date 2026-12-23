@@ -13,9 +13,11 @@ import { drawEnding, ENDING_ART } from '../endingArt';
 import { finalScreen } from '../finalScreens';
 import { label, menu, panel } from '../menu';
 import { CLUB, JOB, shortName } from '../names';
-import { act, type SceneData } from '../play';
+import { act, opened, type SceneData } from '../play';
+import { TRAITS } from '../../data/traits';
 import { sfx } from '../sound';
 import { openRecords } from './records';
+import { openRetrospect } from './retrospect';
 
 /** 다시 해 보고 싶게 하는 마지막 문장 */
 const AFTER: Partial<Record<EndingId, string>> = {
@@ -71,7 +73,9 @@ export class Ending extends Phaser.Scene {
     setSeason('spring');
 
     panel(this, 8, 8, 624, 36).setFillStyle(0x2c0a16, 1);
-    label(this, 320, 26, `엔딩 · ${name}`, '#ffd94f', 24).setOrigin(0.5);
+    // 새 특성이 열렸으면 제목을 왼쪽으로 옮기고 알린다(D161)
+    label(this, opened.trait ? 20 : 320, 26, `엔딩 · ${name}`, '#ffd94f', 24).setOrigin(opened.trait ? 0 : 0.5, 0.5);
+    if (opened.trait) label(this, 622, 26, `★ 새 입학 특성이 열렸습니다: ${TRAITS[opened.trait].name}`, '#8fe0a0').setOrigin(1, 0.5);
 
     const texture = this.textures.exists('ending')
       ? (this.textures.get('ending') as Phaser.Textures.CanvasTexture)
@@ -91,10 +95,11 @@ export class Ending extends Phaser.Scene {
 
     this.summary(state);
     menu(this, [
-      { text: '타이틀로', help: '타이틀 화면으로 갑니다. 새 게임으로 다른 길을 걸어 보세요.', run: () => this.scene.start('title', { confirm: false }) },
+      { text: '4년의 회고', help: '어떤 4년이었는지 돌아봅니다. 플레이 유형, 전환점, 학년별 이야기.', run: () => openRetrospect(this, state) },
+      { text: '타이틀로', help: '크레딧을 보고 타이틀 화면으로 갑니다. 크레딧은 아무 키로 넘깁니다.', run: () => { opened.trait = null; this.scene.start('credits', { state }); } },
       { text: '도감', help: '지금까지 본 엔딩을 봅니다.', run: () => this.scene.start('dex', { back: state }) },
       { text: '선택 기록', help: '학기·턴별로 고른 것과 성적을 봅니다.', run: () => openRecords(this, state) },
-    ], 104, 324, 140, 28, 3, false, 320);
+    ], 34, 324, 140, 28, 4, false, 320);
     sfx(hopeful ? 'lose' : 'win');
   }
 

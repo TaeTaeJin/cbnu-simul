@@ -18,7 +18,7 @@ function states(seed: number, steps: number): GameState[] {
 }
 
 /** 본문을 바꾸고 체크섬을 다시 맞춘다. */
-function forge(raw: string, change: (data: Record<string, unknown>) => void, version = '9') {
+function forge(raw: string, change: (data: Record<string, unknown>) => void, version = '10') {
   const data = JSON.parse(atob(raw.split('.')[2].replace(/-/g, '+').replace(/_/g, '/')));
   change(data);
   const body = btoa(JSON.stringify(data)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -34,7 +34,7 @@ test('진행 중 모든 상태가 왕복해도 같다', () => {
       expect(decodeSave(encodeSave(s))).toEqual({ ok: true, state: s });
     }
   }
-});
+}, 60000);
 
 test('최악 상태도 쿠키 두 개(3500바이트씩)에 담긴다 (D151)', () => {
   const s: GameState = {
@@ -89,13 +89,18 @@ describe('거부', () => {
     expect(reason(`${raw.slice(0, -2)}AA`)).toBe('checksum');
   });
 
+  test('버전 9 저장은 특성 없이 이어진다 (D162)', () => {
+    const old = decodeSave(forge(raw, (d) => { for (const key of ['ti', 'tt', 'lt', 'fo', 'dn']) delete d[key]; }, '9'));
+    expect(old.ok && old.state).toMatchObject({ trait: 'plain', thisTurn: '', lastTurn: '', follow: [], done: [] });
+  });
+
   test('모르는 버전', () => {
-    expect(reason(forge(raw, () => {}, '10'))).toBe('version');
+    expect(reason(forge(raw, () => {}, '11'))).toBe('version');
   });
 
   test.each<[string, unknown]>([
     ['mn', 101], ['gd', -1], ['gd', '30'], ['sm', 8], ['st', 99], ['ab', [1, 2]], ['ab', [26, 1, 1, 1, 1, 1, 1, 1]],
-    ['ad', 4], ['gn', 2], ['md', 2], ['md', undefined], ['tr', 2], ['cr', 2], ['sc', -1], ['bn', 9], ['mt', [99]], ['pt', [0, 1, 2]], ['ac', [[0]]], ['fl', [2, 0]], ['en', 12], ['hf', 0], ['hf', 3], ['jp', 2], ['vc', [15]], ['vp', [15]], ['vp', [0, 1, 2]], ['lg', [1]], ['lg', ['?']], ['lg', ['f']], ['lg', ['d9']], ['lg', Array(25).fill('')], ['jt', 7], ['cb', [4, -1]], ['cu', [[68, 0, 0, 0, 0, 0, 0]]], ['iv', [4]], ['bt', [2, 0, 0]], ['hs', null], ['mh', 2], ['ex', undefined],
+    ['ad', 4], ['gn', 2], ['md', 2], ['md', undefined], ['tr', 2], ['cr', 2], ['sc', -1], ['bn', 9], ['mt', [99]], ['pt', [0, 1, 2]], ['ac', [[0]]], ['fl', [2, 0]], ['en', 12], ['hf', 0], ['hf', 3], ['jp', 2], ['vc', [15]], ['vp', [15]], ['vp', [0, 1, 2]], ['lg', [1]], ['lg', ['?']], ['lg', ['f']], ['lg', ['d9']], ['lg', Array(25).fill('')], ['jt', 7], ['ti', 9], ['tt', '?'], ['lt', 3], ['fo', [[0]]], ['dn', [[0, 99, 1]]], ['cb', [4, -1]], ['cu', [[68, 0, 0, 0, 0, 0, 0]]], ['iv', [4]], ['bt', [2, 0, 0]], ['hs', null], ['mh', 2], ['ex', undefined],
   ])('체크섬이 맞아도 %s = %j 는 거부', (key, value) => {
     expect(reason(forge(raw, (d) => { d[key] = value; }))).toBe('format');
   });

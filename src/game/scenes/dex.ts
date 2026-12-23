@@ -8,6 +8,8 @@ import { drawEnding, ENDING_ART } from '../endingArt';
 import { STILL } from '../effects';
 import { label, menu, panel } from '../menu';
 import { show } from '../play';
+import { traitOf } from '../traits';
+import { TRAITS } from '../../data/traits';
 
 export class Dex extends Phaser.Scene {
   constructor() {
@@ -33,8 +35,9 @@ export class Dex extends Phaser.Scene {
         texture.context.scale(0.25, 0.25);
         drawEnding(texture.context, id, STILL);
         texture.refresh();
-        this.add.image(x + 73, y + 4, key).setOrigin(0.5, 0);
-        label(this, x + 73, y + 70, name, '#ffd94f').setOrigin(0.5);
+        this.add.image(x + 73, y + 2, key).setOrigin(0.5, 0);
+        label(this, x + 73, y + 60, name, '#ffd94f').setOrigin(0.5);
+        label(this, x + 73, y + 75, `특성: ${TRAITS[traitOf(id)].name}`, '#8fe0a0').setOrigin(0.5);
       } else {
         label(this, x + 73, y + 24, '???', '#b8536f', 22).setOrigin(0.5);
         label(this, x + 73, y + 60, hint, '#ffc4cf', 12, 138).setOrigin(0.5).setAlign('center');

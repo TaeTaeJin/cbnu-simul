@@ -1,12 +1,13 @@
 import type Phaser from 'phaser';
-import { reduce, assignmentCourse } from '../core';
-import type { Action, GameEvent, GameState } from '../core/types';
+import { reduce, assignmentCourse, repeatPlan } from '../core';
+import type { Action, GameEvent, GameState, TraitId } from '../core/types';
 import { ACTIVITIES } from '../data/activities';
-import { BUDDY, FREE_RIDER, SHOP } from '../data/balance';
+import { BOLD, BUDDY, FREE_RIDER, SHOP } from '../data/balance';
 import { COURSES } from '../data/courses';
 import { SIZES } from '../data/final';
-import { recordEnding } from './dexStore';
-import { buddyLine, clubLine, riderLine } from './companions';
+import { loadDex, recordEnding } from './dexStore';
+import { newTrait } from './traits';
+import { boldFailLine, buddyLine, clubLine, riderLine } from './companions';
 import { boardOf, TUTOR_BOARD } from './boards';
 import { eventBanner } from './eventCard';
 import { setFace, setHeroGender, setSeason } from './art';
@@ -52,6 +53,10 @@ export function banner(events: GameEvent[], state: GameState, action: Action): s
       const { name, line, intro } = buddyLine(state, course);
       return [`★ ${name}${intro ? `(${intro})` : ''}: "${line}"`, `★ 좋은 동료를 만났다! 부담 ${Math.round((1 - BUDDY.costRate) * 100)}% 감소, 성장 +${Math.round((BUDDY.growthRate - 1) * 100)}%`];
     }
+    if (e.type === 'bold') {
+      return e.success ? [`★ 크게 벌인 일이 성공했다! 성장 ×${BOLD.win}, 피로+${BOLD.winFatigue}`]
+        : [boldFailLine(state), `크게 벌인 일이 무너졌다… 성장 ×${BOLD.lose}, 피로+${BOLD.loseFatigue} 멘탈${BOLD.loseMental}`];
+    }
     if (e.type === 'award') {
       return [`★ ${VACATION_NAME[e.card]} 성과! ${[e.money ? `머니+${e.money}` : '', e.soc ? `사회성+${e.soc}` : ''].filter(Boolean).join(' ')}`];
     }
@@ -77,20 +82,27 @@ export function banner(events: GameEvent[], state: GameState, action: Action): s
   return lines.join('\n') || undefined;
 }
 
+/** 방금 본 엔딩으로 새로 열린 입학 특성. 엔딩 화면이 알려 준다(D161) */
+export const opened: { trait: TraitId | null } = { trait: null };
+
 /** 행동을 코어에 보내고, 저장할 때면 저장한다. 보스전 도중에는 저장하지 않는다(D83). */
 export function take(state: GameState, action: Action): ReturnType<typeof reduce> {
   const result = reduce(state, action);
-  for (const e of result.events) if (e.type === 'ending') recordEnding(e.ending); // 도감은 진행 저장과 따로(D121)
+  for (const e of result.events) {
+    if (e.type !== 'ending') continue;
+    opened.trait = newTrait(loadDex(), e.ending);
+    recordEnding(e.ending); // 도감은 진행 저장과 따로(D121)
+  }
   // 최종 전형은 phase가 그대로라 보스전 밖에서는 고를 때마다 저장한다
   const choosing = result.state.phase === 'finalBoss' && !result.state.battle;
   // 대회 보스전은 단계와 턴이 그대로인 채 열린다. 여는 순간을 저장해야 껐다 켜도 그 보스전부터 이어진다(D83)
-  const opened = result.state.battle !== null && !state.battle;
-  if (choosing || opened || result.events.some((e) => e.type === 'phase' || e.type === 'turn' || e.type === 'battleEnd' || e.type === 'practiceEnd')) showSaveStatus(saveGame(result.state));
+  const entered = result.state.battle !== null && !state.battle;
+  if (choosing || entered || result.events.some((e) => e.type === 'phase' || e.type === 'turn' || e.type === 'battleEnd' || e.type === 'practiceEnd')) showSaveStatus(saveGame(result.state));
   return result;
 }
 
 /** carry는 앞 선택의 결과. 방학 카드 두 장처럼 한 화면에 이어 보여 줄 때 쓴다 */
-export function act(scene: Phaser.Scene, state: GameState, action: Action, carry: { message?: string; banner?: string } = {}): void {
+export function act(scene: Phaser.Scene, state: GameState, action: Action, carry: { message?: string; banner?: string; before?: GameState } = {}): void {
   const { state: next, events } = take(state, action);
   const studied = action.type === 'acceptOffer' && 'course' in action;
   if (action.type === 'assignment') setBoard(...boardOf(assignmentCourse(state)!));
@@ -98,8 +110,9 @@ export function act(scene: Phaser.Scene, state: GameState, action: Action, carry
   // 시험으로 넘어가는 턴의 결과는 보스전 위가 아니라 정리 화면에서 보여 준다(D148)
   if (action.type === 'next' && state.phase.startsWith('turn') && next.phase !== state.phase) {
     dress(next);
-    const notes = banner(events, state, action)?.split('\n') ?? [];
-    scene.scene.start('turnEnd', { state: next, before: { mental: state.mental, fatigue: state.fatigue }, notes });
+    const { mental, fatigue } = carry.before ?? state;
+    const notes = [carry.banner, banner(events, state, action)].filter(Boolean).join('\n').split('\n').filter(Boolean);
+    scene.scene.start('turnEnd', { state: next, before: { mental, fatigue }, notes });
     return;
   }
   const diff = changes(state, next);
@@ -118,4 +131,24 @@ export function act(scene: Phaser.Scene, state: GameState, action: Action, carry
     from: { mental: state.mental, fatigue: state.fatigue },
   });
   setFace(reactionOf(action, events, next)); // 장면은 다음 프레임에 그려진다
+}
+
+/** 지난 턴의 행동을 한 번에 한다(D157). finish면 이어서 턴도 마친다 */
+export function repeat(scene: Phaser.Scene, state: GameState, finish: boolean): void {
+  const plan = repeatPlan(state);
+  if (!plan) return;
+  let now = state;
+  const notes: string[] = [];
+  for (const { action } of plan.steps) {
+    if (!action) continue;
+    const { state: next, events } = take(now, action);
+    const note = banner(events, now, action);
+    if (note) notes.push(note);
+    now = next;
+  }
+  const diff = changes(state, now);
+  const message = `지난번처럼: ${diff.map((c) => c.text).join(' · ')}`;
+  const said = [...new Set(notes.join('\n').split('\n'))].join('\n') || undefined; // 같은 말은 한 번만
+  if (finish) return act(scene, now, { type: 'next' }, { message, banner: said, before: state });
+  show(scene, now, { message, banner: said, pops: diff, from: { mental: state.mental, fatigue: state.fatigue } });
 }

@@ -3,7 +3,8 @@
 import { BATTLE, BUDDY, CHEATSHEET, EVENT_REWARD, MATCHUP, MOMENTUM, ORDER, SEEN, STYLES, TIMING } from '../../data/balance';
 import { ACTIVITIES } from '../../data/activities';
 import { METHODS } from '../../data/methods';
-import { assignmentPenalty, crunch } from '../method';
+import { assignmentPenalty, crunch, familyBonus } from '../method';
+import { matchup } from '../matchup';
 import { finalRounds, gradTotal, roundReadiness, roundStats } from '../final';
 import { GRAD, ROUND_RECOVER, SIZES } from '../../data/final';
 import { failFinal, finishGame } from '../ending';
@@ -54,6 +55,7 @@ function open(s: GameState, boss: number, course: number, exam: ExamId, readines
     boost: 1,
     planUsed: false,
     plans: 0,
+    tried: [],
     revived: false,
     style: 'solve', last: null,
     errorBoost: 0,
@@ -98,7 +100,7 @@ function practiceBattle(s: GameState): Battle | null {
     boss: PRACTICE.boss, course: p.course, exam: 'final', turn: 1, step: 'command',
     bossHp: BATTLE.bossHp, hp: 100, startHp: 100, readiness: round(p.readiness!), cheatsheet: false,
     rng: next((s.rng ^ 0x5eed) >>> 0)[1], seed: 0, directions: 1, shards: 0, boost: 1, planUsed: false,
-    plans: 0, revived: false, style: 'solve', last: null, errorBoost: 0, special: null, practice: true,
+    plans: 0, tried: [], revived: false, style: 'solve', last: null, errorBoost: 0, special: null, practice: true,
   };
 }
 
@@ -207,12 +209,19 @@ export function battleCommand(s: GameState, command: BattleCommand, events: Game
   if (command !== 'plan' && seenThrough(s, command)) damage *= SEEN.damage;
   b.last = command === 'plan' ? null : command; // 전략 턴은 이어짐을 끊는다
   b.style = command === 'plan' ? 'solve' : command;
-  const favored = command !== 'plan' && command === boss.favors;
+  const { favors, resists } = matchup(s, b.boss);
+  const favored = !b.practice && command === favors; // 모의시험은 상성이 없다
   damage *= (favored ? MATCHUP.favored[b.style] : STYLES[b.style].damage) * MATCHUP.scale;
   b.hp = round(Math.max(b.hp, Math.min(b.startHp, b.hp + STYLES[b.style].heal)));
   if (command !== 'plan') {
-    damage *= command === boss.resists ? MATCHUP.resisted : 1;
+    damage *= !b.practice && command === resists ? MATCHUP.resisted : 1;
     damage *= (1 + b.errorBoost) * (has(s, 'sharpSolver') ? 1 + METHODS.sharpSolver.value : 1);
+    if (b.errorBoost) events.push({ type: 'method', method: 'errorNote' });
+    if (!b.tried.length && familyBonus(s, 'opener')) {
+      damage *= 1 + familyBonus(s, 'opener');
+      events.push({ type: 'method', method: 'field' });
+    }
+    if (!b.tried.includes(command)) b.tried.push(command);
     b.errorBoost = 0;
     damage *= b.boost;
     b.boost = 1;
@@ -223,7 +232,9 @@ export function battleCommand(s: GameState, command: BattleCommand, events: Game
     b.planUsed = b.plans >= (has(s, 'questionKing') ? METHODS.questionKing.value : 1);
     b.special = boss.special;
     const effect = SPECIALS[boss.special];
-    b.boost = effect.boost ?? (b.cheatsheet ? PLAN.cheatsheetBoost : PLAN.boost);
+    // 질문왕이 전략을 이어 쓰면 첫 배율에 더 얹힌다(D157)
+    if (b.boost > 1) events.push({ type: 'method', method: 'questionKing' });
+    b.boost = b.boost > 1 ? round(b.boost + PLAN.stack) : effect.boost ?? (b.cheatsheet ? PLAN.cheatsheetBoost : PLAN.boost);
     if (effect.bonus) damage += s.exp[effect.bonus.exp] * effect.bonus.per;
   }
   damage = round(Math.min(damage, b.bossHp));
@@ -265,6 +276,7 @@ function endTurn(s: GameState, events: GameEvent[], shards = 0) {
   if (b.turn >= (b.practice ? PRACTICE.turns : BATTLE.turns)) {
     // 마지막 회피의 조각은 다음 풀이가 없어 검산으로 친다(D82)
     const check = BATTLE.shard.check * (has(s, 'checker') ? METHODS.checker.value : 1);
+    if (shards && has(s, 'checker')) events.push({ type: 'method', method: 'checker' });
     b.bossHp = round(Math.max(0, b.bossHp - shards * check));
     return finish(s, b.bossHp <= 0 ? 'cleared' : 'turns', events);
   }
@@ -326,6 +338,7 @@ function finishEvent(s: GameState, id: EventBossId, score: number, events: GameE
     s.hackathonWon = true;
   }
   s.activities = s.activities.filter((a) => a.id !== id);
+  s.done.push({ semester: s.semester, activity: id, success });
   events.push({ type: 'activityEnd', activity: id, success, score });
 }
 

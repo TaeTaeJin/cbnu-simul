@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { EXP_MAX, MOMENTUM, STYLES } from '../../src/data/balance';
+import { EXP_MAX, MATCHUP, MOMENTUM, STYLES } from '../../src/data/balance';
 import { BOSSES, SPECIALS } from '../../src/data/bosses';
 import { COURSES } from '../../src/data/courses';
-import { decodeSave, dodgeSpec, encodeSave, newGame, reduce } from '../../src/core';
+import { decodeSave, dodgeSpec, encodeSave, matchup, newGame, reduce } from '../../src/core';
 import type { Action, CourseProgress, GameState } from '../../src/core';
 import { settled } from './helpers';
 
@@ -33,9 +33,15 @@ function battle(pattern: string, extra: Partial<GameState> = {}): GameState {
 describe('풀이 방식 (D110)', () => {
   test('몰아 풀기는 피해와 탄막이 크고, 검토는 작으며 잃은 HP를 되찾는다', () => {
     const s = battle('stackQueue', { mental: 80 });
+    // 상성(D158)을 빼고 방식만 견준다
+    const pure = (command: 'solve' | 'rush' | 'check', state: GameState) => {
+      const { favors, resists } = matchup(state, state.battle!.boss);
+      const after = 100 - act(state, { type: 'battle', command }).battle!.bossHp;
+      return after / (command === favors ? MATCHUP.favored[command] / STYLES[command].damage : command === resists ? MATCHUP.resisted : 1);
+    };
     const [a, rush, check] = (['solve', 'rush', 'check'] as const).map((command) => act(s, { type: 'battle', command }));
-    expect(100 - rush.battle!.bossHp).toBeGreaterThan(100 - a.battle!.bossHp);
-    expect(100 - check.battle!.bossHp).toBeLessThan(100 - a.battle!.bossHp);
+    expect(pure('rush', s)).toBeGreaterThan(pure('solve', s));
+    expect(pure('check', s)).toBeLessThan(pure('solve', s));
     expect(dodgeSpec(rush)!.bulletRate).toBe(STYLES.rush.bulletRate);
     expect(dodgeSpec(check)!.bulletRate).toBe(STYLES.check.bulletRate);
     expect(dodgeSpec(rush)!.bulletSpeed).toBeGreaterThan(dodgeSpec(a)!.bulletSpeed);

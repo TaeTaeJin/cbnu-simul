@@ -7,11 +7,11 @@ import { LABS, SIZES } from '../data/final';
 import { ABILITY, CLUBS, EXP_MAX, RETIRED_ITEMS, TAG_MAX } from '../data/balance';
 import { METHODS } from '../data/methods';
 import { parseChoices } from './log';
-import { ABILITIES, drawVacation, EXPS, ITEMS, JOBS, MODES, startBattle, startFinal, VACATIONS } from './game';
+import { ABILITIES, drawVacation, EXPS, ITEMS, JOBS, MODES, TRAIT_IDS, startBattle, startFinal, VACATIONS } from './game';
 import type {
   ActivityId, CareerId, CompanySize, EndingId, FinalRun, LabId, MethodId, TrackId, CentralClubId, ClubId, DeptClubId, GameState, OfferId, Phase } from './types';
 
-const VERSION = 9; // 2: 성별(gn), 방학 후보(vc). 3: 소지품(iv), 이번 턴 구매(bt), 백지 제출(cu의 7번째). 4: 고른 방학 카드(vp), 선택 기록(lg). 5: 모의시험(md). 6: M4(tr, cr, sc, bn, mt, mc, pt, ac, af, fl, en, cu의 8번째). 7: M5(fr, dg). 8: 랜덤 이벤트(ev, se). 9: M6(hf, jp, fr의 8번째, 태그 7개, 장비 iv, bt의 3번째)
+const VERSION = 10; // 2: 성별(gn), 방학 후보(vc). 3: 소지품(iv), 이번 턴 구매(bt), 백지 제출(cu의 7번째). 4: 고른 방학 카드(vp), 선택 기록(lg). 5: 모의시험(md). 6: M4(tr, cr, sc, bn, mt, mc, pt, ac, af, fl, en, cu의 8번째). 7: M5(fr, dg). 8: 랜덤 이벤트(ev, se). 9: M6(hf, jp, fr의 8번째, 태그 7개, 장비 iv, bt의 3번째). 10: M7(ti, tt, lt, fo, dn)
 const SALT = 'cbnu-simul';
 // 아래 배열은 번호로 저장한다. 뒤에만 추가한다.
 const PHASES: Phase[] = [
@@ -66,6 +66,11 @@ export function encodeSave(s: GameState): string {
     dg: s.delegated,
     ev: s.event ? EVENT_IDS.indexOf(s.event) : -1,
     se: s.seenEvents.map((id) => EVENT_IDS.indexOf(id)),
+    ti: TRAIT_IDS.indexOf(s.trait),
+    tt: s.thisTurn,
+    lt: s.lastTurn,
+    fo: s.follow.map((f) => [EVENT_IDS.indexOf(f.event), f.semester]),
+    dn: s.done.map((x) => [x.semester, ACTIVITY_IDS.indexOf(x.activity), Number(x.success)]),
     ps: s.personality === 'intro' ? 1 : 0,
     cb: [s.clubs.dept, s.clubs.central].map((c) => (c ? CLUB_IDS.indexOf(c) : -1)),
     cd: [s.clubDone.dept, s.clubDone.central].map(Number),
@@ -109,6 +114,12 @@ const optional = <T>(all: T[], x: unknown): T | null => (int(x, -1, all.length -
 const vacation = (x: unknown) => VACATIONS[int(x, 0, VACATIONS.length - 1)];
 const flag = (x: unknown) => int(x, 0, 1) === 1;
 const score = (x: unknown) => (x === null ? null : num(x, 0, 100));
+/** 선택 기록 한 칸 */
+const choices = (x: unknown): string => {
+  check(typeof x === 'string');
+  parseChoices(x);
+  return x;
+};
 const course = (x: unknown) => int(x, 0, COURSES.length - 1);
 const record = <K extends string>(keys: K[], x: unknown, read: (v: unknown) => number) => {
   const values = list(x, keys.length);
@@ -149,17 +160,13 @@ function read(d: Record<string, unknown>): GameState {
     mental: num(d.mn, 0, 100),
     money: int(d.gd, 0, 1_000_000),
     menhera: flag(d.mh),
-    ap: int(d.ap, 0, 20), // 11 + 컨디션 1 + 올빼미 1 + 카페인 2 + 이벤트 카드
+    ap: int(d.ap, 0, 22), // 11 + 컨디션 1 + 올빼미 1 + 밤샘 계열 2 + 카페인 2 + 이벤트 카드
     usedCaffeine: flag(d.cf),
     assignmentDone: done ? MODES[done - 1] : null,
     offer: offer < 0 ? null : OFFERS[offer],
     vacationCards: list(d.vc, 0, VACATIONS.length).map(vacation),
     vacationPicked: list(d.vp, 0, 2).map(vacation),
-    log: list(d.lg, 0, 24).map((codes) => {
-      check(typeof codes === 'string');
-      parseChoices(codes);
-      return codes;
-    }),
+    log: list(d.lg, 0, 24).map(choices),
     cheatsheets: list(d.cs, 0, 12).map(course),
     courses: list(d.cu, 0, 12).map((row) => {
       const [c, readiness, prep, assignment, midterm, final, blank, retake] = list(row, 8);
@@ -202,6 +209,17 @@ function read(d: Record<string, unknown>): GameState {
     }),
     event: optional(EVENT_IDS, d.ev),
     seenEvents: list(d.se, 0, EVENT_IDS.length).map((v) => pick(EVENT_IDS, v)),
+    trait: pick(TRAIT_IDS, d.ti),
+    thisTurn: choices(d.tt),
+    lastTurn: choices(d.lt),
+    follow: list(d.fo, 0, EVENT_IDS.length).map((row) => {
+      const [id, semester] = list(row, 2);
+      return { event: pick(EVENT_IDS, id), semester: int(semester, 0, 8) };
+    }),
+    done: list(d.dn, 0, 64).map((row) => {
+      const [semester, id, success] = list(row, 3);
+      return { semester: int(semester, 0, 7), activity: pick(ACTIVITY_IDS, id), success: flag(success) };
+    }),
   };
 }
 
@@ -231,7 +249,9 @@ function finalRun(x: unknown): FinalRun {
 
 /** 옛 버전의 JSON을 지금 형식으로 채운다. 1: 성별·방학 후보 없음, 2: 소지품·백지 제출 없음, 3: 고른 방학 카드·선택 기록 없음, 4: 모의시험 없음. */
 function migrate(version: number, d: Record<string, unknown>): Record<string, unknown> {
-  return version >= 9 ? d : toM6(older(version, d));
+  if (version >= 10) return d;
+  // 9 → 10 (D162). 특성 없이 시작한 판이고, 지난 턴의 기록은 다음 턴부터 쌓인다
+  return { ...(version === 9 ? d : toM6(older(version, d))), ti: 0, tt: '', lt: '', fo: [], dn: [] };
 }
 
 /**
@@ -288,7 +308,7 @@ export function decodeSave(raw: string): DecodeResult {
   if (!match) return { ok: false, reason: 'format' };
   const [, version, sum, body] = match;
   if (checksum(`${SALT}${version}.${body}`) !== sum) return { ok: false, reason: 'checksum' };
-  if (!['1', '2', '3', '4', '5', '6', '7', '8', String(VERSION)].includes(version)) return { ok: false, reason: 'version' };
+  if (!['1', '2', '3', '4', '5', '6', '7', '8', '9', String(VERSION)].includes(version)) return { ok: false, reason: 'version' };
   try {
     const data = JSON.parse(atob(body.replace(/-/g, '+').replace(/_/g, '/')));
     return { ok: true, state: load(Number(version), data) };

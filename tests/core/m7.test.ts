@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { assignmentCourse, atRisk, newGame, reduce, seenThrough } from '../../src/core';
+import { assignmentCourse, atRisk, matchup, newGame, reduce, seenThrough } from '../../src/core';
 import { next } from '../../src/core/rng';
 import { MATCHUP, SEEN } from '../../src/data/balance';
 import { BOSSES } from '../../src/data/bosses';
@@ -26,7 +26,7 @@ function fight(seed: number, over: Partial<GameState> = {}): GameState {
       boss, course: COURSES.findIndex((c) => c.id === BOSSES[boss].course), exam: 'midterm', turn: 2, step: 'command',
       bossHp: 100, hp: 100, startHp: 100, readiness: roll(40, 100), cheatsheet: false,
       rng: roll(0, 1_000_000), seed: 0, directions: 1, shards: roll(0, 5), boost: roll(0, 1) ? 1.5 : 1,
-      planUsed: true, plans: 1, revived: false, style: 'solve', last: null, errorBoost: roll(0, 2) / 10,
+      planUsed: true, plans: 1, tried: [], revived: false, style: 'solve', last: null, errorBoost: roll(0, 2) / 10,
       special: null, practice: false,
     },
     ...over,
@@ -42,11 +42,11 @@ const damage = (s: GameState, command: SolveStyle | 'plan') => {
 test('잘 먹히는 방식은 어느 상태에서도 예상 피해가 가장 크다 (D127, 간파 제외)', () => {
   for (let seed = 0; seed < 600; seed++) {
     const s = fight(seed);
-    const { favors } = BOSSES[s.battle!.boss];
+    const { favors } = matchup(s, s.battle!.boss);
     const best = damage(s, favors);
     for (const style of STYLE_IDS.filter((x) => x !== favors)) {
       const other = damage(s, style);
-      if (best < 100) expect(Math.round(best), `seed ${seed} ${favors} > ${style}`).toBeGreaterThan(Math.round(other));
+      if (best < 100) expect(best, `seed ${seed} ${favors} > ${style}`).toBeGreaterThan(other);
     }
   }
 });

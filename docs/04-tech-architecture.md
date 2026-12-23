@@ -111,12 +111,12 @@ interface DodgeSpec {
 }
 ```
 
-보스의 풀이 방식 상성은 `src/data/bosses.ts`의 `favors`·`resists`를 화면이 직접 읽는다(D127).
+보스의 풀이 방식 상성은 `src/core/matchup.ts`가 시드와 보스로 정한다(D158). 저장하지 않는다. 화면은 `knowsStyle`이 참인 방식만 표시하고, 모르는 방식은 상성이 없는 시드로 어림해 피해로도 새지 않게 한다.
 
 - 시험 방식은 `BOSSES[].mode`('dodge' | 'timing' | 'order'). 라운드의 규칙은 Phaser 없는 `src/game/battle/engine.ts`, `timing.ts`, `order.ts`에 있고 순서 문제는 `src/data/puzzles.ts`다. 타이밍·순서 보스의 옛 탄막 패턴 코드는 쓰이지 않지만 남겨 두었다.
 - 흐름: 커맨드 → `dodgeSpec` → 탄막 → `dodge` → 다음 턴. HP 0, 3턴 소진, 보스 HP 0, 백지 제출에서 끝난다.
 - 시작은 `state.rng`를 읽기만 하고, 보스전 중의 난수는 `battle.rng`를 쓴다. 멘탈·소지품·족보·`state.rng`는 끝날 때 한 번에 바뀐다. 그래서 저장에는 `battle`이 없고, 불러올 때 같은 보스전을 다시 만든다.
-- 보스 데이터(패턴 id, 속도, 피해, 방향, 전략, 상성)는 `src/data/bosses.ts`, 공식 계수와 조각·박스 상수는 `src/data/balance.ts`의 `BATTLE`·`STYLES`·`MATCHUP`, 전형의 규모별 값은 `src/data/final.ts`.
+- 보스 데이터(패턴 id, 속도, 피해, 방향, 전략)는 `src/data/bosses.ts`, 공식 계수와 조각·박스 상수는 `src/data/balance.ts`의 `BATTLE`·`STYLES`·`MATCHUP`, 전형의 규모별 값은 `src/data/final.ts`.
 - 탄막 패턴은 `src/game/battle/patterns/`에 `(t, 시드 난수, spec) → 생성할 탄 목록` 함수로 둔다. 고정 시간 간격(1/60초)으로 갱신해 프레임률에 영향받지 않게 한다.
 - 어떤 패턴을 쓸지는 core가 `dodgeSpec.pattern`으로 정한다. 족보가 있으면 첫 패턴 이름과 약점을 미리 보여준다.
 - 충돌은 원-원 거리 검사, 탄은 객체 풀. 피격 후 짧은 무적 시간.
@@ -155,7 +155,7 @@ interface DodgeSpec {
 - base64url은 `A-Za-z0-9-_`만 써서 쿠키 값에 추가 인코딩이 필요 없다. JSON을 `encodeURIComponent`로 감싸면 최악 상태가 2889바이트로, base64url(2117)보다 크다.
 - JSON은 짧은 키와 배열을 쓰고, 문자열 id 대신 data 배열의 index를 저장한다.
 
-저장 키(`src/core/save.ts`, 버전 9):
+저장 키(`src/core/save.ts`, 버전 10):
 
 | 키 | 뜻 |
 |---|---|
@@ -169,6 +169,7 @@ interface DodgeSpec {
 | hs | 이력 `[과목, 점수, 재수강]` |
 | tr, cr, mt, mc, pt, ac, af, fl | 세부전공, 진로, 공부법, 후보, 공고, 참여 중 활동 `[id, 남은 턴, 좋은 동료]`, 실패, `[해커톤 우승, 컨택]` |
 | fr, dg, en | 최종 전형 진행, 위임 횟수, 엔딩 |
+| ti, tt, lt, fo, dn | 입학 특성, 이번 턴과 지난 턴의 행동, 이어질 이벤트, 끝낸 활동 (버전 9 이하는 없음) |
 | ev, se | 지금 뜬 랜덤 카드, 나온 카드 (버전 7 이하는 없음) |
 
 ### 10.3 크기

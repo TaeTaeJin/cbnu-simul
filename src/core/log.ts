@@ -1,8 +1,9 @@
 // 선택 기록(D91). 한 건은 종류 글자 하나와, 대상이 있으면 대상 글자 하나다.
 import { CLUBS, VACATION, WORK } from '../data/balance';
 import { COURSES } from '../data/courses';
+import { EVENTS } from '../data/events';
 import type {
-  Action, AssignmentMode, Choice, ClubId, GameState, JobId, LogSlot, Place, RetiredItemId, ShopItemId, VacationId, WorkId,
+  Action, AssignmentMode, Choice, ClubId, GameEvent, GameState, JobId, LogSlot, Place, RetiredItemId, ShopItemId, VacationId, WorkId,
 } from './types';
 
 const SLOTS: LogSlot[] = ['turn1', 'turn2', 'vacation'];
@@ -48,11 +49,18 @@ const KINDS: Record<string, Kind> = {
   L: { targets: JOB_IDS.length, make: (i) => ({ type: 'buy', item: 'lecture', job: JOB_IDS[i] }) },
   T: { targets: JOB_IDS.length, make: (i) => ({ type: 'acceptOffer', job: JOB_IDS[i] }) },
   G: { targets: COURSES.length, make: (course) => ({ type: 'acceptOffer', course }) },
+  // 크게 벌인 제안(D159): 직군은 S 성공·X 실패, 과목은 Y 성공·Z 실패. 이벤트는 x 첫째·y 둘째 선택지
+  S: { targets: JOB_IDS.length, make: (i) => ({ type: 'boldOffer', job: JOB_IDS[i], success: true }) },
+  X: { targets: JOB_IDS.length, make: (i) => ({ type: 'boldOffer', job: JOB_IDS[i], success: false }) },
+  Y: { targets: COURSES.length, make: (course) => ({ type: 'boldOffer', course, success: true }) },
+  Z: { targets: COURSES.length, make: (course) => ({ type: 'boldOffer', course, success: false }) },
+  x: { targets: EVENTS.length, make: (i) => ({ type: 'event', event: EVENTS[i].id, choice: 0 }) },
+  y: { targets: EVENTS.length, make: (i) => ({ type: 'event', event: EVENTS[i].id, choice: 1 }) },
   v: { targets: VACATION_IDS.length, make: (i) => ({ type: 'vacation', card: VACATION_IDS[i] }) },
 };
 
 /** 기록하지 않는 행동이면 null. s는 행동하기 전 상태다. */
-function encode(s: GameState, a: Action): string | null {
+function encode(s: GameState, a: Action, events: GameEvent[]): string | null {
   const at = <T>(kind: string, list: T[], value: T) => kind + DIGITS[list.indexOf(value)];
   switch (a.type) {
     case 'focusStudy': return (a.place === 'library' ? 'f' : 'F') + DIGITS[a.course];
@@ -69,20 +77,26 @@ function encode(s: GameState, a: Action): string | null {
     case 'caffeine': return 'k';
     case 'assignment': return at('s', MODE_IDS, a.mode);
     case 'buy': return a.item === 'lecture' ? at('L', JOB_IDS, a.job) : at('b', SHOP_IDS, a.item);
-    case 'acceptOffer': return 'job' in a ? at('T', JOB_IDS, a.job) : 'G' + DIGITS[a.course];
+    case 'acceptOffer': {
+      const bold = events.find((e) => e.type === 'bold');
+      if (bold) return 'job' in a ? at(bold.success ? 'S' : 'X', JOB_IDS, a.job) : (bold.success ? 'Y' : 'Z') + DIGITS[a.course];
+      return 'job' in a ? at('T', JOB_IDS, a.job) : 'G' + DIGITS[a.course];
+    }
+    case 'event': return (a.choice ? 'y' : 'x') + DIGITS[EVENTS.findIndex((e) => e.id === s.event)];
     case 'vacation': return at('v', VACATION_IDS, a.card);
     default: return null;
   }
 }
 
 /** before 상태에서 한 행동을 next.log에 덧붙인다. 행동 턴과 방학의 선택만 남는다. */
-export function record(before: GameState, next: GameState, action: Action) {
+export function record(before: GameState, next: GameState, action: Action, events: GameEvent[]) {
   const slot = SLOTS.indexOf(before.phase as LogSlot);
-  const code = slot < 0 ? null : encode(before, action);
+  const code = slot < 0 ? null : encode(before, action, events);
   if (code === null) return;
   const index = before.semester * SLOTS.length + slot;
   while (next.log.length <= index) next.log.push('');
   next.log[index] += code;
+  if (before.phase !== 'vacation') next.thisTurn += code;
 }
 
 /** 한 칸의 기록을 푼다. 형식이 틀리면 던진다. */

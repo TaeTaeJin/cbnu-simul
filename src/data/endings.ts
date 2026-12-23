@@ -13,7 +13,7 @@ export const ENDINGS: { id: EndingId; name: string; hint: string; text: string }
   { id: 'gradFail', name: '재지원 준비', hint: '연구실의 문턱은 높다', text: '합격자 명단에 이름이 없었다. 다음 학기에 다시 지원한다.' },
   { id: 'burnout', name: '번아웃 휴학', hint: '쉬지 않고 달리면', text: '더는 책상 앞에 앉을 수 없었다. 잠시 학교를 떠난다.' },
   { id: 'deferred', name: '졸업 유예', hint: '학점은 미리 세어 두자', text: '졸업 학점이 모자랐다. 한 학기를 더 다닌다.' },
-  { id: 'jobEarly', name: '조기 취업', hint: '3-2부터 준비해 상반기 공채에 도전하자', text: '4-2 개강 날, 강의실 대신 사무실로 출근했다. 사원증이 학생증보다 먼저 나왔다.' },
+  { id: 'jobEarly', name: '조기 취업', hint: '3-2부터 준비해 상반기 공채에 도전하자', text: '4-2 개강 날, 강의실 대신 사무실로 출근했다. 졸업장보다 사원증을 먼저 받았다.' },
 ];
 
 /** 취업 엔딩에 덧붙이는 직군별 한 줄 */

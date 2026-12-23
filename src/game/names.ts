@@ -39,3 +39,12 @@ export const VACATION_NAME: Record<VacationId, string> = {
 };
 export const TRACK: Record<TrackId, string> = { ai: '인공지능', sw: '소프트웨어' };
 export const CAREER: Record<CareerId, string> = { job: '취업', grad: '대학원' };
+
+/** 받침에 맞는 조사. josa('자료구조', '이', '가') */
+export function josa(word: string, closed: string, open: string): string {
+  const last = [...word.replace(/[^가-힣A-Za-z0-9]/g, '')].at(-1) ?? '';
+  const code = last.charCodeAt(0) - 0xac00;
+  const ends = code >= 0 && code < 11172 ? code % 28 : /[lmnr013678]/i.test(last) ? 1 : 0;
+  // '로'는 ㄹ 받침 뒤에도 그대로다
+  return word + (ends && !(open === '로' && (ends === 8 || /[l178]/i.test(last))) ? closed : open);
+}

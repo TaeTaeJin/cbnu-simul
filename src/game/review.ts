@@ -2,8 +2,9 @@
 import { choiceLog, creditPlan, gpa } from '../core';
 import type { Choice, GameState } from '../core/types';
 import { EARLY_JOB, ELECTIVES, FATIGUE_STAGES } from '../data/balance';
+import { ACTIVITIES } from '../data/activities';
 import { COURSES } from '../data/courses';
-import { shortName } from './names';
+import { josa, shortName } from './names';
 
 const STUDY: Choice['type'][] = ['focusStudy', 'studyAll', 'review'];
 const DEV: Choice['type'][] = ['devStudy', 'project', 'teamProject'];
@@ -14,8 +15,8 @@ const first = (rules: [boolean, string][]): string => rules.find(([when]) => whe
 export function semesterReview(s: GameState): string[] {
   const choices = choiceLog(s).filter((e) => e.semester === s.semester && e.slot !== 'vacation').flatMap((e) => e.choices);
   const count = (types: Choice['type'][]) => choices.filter((c) => types.includes(c.type)).length;
-  const study = count(STUDY) + choices.filter((c) => c.type === 'acceptOffer' && 'course' in c).length;
-  const dev = count(DEV) + choices.filter((c) => c.type === 'acceptOffer' && 'job' in c).length;
+  const study = count(STUDY) + choices.filter((c) => (c.type === 'acceptOffer' || c.type === 'boldOffer') && 'course' in c).length;
+  const dev = count(DEV) + choices.filter((c) => (c.type === 'acceptOffer' || c.type === 'boldOffer') && 'job' in c).length;
   const club = count(['clubActivity']);
 
   const records = s.history.filter((h) => h.score !== null && s.courses.some((p) => p.course === h.course));
@@ -24,9 +25,14 @@ export function semesterReview(s: GameState): string[] {
   const missed = s.courses.filter((p) => p.assignment === 0).length;
   const weak = [...records].sort((a, b) => a.score! - b.score!)[0];
 
+  const joined = s.clubs.dept !== null || s.clubs.central !== null;
+  const ended = s.done.filter((d) => d.semester === s.semester);
+  const won = ended.find((d) => d.success);
+
   const good = first([
     [average >= 3.5 && study >= 4, '공부를 열심히 해서 시험을 잘 봤어요.'],
     [average >= 3.5, '공부 시간은 짧았지만 시험을 잘 봤어요.'],
+    [won !== undefined, `${won ? josa(ACTIVITIES[won.activity].name, '을', '를') : ''} 해낸 학기였어요.`],
     [dev >= 4 && average >= 2.5, '개발을 꾸준히 해서 실력이 쌓였어요.'],
     [club >= 2, '동아리 사람들과 부쩍 가까워졌어요.'],
     [average >= 2.7, '성적을 무난하게 지켰어요.'],
@@ -36,11 +42,12 @@ export function semesterReview(s: GameState): string[] {
   const lack = first([
     [failed.length > 0, `하지만 ${failed[0]}${failed.length > 1 ? ` 외 ${failed.length - 1}과목` : ''}이 F예요. 방학의 계절학기로 다시 들으세요.`],
     [missed > 0, `하지만 과제를 ${missed}번 안 냈어요. 바쁘면 AI 보조로라도 내세요.`],
-    [s.menhera || s.fatigue >= FATIGUE_STAGES[1].at, '하지만 많이 지쳤어요. 방학에는 푹 쉬는 것도 좋아요.'],
+    [s.menhera || s.fatigue >= FATIGUE_STAGES[1].at, '다만 많이 지쳤어요. 방학에는 푹 쉬는 것도 좋아요.'],
     [average < 2.5 && weak !== undefined, `하지만 ${weak && shortName(COURSES[weak.course].name)} 점수가 낮아요. 시험 전 턴에 낮은 과목부터 집중 공부하세요.`],
-    [dev === 0 && s.semester > 0, '하지만 개발은 거의 못 했어요. 개인 프로젝트를 하나 시작해 보세요.'],
-    [club === 0 && s.activities.length === 0, '하지만 대외활동이나 동아리도 하나 해 보세요.'],
-    [study < 3, '하지만 공부가 적었어요. 다음 학기엔 턴마다 한 번은 공부하세요.'],
+    [dev === 0 && s.semester > 0, '다만 개발은 거의 못 했어요. 개인 프로젝트를 하나 시작해 보세요.'],
+    [joined && club === 0, '가입한 동아리에는 한 번도 못 갔어요. 다음 학기엔 얼굴을 비춰 보세요.'],
+    [!joined && s.semester > 0 && s.activities.length === 0 && !ended.length, '여유가 있으면 대외활동이나 동아리도 하나 해 보세요.'],
+    [study < 3, '공부는 적은 편이었어요. 다음 학기엔 턴마다 한 번은 공부하세요.'],
   ]);
   const plan = creditPlan(s);
   const ahead = s.semester >= 7 ? '' : first([

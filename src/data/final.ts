@@ -9,8 +9,8 @@ export const SIZES: Record<CompanySize, {
   damage: number; // 피격 피해 (D87 비율)
 }> = {
   startup: { name: '스타트업', papersCut: 30, pass: { coding: 56, technical: 52, personality: 46 }, speed: 90, damage: 5 },
-  mid: { name: '중견기업', papersCut: 50, pass: { coding: 70, technical: 68, personality: 55 }, speed: 105, damage: 6 },
-  big: { name: '대기업', papersCut: 67, pass: { coding: 80, technical: 82, personality: 60 }, speed: 120, damage: 7 },
+  mid: { name: '중견기업', papersCut: 50, pass: { coding: 68, technical: 66, personality: 55 }, speed: 105, damage: 6 },
+  big: { name: '대기업', papersCut: 67, pass: { coding: 81, technical: 81, personality: 60 }, speed: 120, damage: 7 },
 };
 
 /** 서류 = 가중치의 합, 최대 100. 경험은 expScale배(최대 100), AI 활용은 가산 */
@@ -18,8 +18,8 @@ export const DOCUMENT = { tag: 0.35, project: 0.25, coding: 0.15, gpa: 0.15, tea
 
 /** 취업 전형의 준비도 = base + 경험(여러 개면 평균) × scale, 최대 100. base는 방침에 따른 차이를 좁힌다(D150). ai면 AI 위임 벌점(D54)을 뺀다 */
 export const JOB_ROUNDS: { round: 'coding' | 'technical' | 'personality'; exps: ExpId[]; base: number; scale: number; ai: boolean }[] = [
-  { round: 'coding', exps: ['coding'], base: 20, scale: 0.3, ai: true },
-  { round: 'technical', exps: ['project', 'infra'], base: 20, scale: 0.28, ai: true },
+  { round: 'coding', exps: ['coding'], base: 31, scale: 0.23, ai: true },
+  { round: 'technical', exps: ['project', 'infra'], base: 32, scale: 0.21, ai: true },
   { round: 'personality', exps: ['teamwork'], base: 10, scale: 0.8, ai: false },
 ];
 

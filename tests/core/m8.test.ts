@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   availableActions, canJoinEarly, creditCap, creditPlan, creditsTaken, decodeSave, dodgeSpec, encodeSave, newGame, reduce, studyCost,
+  matchup,
 } from '../../src/core';
 import { checksum } from '../../src/core/save';
 import { EARLY_JOB, EFFECT, ELECTIVE_EASE, ELECTIVES, GEAR, GRADUATION, GRADUATION_CREDITS, OVERLOAD, READINESS, SHOP, TIMING, TOLERANCE, TURN } from '../../src/data/balance';
@@ -262,7 +263,7 @@ describe('상반기 공채 (D152)', () => {
     const events: GameEvent[] = [];
     for (let i = 0; i < 60 && (s.battle || s.finalRun?.step === 'papers' || s.finalRun?.step === 'ready'); i++) {
       const a: Action = !s.battle ? next : s.battle.step === 'command'
-        ? { type: 'battle', command: BOSSES[s.battle.boss].favors } : { type: 'dodge', hits: Math.min(hits, dodgeSpec(s)!.maxHits), shards };
+        ? { type: 'battle', command: matchup(s, s.battle.boss).favors } : { type: 'dodge', hits: Math.min(hits, dodgeSpec(s)!.maxHits), shards };
       const result = run(s, a);
       events.push(...result.events);
       s = result.state;

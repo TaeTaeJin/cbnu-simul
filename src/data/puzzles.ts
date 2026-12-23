@@ -29,15 +29,15 @@ export const PUZZLES: Record<string, Puzzle[]> = {
   ],
   // 소프트웨어공학 1
   milestoneWalls: [
-    { title: '스프린트 한 번', lines: ['백로그에서 할 일을 고른다', '매일 짧게 모이며 개발한다', '리뷰에서 결과를 보여 준다', '회고에서 고칠 점을 찾는다', '다음 스프린트를 계획한다'] },
-    { title: 'Git으로 기능 하나 넣기', lines: ['git switch -c feature', '파일을 고친다', 'git add .', 'git commit -m "기능 추가"', 'git push origin feature'] },
+    { title: '스프린트 한 번', lines: ['백로그에서 이번 할 일을 고른다', '고른 일을 매일 확인하며 개발한다', '개발한 결과를 리뷰에서 보여 준다', '리뷰를 마치고 팀끼리 회고한다', '회고에서 정한 개선점을 다음에 쓴다'] },
+    { title: 'Git: 브랜치를 먼저 만들고 기능 넣기', lines: ['git switch -c feature', 'feature 브랜치에서 파일을 고친다', 'git add .', 'git commit -m "기능 추가"', 'git push origin feature'] },
     { title: '시험하는 범위: 좁은 것부터', lines: ['함수 하나 (단위 시험)', '모듈끼리 (통합 시험)', '완성된 제품 전체 (시스템 시험)', '고객이 확인 (인수 시험)', '실제 배포'] },
     { title: '버그 고치기', lines: ['버그 신고를 받는다', '같은 버그를 재현한다', '원인을 찾는다', '코드를 고친다', '회귀 시험으로 확인한다'] },
   ],
   // 캡스톤Ⅱ 시연
   errorFall: [
     { title: '시연 중 서버가 멈췄다!', lines: ['화면의 오류를 알아챈다', '서버의 로그를 연다', '로그에서 원인을 찾는다', '고친 설정으로 다시 시작한다', '화면을 새로 고쳐 이어 간다'] },
-    { title: '시연 당일', lines: ['발표장에 도착한다', '노트북을 화면에 연결한다', '미리 한 번 돌려 본다', '심사위원 앞에서 시연한다', '질문에 답한다'] },
+    { title: '시연 당일', lines: ['발표장에 도착한다', '노트북을 화면에 연결한다', '연결한 화면으로 리허설을 한다', '심사위원 앞에서 시연한다', '시연을 본 심사위원의 질문에 답한다'] },
     { title: '주소창에 주소를 치면', lines: ['주소를 입력한다', 'DNS가 IP 주소를 알려 준다', '서버와 TCP로 연결한다', 'HTTP 요청을 보낸다', '받은 HTML을 화면에 그린다'] },
     { title: '코드가 서비스가 되기까지', lines: ['코드를 저장소에 올린다', 'CI가 빌드한다', 'CI가 빌드 결과를 시험한다', '통과한 것을 서버에 배포한다', '배포한 서비스를 모니터링한다'] },
   ],
@@ -54,11 +54,13 @@ export const PUZZLES: Record<string, Puzzle[]> = {
     { title: '두 수의 합 (해시 맵)', lines: ['seen = {}', 'for i, x in enumerate(nums):', '    if target - x in seen:', '        return seen[target - x], i', '    seen[x] = i'] },
     { title: '피보나치를 표로 채우기', lines: ['dp = [0] * (n + 1)', 'dp[1] = 1', 'for i in range(2, n + 1):', '    dp[i] = dp[i-1] + dp[i-2]', 'print(dp[n])'] },
     { title: '문제를 푸는 순서', lines: ['문제를 읽는다', '입력 크기로 쓸 알고리즘을 정한다', '코드를 쓴다', '예제 입력으로 확인한다', '제출한다'] },
+    { title: '스택으로 괄호 검사하기', lines: ['빈 스택을 만든다', '여는 괄호를 만나면 스택에 넣는다', '닫는 괄호를 만나면 넣은 것을 꺼낸다', '꺼낸 괄호와 짝이 맞는지 본다', '끝까지 본 뒤 스택이 비었으면 통과'] },
+    { title: '배열의 최댓값', lines: ['def find_max(nums):', '    best = nums[0]', '    for x in nums:', '        best = max(best, x)', '    return best'] },
   ],
 };
 
-/** 한 보스전에서 턴마다 다른 문제가 나온다. base는 보스전 동안 바뀌지 않는 수 */
-export function puzzleFor(pattern: string, base: number, turn: number): Puzzle {
+/** 한 보스전에서 턴마다 다른 문제가 나온다. base는 보스전 동안 바뀌지 않는 수. attempt는 같은 전형을 몇 번째 보는가 */
+export function puzzleFor(pattern: string, base: number, turn: number, attempt = 0): Puzzle {
   const list = PUZZLES[pattern];
-  return list[((base >>> 0) + turn) % list.length];
+  return list[((base >>> 0) + turn + attempt * 3) % list.length];
 }

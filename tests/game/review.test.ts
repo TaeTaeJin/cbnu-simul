@@ -23,7 +23,7 @@ describe('학기 돌아보기 (M6)', () => {
     expect(lines.length).toBeGreaterThanOrEqual(2);
     expect(lines.length).toBeLessThanOrEqual(3);
     expect(lines[0]).toContain('시험을 잘 봤어요');
-    expect(lines[1]).toMatch(/^하지만/);
+    expect(lines[1]).toMatch(/^(하지만|다만)/);
   });
 
   test('F가 있으면 계절학기를, 과제를 안 냈으면 과제를 권한다', () => {

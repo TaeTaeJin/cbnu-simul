@@ -1,6 +1,6 @@
 {
   "name": "cbnu-simul",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "충북대 소프트웨어학부의 4년을 다룬 도트 로그라이크 RPG",
   "license": "MIT",
   "private": true,
