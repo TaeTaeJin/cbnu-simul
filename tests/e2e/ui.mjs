@@ -7,8 +7,10 @@ const NEXT = {
 };
 /** Campus에서 하위 메뉴를 여는 버튼 */
 export const SUBMENUS = ['공부', '도서관', '동아리방', '짧은 복습', '개발·프로젝트', '개발 공부', '개인 프로젝트', '팀 프로젝트', '동아리', '과제', '알바', '휴식·운동', '친구의 제안', '턴 마치기', '상점', '유료 강의'];
+/** Campus의 작은 단추와 단축키. 메뉴 번호가 없다 */
+export const QUICK = { 상점: 'KeyS', 도움말: 'KeyH', 가방: 'KeyB' };
 /** 보스전에서 하위 메뉴를 여는 버튼 */
-export const BATTLE_SUBMENUS = ['소지품', '백지 제출', '발표 포기', '기권', '면접 포기'];
+export const BATTLE_SUBMENUS = ['백지 제출', '발표 포기', '기권', '면접 포기'];
 /** 학기 시작에서 동아리 목록을 여는 버튼. 목록에서는 돌아가지 않고 BROWSE_NEXT로 나간다. */
 export const BROWSE = ['동아리 바꾸기', '둘러보기'];
 export const BROWSE_NEXT = '수강신청하러 가기';
@@ -29,12 +31,13 @@ export function buttonPath({ names, COURSES, SHOP, METHODS, ACTIVITIES, BOSSES, 
   const joined = s.clubs.dept || s.clubs.central;
   const browse = s.phase === 'semesterStart' ? [joined ? BROWSE[0] : BROWSE[1]] : [];
   const paths = {
-    next: () => (s.phase.startsWith('turn') && assignmentCourse(s) !== null && !s.assignmentDone
+    next: () => (s.phase.startsWith('turn') && s.half === 2 && assignmentCourse(s) !== null && !s.assignmentDone
       ? ['턴 마치기', '안 내고 마치기']
       : [s.phase === 'semesterStart' && !joined ? '가입 안 함' : s.phase === 'finalBoss' ? finalNext(s, ROUND_NAMES, JOB_ROUNDS) : s.phase === 'grades' && s.semester === 7 ? '졸업 판정' : NEXT[s.phase]]),
     chooseTrack: () => [a.track === 'ai' ? '인공지능 전공' : '소프트웨어 전공'],
     setCareer: () => {
       const label = a.career === 'grad' ? '대학원' : '취업';
+      if (s.semester === 5) return ['취업 준비 시작']; // 상반기 공채 준비(D152)
       return s.career === null ? [label] : [...(s.phase === 'turn1' ? ['도움말'] : []), `진로를 ${label}(으)로`];
     },
     pickMethod: () => [METHODS[a.method].name],
@@ -57,7 +60,8 @@ export function buttonPath({ names, COURSES, SHOP, METHODS, ACTIVITIES, BOSSES, 
     battle: () => ({ solve: [tone.styles.solve], rush: [tone.styles.rush], check: [tone.styles.check], plan: ['전략'], giveUp: [tone.quit, `${tone.quit} 확정`] })[a.command],
     event: () => [EVENTS.find((e) => e.id === s.event).choices[a.choice].label],
     skipPractice: () => ['모의시험 건너뛰기'],
-    battleItem: () => ['소지품', SHOP[a.item].name],
+    acceptHire: () => ['입사하기'],
+    skipRecruit: () => [s.finalRun.step === 'hired' ? '사양하기' : '이번에는 넘기기'],
     assignment: () => ['과제', MODE[a.mode]],
     acceptOffer: () => ['친구의 제안', job ?? short],
     acceptSpecial: () => [names.ENDING_NAME?.[a.ending] ?? { founder: '창업', professor: '교수님의 러브콜', clubLegend: '동아리의 전설' }[a.ending]],

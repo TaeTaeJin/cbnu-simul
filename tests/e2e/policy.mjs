@@ -24,14 +24,13 @@ export const loadCore = () => import(pathToFileURL(CORE).href);
 /** 한 판은 엔딩에서 끝난다 */
 export const finished = (s) => s.phase === 'ending';
 
-/** 보스전(D82). 소지품은 첫 턴에 다 쓰고, 전략은 쓸 수 있는 첫 턴에 쓴다. 회피 결과는 루트의 skill로 정한다. */
+/** 보스전(D82). 전략은 쓸 수 있는 첫 턴에 쓴다. 회피 결과는 루트의 skill로 정한다. */
 export const dodgeResult = (r) => ({ hits: (r.skill ?? [2, 4])[0], shards: (r.skill ?? [2, 4])[1] });
 function fight(core, s, r, find) {
   if (s.battle.step === 'dodge') return { type: 'dodge', ...dodgeResult(r) };
   if (s.battle.practice && (r.blank || r.mock === false)) return find('skipPractice');
   if (r.blank) return find('battle', (a) => a.command === 'giveUp');
-  return find('battleItem')
-    ?? (r.plan !== false && s.battle.turn < 3 ? find('battle', (a) => a.command === 'plan') : undefined)
+  return (r.plan !== false && s.battle.turn < 3 ? find('battle', (a) => a.command === 'plan') : undefined)
     ?? find('battle', (a) => a.command === styleOf(core, s, r)) ?? find('battle', (a) => a.command === 'solve');
 }
 /** 풀이 방식(D110). 배열이면 턴마다 다르게 */
@@ -57,7 +56,7 @@ export function decide(core, s, r, memo) {
   const { availableActions, COURSES } = core;
   const actions = availableActions(s);
   const find = (type, ok = () => true) => actions.find((a) => a.type === type && ok(a));
-  const key = `${s.semester}${s.phase}`;
+  const key = `${s.semester}${s.phase}${s.half}`;
   if (memo.key !== key) Object.assign(memo, { key, studied: 0 });
 
   if (s.phase === 'clubFair') {
@@ -66,20 +65,23 @@ export function decide(core, s, r, memo) {
     }
   }
   if (s.phase === 'register') {
-    const taken = s.courses.filter((p) => COURSES[p.course].kind === 'elec').length;
+    // P/NP 세미나는 상한에 들지 않으니 들을 수 있으면 듣는다(D145)
+    const free = r.light ? undefined : find('toggleElective', (a) => COURSES[a.course].pass && !s.courses.some((p) => p.course === a.course));
+    if (free) return free;
+    const taken = s.courses.filter((p) => COURSES[p.course].kind === 'elec' && !COURSES[p.course].pass).length;
     const rank = ({ course }) => {
       const c = COURSES[course];
       return (Boolean(c.team) === Boolean(r.team) ? 0 : 2) + (c.tags.includes(r.job) ? 0 : 1);
     };
     const wanted = actions
-      .filter((a) => a.type === 'toggleElective' && !s.courses.some((p) => p.course === a.course))
+      .filter((a) => a.type === 'toggleElective' && !COURSES[a.course].pass && !s.courses.some((p) => p.course === a.course))
       .sort((a, b) => rank(a) - rank(b));
     if ((!find('next') || taken < (s.semester === 1 ? (r.team ? 1 : 0) : s.semester > 3 && !r.light ? 9 : 2)) && wanted.length) return wanted[0];
   }
   if (s.phase === 'create' && r.gender && s.gender !== r.gender) return find('setGender', (a) => a.gender === r.gender);
   const chosen = find('chooseTrack', (a) => a.track === (r.track ?? 'sw'))
     ?? (r.methods ?? []).map((id) => find('pickMethod', (a) => a.method === id)).find(Boolean) ?? find('pickMethod')
-    ?? (s.career === null || (r.change && s.semester === 7) ? find('setCareer', (a) => a.career === (s.semester === 7 && r.change ? r.change : r.career ?? 'job')) : undefined)
+    ?? ((s.career === null && (s.semester !== 5 || r.early)) || (r.change && s.semester === 7) ? find('setCareer', (a) => a.career === (s.semester === 7 && r.change ? r.change : r.career ?? 'job')) : undefined)
     ?? (r.join ?? []).map((id) => find('joinActivity', (a) => a.activity === id)).find(Boolean);
   if (chosen && !(chosen.type === 'setCareer' && chosen.career === s.career) && !(chosen.type === 'chooseTrack' && chosen.track === s.track)) return chosen;
   if (s.phase === 'vacation') {
@@ -95,6 +97,9 @@ export function decide(core, s, r, memo) {
   if (s.battle) return fight(core, s, r, find);
   // 최종 전형(M5): 특별 제안은 루트가 바라는 것만 받고, 지원은 정한 곳에 한다
   if (s.phase === 'finalBoss') {
+    const step = s.finalRun.step;
+    if (step === 'hired') return (r.early !== 'decline' && find('acceptHire')) || find('skipRecruit');
+    if (s.finalRun.spring && step === 'apply' && !r.early) return find('skipRecruit');
     return find('acceptSpecial', (a) => a.ending === r.special) ?? find('declineSpecial')
       ?? find('applyJob', (a) => a.job === r.job && a.size === (r.size ?? 'mid')) ?? find('applyGrad', (a) => a.lab === (r.lab ?? 'ai')) ?? find('next');
   }
@@ -112,8 +117,7 @@ export function decide(core, s, r, memo) {
     return (r.offer !== false && accept) || find('declineOffer');
   }
   if (r.caf && find('caffeine')) return find('caffeine');
-  // 1-1에는 보스전이 없어 소지품을 사지 않는다
-  for (const item of s.semester ? r.buy ?? [] : []) {
+  for (const item of r.buy ?? []) {
     const wanted = item === 'lecture' ? find('buy', (a) => a.item === item && job(a)) : find('buy', (a) => a.item === item);
     if (wanted && (item !== 'meal' || s.fatigue >= 20)) return wanted;
   }

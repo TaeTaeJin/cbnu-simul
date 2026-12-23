@@ -1,4 +1,4 @@
-// 사용법은 docs/06-testing.md. npm run e2e -- [--all | --routes R01,C1 | --no-browser] [--update]
+// 사용법은 docs/06-testing.md. npm run e2e -- [--all | --routes R01,C1 | --no-browser] [--no-balance] [--update]
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { checkBalance } from './balance.mjs';
@@ -44,7 +44,8 @@ if (new Set(ends).size !== ends.length) fail('결과가 똑같은 루트가 있�
 console.log(`  루트 ${ends.length}개, 바뀐 루트 ${changed.length}개`);
 
 console.log('\n[2] 정답지 검사');
-const balance = await checkBalance(has('--all'));
+// 화면만 다시 볼 때는 --no-balance로 따로 돌릴 수 있다. 기준값은 정답지 검사까지 해야 저장한다
+const balance = has('--no-balance') ? { combos: 0, distinct: 0, best: {}, answers: [] } : await checkBalance(has('--all'));
 console.log(`  조합 ${balance.combos}개, 서로 다른 결과 ${balance.distinct}개`);
 for (const [axis, options] of Object.entries(balance.best)) {
   for (const [name, values] of Object.entries(options)) {
@@ -85,7 +86,7 @@ function reachable(route, seed, known) {
 }
 
 if (has('--update')) {
-  if (failed) console.log('\n실패가 있어 기준값을 저장하지 않았습니다.');
+  if (failed || has('--no-balance')) console.log('\n실패가 있거나 정답지 검사를 건너뛰어 기준값을 저장하지 않았습니다.');
   else {
     writeFileSync(FILE, `${JSON.stringify({ routes, best: balance.best }, null, 1)}\n`);
     console.log('\n기준값을 저장했습니다: tests/e2e/baseline.json');

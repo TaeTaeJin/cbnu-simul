@@ -7,7 +7,7 @@ import { chromium } from 'playwright-core';
 import { build } from 'vite';
 import { CACHE, ROOT, decide, dodgeResult, finished } from './policy.mjs';
 import { SEED } from './routes.mjs';
-import { BATTLE_SUBMENUS, BROWSE, BROWSE_NEXT, NOT_ACTIONS, SUBMENUS, actionKey, buttonPath, matches } from './ui.mjs';
+import { BATTLE_SUBMENUS, BROWSE, BROWSE_NEXT, NOT_ACTIONS, QUICK, SUBMENUS, actionKey, buttonPath, matches } from './ui.mjs';
 
 const SAVE = 'cbnu_save';
 /** 키 순서와 상관없이 비교할 수 있는 글. 저장을 되살리면 키 순서가 바뀔 수 있다. */
@@ -44,6 +44,7 @@ function readScene() {
   if (scene.sys.settings.data.state?.battle?.step === 'dodge') return null; // 회피가 끝나면 읽는다
   const buttons = [];
   const clipped = [];
+  const quick = {}; // 상점·가방·도움말 단추의 자리
   list.forEach((c, i) => {
     if (c.type === 'Rectangle' && c.input) {
       const text = list[i + 1];
@@ -53,11 +54,12 @@ function readScene() {
     } else if (c.type === 'Text') {
       const left = c.x - c.displayOriginX;
       const top = c.y - c.displayOriginY;
+      if (c.input && /^\S+ [SBH]$/.test(c.text)) quick[c.text.split(' ')[0]] = { x: left + c.width / 2, y: top + c.height / 2 };
       if (left < -1 || left + c.width > 641 || top < -1 || top + c.height > 362) clipped.push(`화면 밖: ${c.text}`);
     }
   });
   const data = scene.sys.settings.data;
-  return { scene: scene.scene.key, sub: data.sub ?? '', state: data.state, buttons, clipped: clipped.map((t) => t.replace(/\n/g, ' / ')) };
+  return { scene: scene.scene.key, sub: data.sub ?? '', state: data.state, buttons, quick, clipped: clipped.map((t) => t.replace(/\n/g, ' / ')) };
 }
 
 class Player {
@@ -65,7 +67,7 @@ class Player {
     Object.assign(this, { page, core, mouse, onView, clicks: 0, tutorials: 0, bossGuides: 0, guide: false, real: false });
   }
   async read() {
-    const handle = await this.page.waitForFunction(readScene, undefined, { timeout: this.real ? 30000 : 10000 });
+    const handle = await this.page.waitForFunction(readScene, undefined, { timeout: this.real ? 60000 : 10000 });
     this.view = await handle.jsonValue();
     this.onView(this.view);
     return this.view;
@@ -73,12 +75,16 @@ class Player {
   async press(label) {
     const { buttons, scene, sub } = this.view;
     const i = buttons.findIndex((b) => matches(b.text, label));
-    if (!buttons[i]?.on) throw new Error(`버튼 ${i < 0 ? '없음' : '꺼짐'}: ${label} (${scene}/${sub})`);
+    const spot = scene === 'campus' && QUICK[label] ? this.view.quick[label] : undefined;
+    if (!spot && !buttons[i]?.on) throw new Error(`버튼 ${i < 0 ? '없음' : '꺼짐'}: ${label} (${scene}/${sub})`);
     await this.page.evaluate(() => { window.__g.scene.getScenes(true)[0].children.list[0].e2eSeen = true; });
     if (this.mouse) {
       await this.page.waitForTimeout(320); // 장면 시작 직후의 클릭은 게임이 무시한다
       const box = await this.page.locator('canvas').boundingBox();
-      await this.page.mouse.click(box.x + (buttons[i].x * box.width) / 640, box.y + (buttons[i].y * box.height) / 360);
+      const { x, y } = spot ?? buttons[i];
+      await this.page.mouse.click(box.x + (x * box.width) / 640, box.y + (y * box.height) / 360);
+    } else if (spot) {
+      await this.page.keyboard.press(QUICK[label]);
     } else if (i < 9) {
       await this.page.keyboard.press(String(i + 1));
     } else {
@@ -93,6 +99,10 @@ class Player {
       const last = this.view.buttons.some((b) => matches(b.text, '시작하기'));
       this.tutorials += last || !this.guide ? 1 : 0;
       return this.press(!this.guide ? '건너뛰기' : last ? '시작하기' : '다음');
+    }
+    if (this.view.scene === 'turnEnd') { // 시험 직전의 턴 정리(D148)
+      this.turnEnds = (this.turnEnds ?? 0) + 1;
+      return this.press(this.view.buttons[0].text.split('\n')[0]);
     }
     if (this.view.scene === 'battle' && this.view.buttons.some((b) => matches(b.text, '알겠어요'))) {
       this.bossGuides += 1;
@@ -116,7 +126,8 @@ class Player {
   async enabledPaths(trail = []) {
     const found = [];
     const { scene, buttons } = this.view;
-    for (const label of buttons.filter((b) => b.on).map((b) => b.text.split('\n')[0])) {
+    const quick = scene === 'campus' && !trail.length ? ['상점', '도움말'].filter((label) => this.view.quick[label]) : [];
+    for (const label of [...buttons.filter((b) => b.on).map((b) => b.text.split('\n')[0]), ...quick]) {
       // 4-2 첫 턴에는 도움말 안에 진로 변경이 있다(M4-5)
       if (scene === 'campus' && !trail.length && matches(label, '도움말') && this.core.availableActions(this.view.state).some((a) => a.type === 'setCareer')) {
         await this.press(label);
@@ -132,7 +143,7 @@ class Player {
         await this.press(label);
         found.push(...(await this.enabledPaths([label])));
         await this.press('돌아가기');
-      } else if (scene === 'ending' && !trail.length && this.view.state.finalRun?.step === 'apply' && this.view.state.career !== 'grad') {
+      } else if (scene === 'ending' && !trail.length && this.view.state.finalRun?.step === 'apply' && this.view.state.career !== 'grad' && !matches(label, '이번에는 넘기기')) {
         await this.press(label); // 취업은 직군을 고른 뒤 규모를 고른다
         found.push(...(await this.enabledPaths([label])));
         await this.press('돌아가기');
@@ -171,8 +182,8 @@ async function audit(player, core, state) {
 /** 회피가 끝난 화면의 상태를 만드는 [피격, 조각]을 찾는다. 규칙 엔진으로 만들 수 없는 상태면 null. */
 function matchDodge(core, state, shown) {
   const want = text(shown);
-  for (let hits = 0; hits < 12; hits++) {
-    for (let shards = 0; shards <= 5; shards++) {
+  for (let hits = 0; hits < 27; hits++) {
+    for (let shards = 0; shards <= 7; shards++) {
       const next = core.reduce(state, { type: 'dodge', hits, shards }).state;
       if (next !== state && text(next) === want) return { hits, shards, next };
     }
@@ -231,7 +242,7 @@ async function playRoute(browser, url, core, id, route, covered) {
     let entered = null; // 보스전에 들어갈 때의 상태
     let restarted = false;
     while (!finished(state)) {
-      const step = `${state.semester}${state.phase}${state.battle?.turn ?? ''}`;
+      const step = `${state.semester}${state.phase}${state.half}${state.battle?.turn ?? ''}`;
       if (o.audit && audited !== step) {
         audited = step;
         const problem = await audit(player, core, state);
@@ -272,9 +283,10 @@ async function playRoute(browser, url, core, id, route, covered) {
         result.reloads += 1;
         compare('보스전 도중 이어하기');
       }
-      if (state.phase !== before.phase || (before.battle && !state.battle)) {
-        const cookie = (await context.cookies()).find((c) => c.name === SAVE);
-        const saved = cookie && core.decodeSave(cookie.value);
+      if (state.phase !== before.phase || state.half !== before.half || (before.battle && !state.battle)) {
+        const cookies = await context.cookies();
+        const part = (name) => cookies.find((c) => c.name === name)?.value ?? '';
+        const saved = part(SAVE) && core.decodeSave(part(SAVE) + part(`${SAVE}2`));
         result.checks += 1;
         if (!saved?.ok || text(saved.state) !== text(state)) result.errors.push(`저장이 상태와 다름: ${state.phase}`);
         if (o.reload && result.actions % 3 === 0 && !finished(state)) {
@@ -294,7 +306,7 @@ async function playRoute(browser, url, core, id, route, covered) {
     await page.screenshot({ path: resolve(CACHE, 'shots', `${id}.png`) }).catch(() => {});
   }
   if (!result.errors.length && player.tutorials !== 1) result.errors.push(`튜토리얼이 ${player.tutorials}번 나옴(1번이어야 함)`);
-  if (!result.errors.length && player.bossGuides !== 1) result.errors.push(`보스전 안내가 ${player.bossGuides}번 나옴(1번이어야 함)`);
+  if (!result.errors.length && (player.bossGuides < 2 || player.bossGuides > 3)) result.errors.push(`보스전 안내가 ${player.bossGuides}번 나옴(시험 방식마다 한 번, 최대 3번)`);
   result.clicks = player.clicks;
   result.final = JSON.stringify(state);
   result.clipped = [...result.clipped];
@@ -302,24 +314,24 @@ async function playRoute(browser, url, core, id, route, covered) {
   return result;
 }
 
-/** 동시에 3판. 더 늘리면 그래픽 처리가 밀려 오히려 느리다. */
+/** 브라우저 두 개에 3판씩. 한 브라우저에 더 늘리면 그래픽 처리가 밀려 오히려 느리다. */
 export async function playAll(core, routes, onResult, parallel = 3) {
   const site = await serve();
-  const browser = await chromium.launch({ executablePath: findBrowser() });
+  const browsers = await Promise.all(Array.from({ length: Math.min(2, Math.ceil(Object.keys(routes).length / parallel)) }, () => chromium.launch({ executablePath: findBrowser() })));
   const queue = Object.entries(routes);
   const covered = new Set();
   const results = [];
   try {
-    await Promise.all(Array.from({ length: parallel }, async () => {
+    await Promise.all(Array.from({ length: parallel * browsers.length }, async (_, i) => {
       while (queue.length) {
         const [id, route] = queue.shift();
-        const result = await playRoute(browser, site.url, core, id, route, covered);
+        const result = await playRoute(browsers[i % browsers.length], site.url, core, id, route, covered);
         results.push(result);
         onResult(result);
       }
     }));
   } finally {
-    await browser.close();
+    await Promise.all(browsers.map((b) => b.close()));
     site.close();
   }
   return { results, covered };

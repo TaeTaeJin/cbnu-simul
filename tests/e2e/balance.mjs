@@ -15,7 +15,7 @@ const AXES = {
   vacation: ['rest', 'project', 'study'],
   focus: ['study', 'project/dev', 'team/dev', 'dev', 'club/study', 'work', 'heal'],
   caf: [false, true],
-  shop: ['', 'grow', 'exam'],
+  shop: ['', 'grow', 'gear'],
 };
 const FULL = process.env.E2E_FULL === '1';
 const combos = () => Object.entries(AXES)
@@ -26,7 +26,7 @@ const combos = () => Object.entries(AXES)
 function measure(core, c) {
   const [dept, central] = c.club.split('+');
   const [focus, second] = c.focus.split('/');
-  const buy = { grow: ['book', 'lecture'], exam: ['energyBar', 'earplugs', 'summary'] }[c.shop];
+  const buy = { grow: ['book', 'lecture'], gear: ['homelab', 'laptop'] }[c.shop];
   const route = { buy, dept, central, focus, second, place: c.place, asg: c.asg, caf: c.caf, vacation: c.vacation, job: 'be' };
   const sum = {};
   for (let seed = 1000; seed < 1000 + SEEDS; seed++) {
