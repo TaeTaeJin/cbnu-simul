@@ -16,7 +16,7 @@ const TAG = { ...JOB, fe: '프론트', ai: 'AI' };
 const listed = (c: Course, names: Record<string, string>, max: number): string =>
   (c.tags.length > max ? `${names[c.tags[0]]} 외 ${c.tags.length - 1}` : c.tags.map((t) => names[t]).join('/') || '-');
 const info = (c: Course, brief = false): string => {
-  if (c.pass) return 'P/NP · 시험 없음 · 상한에 안 들어감';
+  if (c.pass) return brief ? `${c.credits}학점 · P/NP · 시험 없음 · 상한 밖` : 'P/NP · 시험 없음 · 상한에 안 들어감 · 졸업 학점에는 들어감';
   return `${ABILITY[c.ability]} · ${listed(c, JOB, brief ? 3 : 9)} · 난이도 ${c.difficulty}${c.team ? ' · 팀' : ''}`;
 };
 

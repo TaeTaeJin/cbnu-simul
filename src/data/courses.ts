@@ -88,6 +88,13 @@ export const COURSES: readonly Course[] = [
   { id: 'major_seminar_2', name: '전공 세미나Ⅱ', semester: 3, kind: 'elec', credits: 1, ability: 'soc', tags: [], difficulty: 1, pass: true },
   { id: 'major_seminar_3', name: '전공 세미나Ⅲ', semester: 4, kind: 'elec', credits: 1, ability: 'soc', tags: [], difficulty: 1, pass: true },
   { id: 'major_seminar_4', name: '전공 세미나Ⅳ', semester: 5, kind: 'elec', credits: 1, ability: 'soc', tags: [], difficulty: 1, pass: true },
+  // 게임용 과목(D156): 준비 부담 없이 졸업 학점을 채우는 온라인 교양
+  { id: 'online_1', name: '온라인 교양Ⅰ', semester: 2, kind: 'elec', credits: 3, ability: 'soc', tags: [], difficulty: 1, pass: true },
+  { id: 'online_2', name: '온라인 교양Ⅱ', semester: 3, kind: 'elec', credits: 3, ability: 'soc', tags: [], difficulty: 1, pass: true },
+  { id: 'online_3', name: '온라인 교양Ⅲ', semester: 4, kind: 'elec', credits: 3, ability: 'soc', tags: [], difficulty: 1, pass: true },
+  { id: 'online_4', name: '온라인 교양Ⅳ', semester: 5, kind: 'elec', credits: 3, ability: 'soc', tags: [], difficulty: 1, pass: true },
+  { id: 'online_5', name: '온라인 교양Ⅴ', semester: 6, kind: 'elec', credits: 3, ability: 'soc', tags: [], difficulty: 1, pass: true },
+  { id: 'online_6', name: '온라인 교양Ⅵ', semester: 7, kind: 'elec', credits: 3, ability: 'soc', tags: [], difficulty: 1, pass: true },
 ];
 
 /** 준비도와 평점이 있는 과목(D43) */

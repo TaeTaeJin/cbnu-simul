@@ -4,7 +4,7 @@ import {
   availableActions, canJoinEarly, creditCap, creditPlan, creditsTaken, decodeSave, dodgeSpec, encodeSave, newGame, reduce, studyCost,
 } from '../../src/core';
 import { checksum } from '../../src/core/save';
-import { EARLY_JOB, EFFECT, ELECTIVE_EASE, GEAR, OVERLOAD, SHOP, TIMING, TOLERANCE, TURN } from '../../src/data/balance';
+import { EARLY_JOB, EFFECT, ELECTIVE_EASE, ELECTIVES, GEAR, GRADUATION, GRADUATION_CREDITS, OVERLOAD, READINESS, SHOP, TIMING, TOLERANCE, TURN } from '../../src/data/balance';
 import { BOSSES } from '../../src/data/bosses';
 import { COURSES } from '../../src/data/courses';
 import type { Action, CourseProgress, CourseRecord, GameEvent, GameState } from '../../src/core';
@@ -98,7 +98,26 @@ describe('공부와 학점 (D143~D145)', () => {
     expect(s.courses[1].readiness).toBe(40 + EFFECT.focusStudy.other * ELECTIVE_EASE.other);
     const fresh = act({ ...newGame(1), semester: 2, phase: 'semesterStart' }, next, { type: 'toggleElective', course: index('oop_cpp') });
     const p = fresh.courses.find((x) => x.course === index('oop_cpp'))!;
-    expect(p.readiness).toBe(20 + 2 * fresh.abilities[COURSES[p.course].ability] + ELECTIVE_EASE.start);
+    expect(p.readiness).toBe(20 + 2 * fresh.abilities[COURSES[p.course].ability] + READINESS.start[2] + ELECTIVE_EASE.start);
+  });
+
+  test('2-1부터 전선 최소에 온라인 교양만 더해도 마지막 계절학기까지 졸업 학점에 닿는다(D156)', () => {
+    const online = COURSES.filter((c) => c.id.startsWith('online_'));
+    expect(online.map((c) => c.semester)).toEqual([2, 3, 4, 5, 6, 7]);
+    expect(online.every((c) => c.pass && c.credits === 3)).toBe(true);
+    // 전필·교양 + 학기마다 전선 2과목 + P/NP 전부
+    for (const track of ['ai', 'sw']) {
+      const sum = COURSES.filter((c) => c.kind !== 'elec' || c.pass || c.reqFor === track).reduce((n, c) => n + c.credits, 0);
+      expect(sum + 6 * ELECTIVES.min * 3 + GRADUATION.lastSeasonal).toBeGreaterThanOrEqual(GRADUATION_CREDITS);
+    }
+  });
+
+  test('인턴과 학부연구생은 결과와 상관없이 끝나면 3학점을 인정받는다(D156)', () => {
+    for (const id of ['intern', 'researcher'] as const) {
+      const s = act({ ...turn(), offer: null, activities: [{ id, turns: 1 }] }, next);
+      expect(s.activities).toHaveLength(0);
+      expect(s.seasonalCredits).toBe(3);
+    }
   });
 
   test('P/NP 세미나는 상한과 전선 최소 개수에 들지 않고, 시험 없이 학점만 준다', () => {

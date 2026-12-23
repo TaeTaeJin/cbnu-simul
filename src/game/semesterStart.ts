@@ -28,14 +28,14 @@ function needsText({ needs }: ActivityDef): string {
 }
 
 function activityHelp(id: ActivityId): string {
-  const { ap, turns, fatigue, boss, judge, reward, needs } = ACTIVITIES[id];
+  const { ap, turns, fatigue, boss, judge, reward, needs, credits } = ACTIVITIES[id];
   const gets = [
     ...Object.entries(reward?.exp ?? {}).map(([exp, v]) => `${EXP[exp as keyof typeof EXP]}+${v}`),
     ...(reward?.tag ? [`직군 태그+${reward.tag}`] : []),
     ...(reward?.money ? [`머니+${reward.money}`] : []),
   ].join(' ');
   const end = boss ? '마지막 턴 끝에 심사(보스전)'
-    : `끝나면 ${EXP[judge!.exp]}·${ABILITY[judge!.ability]}으로 판정 · 성공 ${gets}`;
+    : `끝나면 ${EXP[judge!.exp]}·${ABILITY[judge!.ability]}으로 판정 · 성공 ${gets}${credits ? ` · 끝내면 ${credits}학점 인정` : ''}`;
   return `${turns}턴 동안 턴마다 AP-${ap} 피로+${fatigue}${needs ? ` · 조건 ${needsText(ACTIVITIES[id])}` : ''}\n${end}`;
 }
 
@@ -104,13 +104,13 @@ export function semesterStart(scene: Phaser.Scene, data: SceneData): void {
 
   const items: MenuItem[] = state.postings.map((id) => {
     const block = activityBlock(state, id);
-    const { name, ap, turns, boss } = ACTIVITIES[id];
+    const { name, ap, turns, boss, credits } = ACTIVITIES[id];
     const outlook = bossOutlook(state, id);
     const lack = activityNeeds(state, id).filter((n) => n.now < n.need)
       .map((n) => `${n.id === 'gpa' ? '평점' : EXP[n.id]} ${n.id === 'gpa' ? n.now.toFixed(2) : Math.floor(n.now)}/${n.need}`).join(' · ');
     const chance = outlook ? `합격 ${outlook.pass} · 예상 준비도 ${Math.round(outlook.readiness)}` : '';
     const note = block === 'joined' ? '참여함' : block ? lack || BLOCK[block]
-      : chance ? `AP-${ap} · ${turns}턴 · ${chance}` : `AP-${ap} · ${turns}턴`;
+      : chance ? `AP-${ap} · ${turns}턴 · ${chance}` : `AP-${ap} · ${turns}턴${credits ? ` · ${credits}학점 인정` : ''}`;
     return {
       text: `공고: ${name}\n${note}`,
       help: [activityHelp(id), chance && `심사 ${chance}`].filter(Boolean).join('\n'),

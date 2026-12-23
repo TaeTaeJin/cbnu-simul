@@ -1242,6 +1242,7 @@ function progressActivities(s: GameState, events: GameEvent[]) {
       gainExp(s, def.fail, EVENT_REWARD.failExp * gained);
       s.failed.push(a.id);
     }
+    s.seasonalCredits += def.credits ?? 0;
     events.push({ type: 'activityEnd', activity: a.id, success, score });
     return false;
   });

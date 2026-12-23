@@ -164,8 +164,9 @@ export const ASSIGNMENT = {
  * start: 시작 준비도 가산. soft: 준비도가 from을 넘은 뒤로는 오르는 양이 rate배가 된다.
  */
 export const READINESS: { start: number[]; soft: { from: number; rate: number }[] } = {
+  // 2-1부터의 시작 가산(D156)은 동아리·대외활동을 병행해도 평점 3.3 안팎이 되는 값이다. 문턱이 있어 공부만 하는 쪽은 덜 오른다
   // 2-1부터의 문턱은 학업형의 보스전 시작 준비도 90 이상을 25% 아래로 두는 값이다(D114)
-  start: [25, 0], soft: [{ from: 80, rate: 0.2 }, { from: 75, rate: 0.4 }, ...Array(6).fill({ from: 60, rate: 0.3 })],
+  start: [25, 0, 14, 10, 12, 10, 10, 8], soft: [{ from: 80, rate: 0.2 }, { from: 75, rate: 0.4 }, ...Array(6).fill({ from: 60, rate: 0.3 })],
 };
 
 export interface VacationEffect {

@@ -12,6 +12,7 @@ export interface ActivityDef {
   judge?: { exp: ExpId; ability: AbilityId; pass: number };
   needs?: { exp?: Partial<Record<ExpId, number>>; gpa?: number };
   reward?: { exp?: Partial<Record<ExpId, number>>; tag?: number; money?: number };
+  credits?: number; // 끝까지 하면 성공과 상관없이 인정받는 학점 (D156)
   /** 실패해도 오르는 경험 */
   fail: ExpId;
 }
@@ -39,12 +40,12 @@ export const ACTIVITIES: Record<ActivityId, ActivityDef> = {
     fail: 'project',
   },
   intern: {
-    name: '단기 인턴', ap: 3, turns: 2, fatigue: 8, from: 4, needs: { exp: { coding: 50, project: 40 } },
+    name: '단기 인턴', ap: 3, turns: 2, fatigue: 8, from: 4, credits: 3, needs: { exp: { coding: 50, project: 40 } },
     judge: { exp: 'coding', ability: 'ps', pass: 60 },
     reward: { exp: { project: 15, infra: 12 }, tag: 15, money: 50 }, fail: 'coding',
   },
   researcher: {
-    name: '학부연구생', ap: 2, turns: 2, fatigue: 6, from: 4, needs: { exp: { research: 20 }, gpa: 3.5 },
+    name: '학부연구생', ap: 2, turns: 2, fatigue: 6, from: 4, credits: 3, needs: { exp: { research: 20 }, gpa: 3.5 },
     judge: { exp: 'research', ability: 'lrn', pass: 40 }, reward: { exp: { research: 25, ai: 5 } }, fail: 'research',
   },
 };
