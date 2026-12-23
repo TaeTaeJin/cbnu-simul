@@ -7,7 +7,7 @@ export const EXP: Record<ExpId, string> = {
   coding: '코딩', project: '프로젝트', teamwork: '협업', research: '연구', infra: '인프라', network: '인맥', ai: 'AI 활용',
 };
 export const JOB: Record<JobId, string> = {
-  fe: '프론트엔드', be: '백엔드', devops: 'DevOps', sys: '시스템', emb: '임베디드', ai: 'AI 엔지니어',
+  fe: '프론트엔드', be: '백엔드', devops: 'DevOps', sys: '시스템', emb: '임베디드', ai: 'AI 엔지니어', cloud: '클라우드',
 };
 export const CLUB: Record<ClubId, string> = {
   algo: '알고리즘', webapp: '웹·앱 개발', ai: 'AI', secsys: '보안·시스템',
@@ -28,7 +28,7 @@ const SHORT: Record<string, string> = {
   '빅데이터시스템설계': '빅데이터설계', '소프트웨어 테스팅': 'SW 테스팅', '정보·컴퓨터교재연구및지도법': '교재연구',
   '생성형 인공지능': '생성형 AI', '인공지능시스템응용': 'AI시스템응용', '빅데이터분석시각화': '빅데이터시각화',
   '소프트웨어시스템응용': 'SW시스템응용', '오픈소스 웹소프트웨어': '오픈소스 웹SW', '모델링과 시뮬레이션': '모델링·시뮬', '정보·컴퓨터논리및논술': '논리논술',
-  '정보·컴퓨터교육론': '컴퓨터교육론',
+  '정보·컴퓨터교육론': '컴퓨터교육론', '시스템분석및설계': '시스템분석설계', '딥러닝이론및실습': '딥러닝실습',
 };
 export const shortName = (name: string): string => SHORT[name] ?? name;
 

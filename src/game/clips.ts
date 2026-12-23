@@ -2,7 +2,7 @@
 import { blob, noise, px, type G } from './art';
 import type { Clip } from './look';
 
-export const CLIP = { w: 176, h: 112, ms: 1000 };
+export const CLIP = { w: 176, h: 112, ms: 1500 };
 
 const CAPTION: Record<Clip, string> = {
   study: '공부 중', code: '코딩 중', write: '과제 푸는 중', ai: 'AI에게 맡기는 중', exercise: '운동 중',

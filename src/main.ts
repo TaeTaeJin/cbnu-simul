@@ -3,7 +3,9 @@ import { PENCIL } from './game/cursor';
 import { spark } from './game/fx';
 import { FONT } from './game/menu';
 import { HEIGHT, WIDTH, screenZoom } from './game/scale';
-import { initSound, music } from './game/sound';
+import { examMode } from './core';
+import type { GameState } from './core/types';
+import { initSound, music, type SongId } from './game/sound';
 import { Battle } from './game/scenes/battle';
 import { Campus } from './game/scenes/campus';
 import { ClubFair } from './game/scenes/clubFair';
@@ -16,6 +18,7 @@ import { Intro } from './game/scenes/intro';
 import { Records } from './game/scenes/records';
 import { Register } from './game/scenes/register';
 import { Title } from './game/scenes/title';
+import { TurnEnd } from './game/scenes/turnEnd';
 import { Tutorial } from './game/scenes/tutorial';
 import { Vacation } from './game/scenes/vacation';
 import { toggleFullscreen } from './platform/fullscreen';
@@ -37,7 +40,7 @@ async function main(): Promise<void> {
     pixelArt: true,
     roundPixels: true,
     scale: { mode: Phaser.Scale.NONE, zoom: zoom() },
-    scene: [Title, Create, ClubFair, Register, Campus, Exam, Grades, Vacation, Ending, Dex, Intro, Battle, Tutorial, Records], // 겹쳐 띄우는 장면은 뒤에 둔다
+    scene: [Title, Create, ClubFair, Register, Campus, Exam, Grades, Vacation, Ending, Dex, Intro, TurnEnd, Battle, Tutorial, Records], // 겹쳐 띄우는 장면은 뒤에 둔다
   });
   // E2E 점검용(docs/06). 배포 빌드에서는 이 줄이 사라진다.
   if (import.meta.env.MODE === 'e2e') Object.assign(window, { __g: game });
@@ -51,7 +54,11 @@ async function main(): Promise<void> {
   // 곡은 지금 화면에 맞춘다. 겹쳐 띄운 장면에서는 아래 화면의 곡이 이어진다
   game.events.on('step', () => {
     const on = (key: string) => game.scene.isActive(key) || game.scene.isPaused(key);
-    music(on('battle') ? 'battle' : on('ending') || on('dex') ? 'ending' : 'campus');
+    if (on('ending') || on('dex')) return music('ending');
+    const scene = game.scene.getScenes(false).find((s) => on(s.scene.key));
+    const state = (scene?.sys.settings.data as { state?: GameState } | undefined)?.state;
+    if (on('battle')) return state?.battle ? music(examMode(state.battle)) : undefined; // 결과 화면은 곡을 잇는다
+    music(`campus${Math.floor((state?.semester ?? 0) / 2) + 1}` as SongId);
   });
   // code는 한글 입력 상태에서도 같다
   window.addEventListener('keydown', (e) => {

@@ -21,12 +21,13 @@ function measure(pattern: string, directions: 1 | 2 | 3, ready: number): Result 
 function check({ sharp, human, still }: Result, label: string): void {
   expect(sharp.hits, label).toBeLessThan(1); // 피할 길이 있다: 늦지 않으면 거의 안 맞는다
   expect(human.hits, label).toBeLessThan(still.hits);
-  expect(human.shards, label).toBeGreaterThan(1.5);
+  expect(human.shards, label).toBeGreaterThan(3.5);
   expect(still.shards, label).toBe(0);
 }
 
 export function botSuite(part: number): void {
-  const ids = [...new Set(BOSSES.map((boss) => boss.pattern))].filter((_, i) => i % PARTS === part);
+  // 탄막으로 치르는 보스만 잰다. 타이밍·순서는 examModes.test.ts (D148)
+  const ids = [...new Set(BOSSES.filter((boss) => boss.mode === 'dodge').map((boss) => boss.pattern))].filter((_, i) => i % PARTS === part);
   describe('봇', () => {
     it.each(ids)('%s: 피할 길이 있고, 가만히 있는 것보다 움직이는 쪽이 낫다', (pattern) => {
       const results = ([1, 2, 3] as const).flatMap((directions) => (FULL ? [30, 60, 90] : [30, 90])

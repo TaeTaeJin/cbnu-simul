@@ -7,11 +7,12 @@ import { COURSES } from '../data/courses';
 import { SIZES } from '../data/final';
 import { recordEnding } from './dexStore';
 import { buddyLine, clubLine, riderLine } from './companions';
-import { label } from './menu';
+import { boardOf, TUTOR_BOARD } from './boards';
 import { eventBanner } from './eventCard';
 import { setFace, setHeroGender, setSeason } from './art';
 import { clipOf, faceOf, reactionOf, seasonOf, type Clip } from './look';
 import { VACATION_NAME } from './names';
+import { setBoard } from './rooms';
 import { route } from './route';
 import { sceneryOf, type Scenery } from './scenery';
 import { saveGame, showSaveStatus } from './store';
@@ -36,38 +37,9 @@ export function dress(state: GameState): void {
   setFace(faceOf(state));
 }
 
-const RESULT_MARK = '◆';
-
-/** 대외활동의 결과는 다음 화면에 눈에 띄는 상자로 띄운다(D126). 버튼을 가리지 않게 누를 수 없는 그림이고, 입력이 오면 사라진다 */
-function highlight(target: Phaser.Scene, text: string | undefined): void {
-  const lines = (text ?? '').split('\n').filter((l) => l.startsWith(RESULT_MARK));
-  if (!lines.length) return;
-  target.events.once('create', () => {
-    const height = 34 + lines.length * 18;
-    const parts = [
-      target.add.rectangle(320, 130, 420, height, 0xfffdf3).setStrokeStyle(4, 0xd8404a),
-      label(target, 320, 130 - height / 2 + 14, '대외활동 결과', '#b3213f', 16).setOrigin(0.5),
-      label(target, 320, 138, lines.join('\n'), '#2c0a16').setOrigin(0.5).setAlign('center'),
-    ];
-    parts.forEach((p) => p.setDepth(20));
-    const close = () => parts.forEach((p) => p.destroy());
-    const timer = target.time.delayedCall(6000, close);
-    const dismiss = () => {
-      timer.remove();
-      close();
-      target.input.off('pointerdown', dismiss);
-      target.input.keyboard!.off('keydown', dismiss);
-    };
-    target.input.once('pointerdown', dismiss);
-    target.input.keyboard!.once('keydown', dismiss);
-    target.events.once('shutdown', () => timer.remove());
-  });
-}
-
 export function show(scene: Phaser.Scene, state: GameState, extra: Omit<SceneData, 'state'> = {}): void {
   dress(state);
   const key = route(state.phase, state.battle !== null);
-  highlight(scene.scene.get(key), extra.banner);
   scene.scene.start(key, { message: undefined, banner: undefined, sub: undefined, place: undefined, pops: undefined, tutorial: undefined, clip: undefined, from: undefined, ...extra, state });
 }
 
@@ -96,7 +68,7 @@ export function banner(events: GameEvent[], state: GameState, action: Action): s
       const { name, line } = riderLine(state, course ?? undefined);
       return [`${name}: "${line}"`, `무임승차 팀원을 만났다… 피로+${FREE_RIDER.fatigue}, 성장 -${Math.round((1 - FREE_RIDER.growth) * 100)}%`];
     }
-    if (e.type === 'activityEnd') return [`${RESULT_MARK} ${ACTIVITIES[e.activity].name} ${e.success ? '성공!' : '실패'} (${Math.round(e.score)}점)`];
+    if (e.type === 'activityEnd') return [`◆ ${ACTIVITIES[e.activity].name} ${e.success ? '성공!' : '실패'} (${Math.round(e.score)}점)`];
     if (e.type === 'missedAssignment') return [`${COURSES[e.course].name} 과제를 내지 않아 0점`];
     return e.type === 'cheatsheet' ? [`★ 족보 획득: ${COURSES[e.course].name}`] : [];
   });
@@ -111,7 +83,9 @@ export function take(state: GameState, action: Action): ReturnType<typeof reduce
   for (const e of result.events) if (e.type === 'ending') recordEnding(e.ending); // 도감은 진행 저장과 따로(D121)
   // 최종 전형은 phase가 그대로라 보스전 밖에서는 고를 때마다 저장한다
   const choosing = result.state.phase === 'finalBoss' && !result.state.battle;
-  if (choosing || result.events.some((e) => e.type === 'phase' || e.type === 'battleEnd' || e.type === 'practiceEnd')) showSaveStatus(saveGame(result.state));
+  // 대회 보스전은 단계와 턴이 그대로인 채 열린다. 여는 순간을 저장해야 껐다 켜도 그 보스전부터 이어진다(D83)
+  const opened = result.state.battle !== null && !state.battle;
+  if (choosing || opened || result.events.some((e) => e.type === 'phase' || e.type === 'turn' || e.type === 'battleEnd' || e.type === 'practiceEnd')) showSaveStatus(saveGame(result.state));
   return result;
 }
 
@@ -119,6 +93,15 @@ export function take(state: GameState, action: Action): ReturnType<typeof reduce
 export function act(scene: Phaser.Scene, state: GameState, action: Action, carry: { message?: string; banner?: string } = {}): void {
   const { state: next, events } = take(state, action);
   const studied = action.type === 'acceptOffer' && 'course' in action;
+  if (action.type === 'assignment') setBoard(...boardOf(assignmentCourse(state)!));
+  if (action.type === 'work') setBoard(...TUTOR_BOARD);
+  // 시험으로 넘어가는 턴의 결과는 보스전 위가 아니라 정리 화면에서 보여 준다(D148)
+  if (action.type === 'next' && state.phase.startsWith('turn') && next.phase !== state.phase) {
+    dress(next);
+    const notes = banner(events, state, action)?.split('\n') ?? [];
+    scene.scene.start('turnEnd', { state: next, before: { mental: state.mental, fatigue: state.fatigue }, notes });
+    return;
+  }
   const diff = changes(state, next);
   if (action.type === 'buy') diff.push({ text: `${SHOP[action.item].name} 구입`, good: true });
   show(scene, next, {

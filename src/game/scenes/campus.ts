@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
 import {
-  assignmentCourse, availableActions, buddyChance, creditsOf, isTeamAssignment, moodStage, atRisk } from '../../core';
+  assignmentCourse, availableActions, buddyChance, creditsOf, isTeamAssignment, moodStage, atRisk, studyCost, tolerance } from '../../core';
 import type {
   Action, AssignmentMode, ClubSlot, GameState, Place, ShopItemId, WorkId,
 } from '../../core/types';
 import {
-  ASSIGNMENT, CAFFEINE, CHEATSHEET, CLUBS, COST, EFFECT, GRADUATION_CREDITS, GROUP_STUDY, LEISURE_MONEY, MOOD_STAGES, PLACE, SHOP, TUTOR_NEEDS, WORK,
+  ASSIGNMENT, BURNOUT, CAFFEINE, CHEATSHEET, CLUBS, COST, EFFECT, GRADUATION_CREDITS, GROUP_STUDY, LEISURE_MONEY, MOOD_STAGES, PLACE, SHOP, TUTOR_NEEDS, WORK,
 } from '../../data/balance';
+import { METHODS } from '../../data/methods';
 import { ACTIVITIES } from '../../data/activities';
 import { COURSES } from '../../data/courses';
 import { blocked } from '../blocked';
@@ -34,11 +35,17 @@ import type { Change } from '../summary';
 import { values, type ValueArea } from '../tooltip';
 
 const MOOD = { good: '컨디션 좋음', best: '최상' };
-let sheetOpen = false; // 능력치·경험 표를 펼쳤는가. 다음 화면에서도 유지한다(D93)
+/** 오른쪽 표를 얼마나 펼쳤는가: 0 한 줄 요약, 1 과목, 2 과목과 능력치. 다음 화면에서도 유지한다(D93) */
+let sheetLevel: 0 | 1 | 2 = 0;
+let todoOpen = false; // 할 일을 펼쳤는가
+const SHEET_NEXT = ['과목 보기 (C)', '능력치 보기 (C)', '접기 (C)'];
+/** 과목을 고르는 메뉴에서는 접어 두었어도 과목을 보여 준다 */
+const PICKS_COURSE = /^(study|review|offer)/;
 
-/** 첫 메뉴의 열 너비. 카페인의 비용 줄이 한 줄에 들어가는 열이 넓다(다섯 칸은 둘째, 여섯 칸은 첫째). */
+/** 친구의 제안이 있어 다섯 칸일 때의 열 너비. 카페인의 비용 줄이 들어가는 둘째 열이 넓다 */
 const FIVE = [113, 148, 113, 113, 113];
-const SIX = [148, 106, 94, 90, 66, 96];
+/** 첫 메뉴에서 바로 여는 작은 단추(M6). [글, 키, 하위 메뉴] */
+const QUICK: [string, string, string][] = [['상점 S', 'KeyS', 'shop'], ['가방 B', 'KeyB', 'bag'], ['도움말 H', 'KeyH', 'help']];
 
 const MODE: Record<AssignmentMode, string> = { direct: '직접', assist: 'AI 보조', delegate: '전적 위임' };
 
@@ -62,7 +69,7 @@ export class Campus extends Phaser.Scene {
       return eventCard(this, data);
     }
     const todo = this.todo(state);
-    const areas = [...this.status(data), ...todo, ...this.sheet(data, 56 + todo.length * 15)];
+    const areas = [...this.status(data), ...todo, ...this.sheet(data, 40 + (todoOpen ? 16 : 1) + todo.length * 15)];
 
     const view = this.view(data, sub);
     // 두 줄까지는 고정, 더 길면 위로 늘린다
@@ -79,10 +86,11 @@ export class Campus extends Phaser.Scene {
         if (!covered.has(this)) open(view.back!);
       });
     }
-    // 첫 메뉴는 두 줄에 담는다. 친구의 제안이 있으면 여섯 칸
+    this.quick(open);
+    // 첫 메뉴는 두 줄에 담는다. 친구의 제안이 있으면 다섯 칸
     const many = sub !== '' && view.items.length > 8; // 과목이 많으면 두 줄에 담게 한 칸 늘린다
-    const cols = sub ? (many ? 5 : 4) : view.items.length > 10 ? 6 : 5;
-    const width = sub ? (many ? 121 : 153) : cols === 6 ? SIX : FIVE;
+    const cols = sub ? (many ? 5 : 4) : view.items.length > 8 ? 5 : 4;
+    const width = sub ? (many ? 121 : 153) : cols === 5 ? FIVE : 153;
     menu(this, view.items, 8, 284, width, 34, cols, !sub, tipBottom);
     values(this, areas, tipBottom);
     scheduleOverlay(this, state);
@@ -98,6 +106,21 @@ export class Campus extends Phaser.Scene {
     if (!sub && (first || data.tutorial)) {
       this.scene.launch('tutorial', { state, grid: { cols, width }, step: 0 });
       this.scene.pause();
+    }
+  }
+
+  /** 상점·가방·도움말. 메뉴 번호에 들지 않아 글자나 단축키로 연다 */
+  private quick(open: (sub: string) => void): void {
+    let x = 240;
+    for (const [text, code, sub] of QUICK) {
+      const words = label(this, x, 36, text, '#fff0f2').setBackgroundColor('#7a2440').setPadding(5, 3, 5, 2)
+        .setInteractive({ cursor: POINT }).on('pointerdown', () => {
+          if (!covered.has(this)) open(sub);
+        });
+      x += words.width + 4;
+      onKey(this, (e) => {
+        if (e.code === code && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !covered.has(this)) open(sub);
+      });
     }
   }
 
@@ -124,7 +147,7 @@ export class Campus extends Phaser.Scene {
     if (sub === 'study') {
       const spot = PLACE.clubRoom;
       return {
-        title: `어디서 공부할까?  도서관: 멘탈${PLACE.library.mental}${libraryKeeps(state.semester) ? ', 높은 준비도도 그대로 오름' : ''}\n동아리방: 멘탈+${spot.mental}, 인맥+${spot.network}, ${spot.slack * 100}% 확률로 놀게 됨, 족보 기회`,
+        title: `어디서 공부할까?  도서관: 멘탈${PLACE.library.mental}${libraryKeeps(state.semester) ? ', 높은 준비도에서 조금 더 오름' : ''}\n동아리방: 멘탈+${spot.mental}, 인맥+${spot.network}, ${spot.slack * 100}% 확률로 놀게 됨, 족보 기회`,
         items: [...(Object.keys(PLACE_NAME) as Place[]).map((place): MenuItem => ({
           text: PLACE_NAME[place],
           help: [ACTION_HELP[place], placeNote(place, state.semester)].filter(Boolean).join('\n'),
@@ -139,10 +162,10 @@ export class Campus extends Phaser.Scene {
     if (sub.startsWith('study:')) {
       const place = sub.slice(6) as Place;
       return {
-        title: `${PLACE_NAME[place]}: 과목 집중 AP-${COST.focusStudy}, 전 과목 AP-${COST.studyAll}`,
+        title: `${PLACE_NAME[place]}: 과목 집중 AP-${COST.focusStudy}, 전 과목 AP-${studyCost(state, null)}. 핵심 능력치가 높은 과목은 AP가 덜 듭니다.`,
         items: [
-          ...majors.map((course) => button(shortName(COURSES[course].name), ACTION_HELP.focus(COURSES[course].name, place), { type: 'focusStudy', course, place })),
-          button('전 과목 공부', ACTION_HELP.studyAll(place), { type: 'studyAll', place }),
+          ...majors.map((course) => button(`${shortName(COURSES[course].name)}\nAP-${studyCost(state, course)}`, ACTION_HELP.focus(COURSES[course].name, place, studyCost(state, course)), { type: 'focusStudy', course, place })),
+          button(`전 과목 공부\nAP-${studyCost(state, null)}`, ACTION_HELP.studyAll(place, studyCost(state, null)), { type: 'studyAll', place }),
         ],
         back: 'study',
       };
@@ -186,7 +209,7 @@ export class Campus extends Phaser.Scene {
       const team = isTeamAssignment(state) ? ` (팀 과제, 좋은 동료 ${Math.round(buddyChance(state) * 100)}%)` : '';
       const target = course === null ? '' : `${COURSES[course].name}${team}`;
       return {
-        title: `${target} 과제를 어떻게 할까?\nAI에 맡기면 이번 턴 시험에서 그 과목 준비도가 깎입니다.`,
+        title: `${target} 과제를 어떻게 할까?\nAI에 맡기면 이번 시험에서 그 과목 준비도가 깎입니다.`,
         items: (Object.keys(MODE) as AssignmentMode[]).map((mode) => {
           const { ap, exam } = ASSIGNMENT[mode];
           return button(`${MODE[mode]} AP${ap ? `-${ap}` : ' 0'}${exam ? `\n시험-${exam}` : ''}`, ACTION_HELP.assignment(mode), { type: 'assignment', mode });
@@ -208,7 +231,7 @@ export class Campus extends Phaser.Scene {
         items: [
           button(`휴식 AP-${COST.rest}`, ACTION_HELP.rest, { type: 'rest' }),
           button(`여가 AP-${COST.leisure}\n머니-${LEISURE_MONEY}`, ACTION_HELP.leisure, { type: 'leisure' }),
-          button(`운동 AP-${COST.exercise}\n체력+${EFFECT.exercise.sta}`, ACTION_HELP.exercise, { type: 'exercise' }),
+          button(`운동 AP-${COST.exercise}\n체력 ${Math.round(EFFECT.exercise.sta * 100)}%`, ACTION_HELP.exercise, { type: 'exercise' }),
         ],
         back: '',
       };
@@ -234,12 +257,13 @@ export class Campus extends Phaser.Scene {
       const wares = (Object.keys(SHOP) as ShopItemId[]).map((id): MenuItem => {
         const { name, price } = SHOP[id];
         const can = actions.some((a) => a.type === 'buy' && a.item === id);
-        const owned = id !== 'meal' && id !== 'lecture' && state.items.includes(id);
-        const why = can ? '' : owned ? ' (보유)' : (id === 'meal' || id === 'lecture') && state.bought[id] ? ' (이번 턴 구입)' : ' (머니 부족)';
+        const daily = id === 'meal' || id === 'lecture' || id === 'credit';
+        const why = can ? '' : daily ? (state.bought[id] ? '이번 턴 구입' : '머니 부족') : state.items.includes(id) ? '보유' : '머니 부족';
         return {
-          text: `${name}\n머니-${price} · ${why.replace(/[ ]?[()]/g, '') || SHOP_SHORT[id]}`, // 효과나 못 사는 이유
+          text: `${name}\n머니-${price} · ${why || SHOP_SHORT[id]}`, // 효과나 못 사는 이유
           help: ITEM_HELP[id],
           enabled: can,
+          why,
           run: id === 'lecture' ? open('lecture') : run({ type: 'buy', item: id }),
         };
       });
@@ -249,21 +273,35 @@ export class Campus extends Phaser.Scene {
       return { title: '유료 강의: 어느 직군?', items: jobs((job) => ({ type: 'buy', item: 'lecture', job }), () => ITEM_HELP.lecture), back: 'shop' };
     }
 
+    if (sub === 'bag') {
+      const gear = state.items.map((id) => `${SHOP[id].name}: ${ITEM_HELP[id].split('\n')[0]}`);
+      const sheets = state.cheatsheets.map((c) => shortName(COURSES[c].name));
+      return {
+        title: [
+          `머니 ${state.money}`,
+          ...(gear.length ? gear : ['장비와 책이 없습니다. 상점(S)에서 살 수 있습니다.']),
+          `족보: ${sheets.join(', ') || '없음'}${sheets.length ? ` (그 시험의 준비도+${CHEATSHEET.bonus})` : ''}`,
+          `공부법 ${state.methods.length}개: ${state.methods.map((m) => METHODS[m].name).join(', ') || '없음'}`,
+        ].join('\n'),
+        items: [{ text: '선택 기록', help: '학기·턴별로 고른 것과 성적을 봅니다.', run: () => openRecords(this, state) }],
+        back: '',
+      };
+    }
     if (sub === 'bossGuide') {
       return { title: BOSS_GUIDE.join('\n'), items: [], back: 'help' };
     }
     if (sub === 'help') {
       return {
         title: [
-          'AP로 행동을 고르고 턴을 마치면 시험을 봅니다. 과제는 안 내면 0점입니다.',
+          '시험마다 두 턴입니다. AP로 행동을 고르고, 과제는 시험 전까지 안 내면 0점입니다.',
           `멘탈이 ${GAUGE.menhera} 이하면 스트레스 과부하, 피로는 ${GAUGE.fatigue.join('·')}부터 효율이 떨어집니다.`,
           '설명의 수치는 기본값이며 피로와 성향에 따라 달라집니다.',
-          '숫자키·방향키+Enter 고르기 · i 수치 설명 · Tab 일정 · C 능력치 · F 전체 화면 · Esc 뒤로',
+          '숫자키·방향키+Enter 고르기 · S 상점 · B 가방 · H 도움말 · Q 할 일 · C 과목·능력치\ni 수치 설명 · Tab 일정 · F 전체 화면 · Esc 뒤로',
           ...(state.semester < 4 ? [] : state.career === 'grad' ? [GRAD_TIPS] : state.career === 'job' ? [ROUND_TIPS] : [ROUND_TIPS, GRAD_TIPS]),
         ].join('\n'),
         items: [{
           text: '보스전 안내',
-          help: '보스전 조작 방법:\n방향키/WASD로 연필을 움직여 피하고, 파란 조각을 모읍니다.',
+          help: '탄막, 타이밍, 순서 맞추기를 하는 방법을 봅니다.',
           run: open('bossGuide'),
         }, {
           text: '안내 다시 보기',
@@ -300,7 +338,7 @@ export class Campus extends Phaser.Scene {
       };
     }
 
-    const pending = assignmentCourse(state) !== null && !state.assignmentDone;
+    const pending = state.half === 2 && assignmentCourse(state) !== null && !state.assignmentDone; // 마감은 둘째 턴의 끝이다(D140)
     if (sub === 'endTurn') {
       return {
         title: '과제를 안 내면 0점입니다. 그래도 턴을 마칠까요?',
@@ -323,9 +361,13 @@ export class Campus extends Phaser.Scene {
         : button('턴 마치기', ACTION_HELP.next, { type: 'next' }, 'end'),
     ];
     if (state.offer) items.push({ text: '친구의 제안', help: ACTION_HELP.offerMenu, icon: 'offer', run: open('offer') });
-    items.push({ text: '상점', help: '머니로 물건을 삽니다. AP를 쓰지 않습니다.', icon: 'shop', run: open('shop') });
-    items.push({ text: '도움말', help: '규칙과 조작법을 봅니다.', run: open('help') });
-    return { title: message || '이번 턴에 할 일을 고르세요.', items };
+    return { title: message || `이번 턴에 할 일을 고르세요. ${state.half === 1 ? '시험까지 두 턴입니다.' : '이 턴이 끝나면 시험입니다.'}`, items };
+  }
+
+  /** 접고 펼칠 때 같은 화면을 다시 그린다 */
+  private redraw(): void {
+    const data = this.sys.settings.data as SceneData;
+    this.scene.restart({ ...data, tutorial: undefined, banner: undefined, pops: undefined, clip: undefined, from: undefined });
   }
 
   private play(clip: Clip, done: () => void): void {
@@ -365,8 +407,8 @@ export class Campus extends Phaser.Scene {
         .setOrigin(0.5).setBackgroundColor('#2c0a16').setPadding(6, 2, 6, 1);
       words.x = Math.max(words.x, words.width / 2 + 4); // 긴 문구가 왼쪽으로 잘리지 않게
       const rise = effectsOn() ? 46 : 0;
-      this.tweens.add({ targets: words, y: words.y - rise, delay: i * 90, duration: 1700 });
-      this.tweens.add({ targets: words, alpha: 0, delay: 1300 + i * 90, duration: 400 });
+      this.tweens.add({ targets: words, y: words.y - rise, delay: i * 90, duration: 3200 });
+      this.tweens.add({ targets: words, alpha: 0, delay: 2700 + i * 90, duration: 500 });
     });
   }
 
@@ -376,7 +418,15 @@ export class Campus extends Phaser.Scene {
     const height = Math.max(40, words.height + 10);
     words.setY(236 - height / 2);
     const box = this.add.rectangle(424, words.y, 400, height, 0xffd94f).setStrokeStyle(3, 0xfff3b8).setDepth(10);
-    this.tweens.add({ targets: [box, words], alpha: 0, delay: 2600, duration: 500 });
+    // 읽을 시간을 넉넉히 두고, 먼저 읽었으면 누르거나 키를 눌러 닫는다
+    const close = () => {
+      this.input.off('pointerdown', close);
+      this.input.keyboard!.off('keydown', close);
+      this.tweens.add({ targets: [box, words], alpha: 0, duration: 200 });
+    };
+    this.time.delayedCall(6000, close);
+    this.input.once('pointerdown', close);
+    this.input.keyboard!.once('keydown', close);
   }
 
   /** 왼쪽은 학기와 동아리, 오른쪽은 AP·멘탈·피로·돈(D73). 돌려주는 것은 설명 영역. */
@@ -384,7 +434,7 @@ export class Campus extends Phaser.Scene {
     panel(this, 0, 0, 640, 30);
     const stage = moodStage(state);
     const mood = state.menhera ? '  (과부하)' : '';
-    const head = label(this, 8, 8, `${semesterName(state.semester)} 행동 턴 ${state.phase === 'turn1' ? 1 : 2} ▼${mood}`, '#ffd94f');
+    const head = label(this, 8, 8, `${semesterName(state.semester)} ${state.phase === 'turn1' ? '중간' : '기말'}까지 ${3 - state.half}턴 ▼${mood}`, '#ffd94f');
     if (stage) label(this, head.x + head.width + 8, 8, MOOD[stage.id], '#8fe0a0');
 
     const count = (x: number, name: IconName, title: string, value: number) => {
@@ -409,11 +459,11 @@ export class Campus extends Phaser.Scene {
     count(232, 'ap', 'AP', state.ap);
     gauge(296, 'mental', '멘탈', mental, mentalColor, [GAUGE.menhera, ...MOOD_STAGES.map((s) => s.at)], from?.mental);
     gauge(434, 'fatigue', '피로', fatigue, fatigueColor, GAUGE.fatigue, from?.fatigue);
-    count(572, 'money', '머니', state.money);
+    count(572, 'money', state.money < 1000 ? '머니' : '', state.money); // 네 자리면 글자를 빼야 화면에 들어간다
     return [
       { x: 228, y: 4, w: 60, h: 22, help: VALUE_HELP.ap },
       { x: 292, y: 4, w: 134, h: 22, help: VALUE_HELP.mental },
-      { x: 430, y: 4, w: 134, h: 22, help: VALUE_HELP.fatigue },
+      { x: 430, y: 4, w: 134, h: 22, help: `${VALUE_HELP.fatigue}${tolerance(state) < 1 ? `\n${Math.floor(state.semester / 2) + 1}학년의 내성: 피로와 멘탈 피해 ×${tolerance(state)}` : ''}` },
       { x: 568, y: 4, w: 68, h: 22, help: VALUE_HELP.money },
     ];
   }
@@ -428,7 +478,7 @@ export class Campus extends Phaser.Scene {
       lines.push([done ? `✓ 과제: ${name} (${MODE[done]})` : `□ 과제: ${name}`, done ? '#8fe0a0' : '#fff0f2', ACTION_HELP.assignmentMenu]);
     }
     const mock = state.semester === 0 && state.phase === 'turn2' && !state.mockDone;
-    lines.push([`□ 턴이 끝나면 ${state.phase === 'turn1' ? '중간고사' : mock ? '모의시험 → 기말고사' : '기말고사'}`, '#fff0f2', `${VALUE_HELP.readiness}\n${softNote(state.semester)}`]);
+    lines.push([`□ ${state.half === 1 ? '다음 턴이' : '이 턴이'} 끝나면 ${state.phase === 'turn1' ? '중간고사' : mock ? '모의시험 → 기말고사' : '기말고사'}`, '#fff0f2', `${VALUE_HELP.readiness}\n${softNote(state.semester)}`]);
     const risk = atRisk(state).map((c) => shortName(COURSES[c].name));
     if (risk.length) {
       lines.push([`⚠ 이대로면 F: ${risk[0]}${risk.length > 1 ? ` 외 ${risk.length - 1}` : ''}`, '#ff6b7a',
@@ -446,11 +496,31 @@ export class Campus extends Phaser.Scene {
     }
     if (state.career) lines.push([`진로: ${CAREER[state.career]}`, '#ffc4cf', '4-2 첫 턴까지 도움말에서 바꿀 수 있습니다.']);
     if (state.burnout > 0) {
-      lines.push(['⚠ 휴학 위험', '#ff6b7a', '스트레스 과부하에 피로 80 이상으로 학기를 또 마치면 휴학합니다.']);
+      lines.push(['⚠ 휴학 위험', '#ff6b7a', `스트레스 과부하에 피로 ${BURNOUT.fatigue} 이상으로 학기를 또 마치면 휴학합니다.`]);
+    }
+    const toggle = () => {
+      if (covered.has(this) || this.scene.isPaused()) return;
+      todoOpen = !todoOpen;
+      this.redraw();
+    };
+    const button = (y: number) => label(this, 230, y, todoOpen ? '접기 (Q)' : '펼치기 (Q)', '#fff0f2').setOrigin(1, 0)
+      .setBackgroundColor('#7a2440').setPadding(4, 2, 4, 1).setInteractive({ cursor: POINT }).on('pointerdown', toggle);
+    onKey(this, (e) => {
+      if (e.code === 'KeyQ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggle();
+    });
+    if (!todoOpen) { // 접으면 급한 것 하나만
+      const urgent = lines.find(([text]) => text.startsWith('⚠')) ?? lines.find(([text]) => text.startsWith('★')) ?? lines[0];
+      const rest = lines.length - 1;
+      panel(this, 8, 34, 228, 22);
+      const words = label(this, 16, 39, urgent[0], urgent[1]);
+      if (words.width > 138) words.setText(`${urgent[0].slice(0, Math.floor((urgent[0].length * 126) / words.width))}…`);
+      const more = button(36);
+      if (rest && words.width < 118) label(this, more.x - more.width - 4, 39, `+${rest}`, '#ffc4cf').setOrigin(1, 0);
+      return [{ x: 12, y: 37, w: 146, h: 16, help: `${urgent[2]}\n할 일 ${lines.length}개. Q를 누르면 모두 보입니다.` }];
     }
     panel(this, 8, 34, 228, 22 + lines.length * 15);
-    label(this, 16, 38, '이번 턴 할 일', '#ffd94f');
-    label(this, 228, 38, 'i키: 수치 설명', '#ffc4cf').setOrigin(1, 0);
+    label(this, 16, 38, '할 일', '#ffd94f');
+    button(35);
     return lines.map(([text, color, help], i) => {
       label(this, 16, 54 + i * 15, text, color);
       return { x: 12, y: 53 + i * 15, w: 220, h: 15, help };
@@ -461,37 +531,48 @@ export class Campus extends Phaser.Scene {
   private sheet(data: SceneData, todoBottom: number): ValueArea[] {
     const { state } = data;
     const majors = state.courses.filter((p) => p.readiness !== null);
+    const level = PICKS_COURSE.test(data.sub ?? '') ? Math.max(1, sheetLevel) : sheetLevel;
     const coursesTop = 54;
     const pitch = 15; // 12px 글자가 겹치지 않는 간격
     // 과목이 많은 학기에 능력치를 펴면 둘 다는 안내 상자 위에 못 담아 과목 목록을 접는다
-    const listed = sheetOpen && majors.length > 5 ? [] : majors;
+    const listed = level === 0 || (level === 2 && majors.length > 5) ? [] : majors;
     const gridTop = coursesTop + listed.length * pitch + 2;
-    const height = (sheetOpen ? gridTop + 4 * 13 + 2 + 4 * 13 : gridTop - 2) - 32 + 2;
+    const height = (level === 2 ? gridTop + 4 * 13 + 2 + 4 * 13 : level === 0 ? coursesTop + 15 : gridTop - 2) - 32 + 2;
     panel(this, 424, 32, 208, height);
     const areas: ValueArea[] = [];
     label(this, 432, 35, `이수 ${creditsOf(state)}/${GRADUATION_CREDITS}`, '#ffc4cf');
     const toggle = () => {
       if (covered.has(this) || this.scene.isPaused()) return;
-      sheetOpen = !sheetOpen;
-      this.scene.restart({ ...data, tutorial: undefined, banner: undefined, pops: undefined, clip: undefined, from: undefined });
+      sheetLevel = ((level + 1) % 3) as 0 | 1 | 2;
+      this.redraw();
     };
     // 메뉴 번호에 들지 않는 작은 단추. 상자 없이 글자를 눌러야 점검 도구가 메뉴 버튼으로 읽지 않는다
-    label(this, 624, 33, sheetOpen ? '능력치 접기 (C)' : '능력치 보기 (C)', '#fff0f2').setOrigin(1, 0)
+    label(this, 624, 33, SHEET_NEXT[level], '#fff0f2').setOrigin(1, 0)
       .setBackgroundColor('#7a2440').setPadding(4, 2, 4, 1).setInteractive({ cursor: POINT }).on('pointerdown', toggle);
     onKey(this, (e) => {
       if (e.code === 'KeyC' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggle();
     });
+    if (level === 0 && majors.length) {
+      const low = [...majors].sort((a, b) => a.readiness! - b.readiness!)[0];
+      const average = majors.reduce((sum, p) => sum + p.readiness!, 0) / majors.length;
+      label(this, 432, coursesTop, `준비 평균 ${Math.round(average)}`, '#ffd94f');
+      label(this, 624, coursesTop, `최저 ${shortName(COURSES[low.course].name).slice(0, 5).trim()} ${Math.round(low.readiness!)}`, '#ffd94f').setOrigin(1, 0);
+      areas.push({ x: 428, y: coursesTop, w: 200, h: pitch, help: `${VALUE_HELP.readiness}\n${softNote(state.semester)}` });
+    }
     listed.forEach((p, i) => {
       const y = coursesTop + i * pitch;
-      label(this, 432, y, shortName(COURSES[p.course].name), '#ffd94f');
+      const name = label(this, 432, y, shortName(COURSES[p.course].name), '#ffd94f');
       const sheet = state.cheatsheets.includes(p.course) ? '족 ' : '';
-      label(this, 624, y, `${sheet}${Math.round(p.readiness!)}`, '#ffd94f').setOrigin(1, 0);
+      // 중간고사를 봤으면 그 점수를 함께 적어 기말 전에 어디를 더 볼지 정하게 한다
+      const mid = state.phase === 'turn2' && p.midterm !== null ? `중간 ${Math.round(p.midterm)} · 준비 ` : '';
+      const value = label(this, 624, y, `${sheet}${mid}${Math.round(p.readiness!)}`, '#ffd94f').setOrigin(1, 0);
+      if (name.width + value.width > 188) name.setText(`${name.text.slice(0, 5)}…`);
       const note = sheet ? `족 = 족보(기출 모음) 보유: 시험 준비도 +${CHEATSHEET.bonus}` : VALUE_HELP.readiness.split('\n')[1];
       areas.push({ x: 428, y, w: 200, h: pitch, help: `${COURSES[p.course].name}\n${note}\n${softNote(state.semester)}` });
     });
-    if (!sheetOpen) return areas;
+    if (level < 2) return areas;
     // 직군 태그는 할 일 아래에 따로 둔다(D105). 성향 직군은 ★
-    panel(this, 8, todoBottom + 4, 228, 58);
+    panel(this, 8, todoBottom + 4, 228, 71);
     label(this, 16, todoBottom + 6, '직군 태그  ★성향', '#ffd94f');
     areas.push({ x: 14, y: todoBottom + 6, w: 216, h: 13, help: '★성향: 처음에 정해진 타고난 직군입니다.\n그 직군의 성장에 어울리는 능력치가 더해져 있습니다.' });
     (Object.keys(JOB) as (keyof typeof JOB)[]).forEach((job, i) => {

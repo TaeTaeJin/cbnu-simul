@@ -1,17 +1,19 @@
 // 보스전 그림: 시험장 책상, 보스 6종, 시험지 위의 탄막. 2px 격자(D39). 화면은 흔들지 않는다(D86).
+import { TIMING } from '../../data/balance';
 import { BOSSES } from '../../data/bosses';
 import { blob, noise, px, type G } from '../art';
 import { LATE_ART } from './bossLate';
 import { DIR, warnings, type Bullet, type Dodge } from './engine';
 import { eyes, mouth } from './face';
+import type { Timing } from './timing';
 
-export type Mood = 'hit' | 'plan' | 'snack';
+export type Mood = 'hit' | 'plan';
 export const PAPER = { x: 248, y: 6, w: 372, h: 348 };
 /** 회피 상자의 가운데 */
 export const ARENA = { x: 434, y: 186 }; // 상자는 340×250까지
 
 export function drawRoom(g: G, t: number, mood: Mood): void {
-  const [wall, seam] = mood === 'plan' ? ['#26354f', '#2e4060'] : mood === 'snack' ? ['#c08f5f', '#b38253'] : ['#6b7f78', '#62756e'];
+  const [wall, seam] = mood === 'plan' ? ['#26354f', '#2e4060'] : ['#6b7f78', '#62756e'];
   px(g, wall, 0, 0, 640, 150);
   for (let i = 0; i < 9; i++) px(g, seam, i * 80, 0, 2, 150);
   px(g, '#a8754c', 0, 150, 640, 210);
@@ -21,12 +23,6 @@ export function drawRoom(g: G, t: number, mood: Mood): void {
     for (let i = 0; i < 9; i++) {
       const k = i + Math.floor(t * 2);
       px(g, ['#8fe0d0', '#ffd94f', '#f29db0'][k % 3], 12 + (k % 4) * 8, 40 + i * 11, 14 + noise(k) * 16, 4);
-    }
-  }
-  if (mood === 'snack') {
-    for (let i = 0; i < 6; i++) {
-      const u = (t * 0.35 + noise(i)) % 1;
-      px(g, '#5b3326', 12 + noise(i + 4) * 220, 146 - u * 100, 6, 6);
     }
   }
 }
@@ -214,5 +210,30 @@ export function drawDodge(g: G, d: Dodge, t: number): void {
     const x = ARENA.x - Math.sign(v.x) * (w / 2 + 14);
     const y = ARENA.y - Math.sign(v.y) * (h / 2 + 14);
     for (let i = 0; i < 3; i++) px(g, '#d8404a', x + v.x * i * 6 - 3, y + v.y * i * 6 - 3, 6, 6);
+  }
+}
+
+/** 타이밍 시험(D148): 오가는 막대와 맞는 칸 */
+export function drawTiming(g: G, d: Timing, t: number): void {
+  const w = 320;
+  const left = ARENA.x - w / 2;
+  const y = ARENA.y;
+  const at = (v: number) => Math.round((left + v * w) / 2) * 2;
+  px(g, '#3a2b28', left - 4, y - 18, w + 8, 36);
+  px(g, '#efe6cf', left, y - 14, w, 28);
+  const zone = at(d.zone - d.spec.zone / 2);
+  const width = Math.max(4, at(d.zone + d.spec.zone / 2) - zone);
+  if (d.spec.graze) px(g, '#bcd8f0', zone - TIMING.near * w, y - 14, width + TIMING.near * w * 2, 28);
+  px(g, '#2f7fd6', zone, y - 14, width, 28);
+  px(g, '#8fc0f0', zone, y - 14, width, 4);
+  const x = at(d.pos);
+  const color = d.last === 'good' ? '#2f9f5a' : d.last === 'miss' ? '#d8404a' : '#3a2b28';
+  px(g, color, x - 3, y - 26, 6, 52);
+  px(g, color, x - 7, y - 32 - (d.pause > 0 ? 0 : Math.round(Math.sin(t * 12)) * 2), 14, 8);
+  // 남은 문제: 맞힘 파랑, 틀림 빨강
+  for (let i = 0; i < d.spec.maxShards; i++) {
+    const dot = ARENA.x - d.spec.maxShards * 11 + i * 22 + 3;
+    px(g, '#3a2b28', dot, y + 46, 16, 16);
+    px(g, i < d.shards ? '#2f7fd6' : i < d.tries ? '#d8404a' : '#fffdf3', dot + 2, y + 48, 12, 12);
   }
 }

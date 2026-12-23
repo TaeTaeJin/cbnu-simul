@@ -1,5 +1,5 @@
-// 스택 낙하·큐 행렬: 첫째·셋째 물결은 블록이 떨어져 쌓여 남았다가 사라지고,
-// 둘째 물결은 한 줄로 선 무리가 차례로 지나간다.
+// 스택 낙하·큐 행렬: 세 물결마다 첫째·셋째는 블록이 떨어져 쌓여 남았다가 사라지고,
+// 둘째는 한 줄로 선 무리가 차례로 지나간다.
 import { entry, laneOf, type Pattern, type PatternContext } from '../engine';
 
 const SLOTS = 5;
@@ -32,5 +32,5 @@ function queue(c: PatternContext) {
 
 export const stackQueue: Pattern = {
   period: 0.08,
-  spawn: (c) => (c.wave === 1 ? queue(c) : stack(c)),
+  spawn: (c) => (c.wave % 3 === 1 ? queue(c) : stack(c)),
 };

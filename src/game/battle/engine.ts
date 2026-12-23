@@ -10,7 +10,7 @@ export const PLAYER_SPEED = BATTLE.playerSpeed;
 export const HIT_DISTANCE = BATTLE.hitRadius; // D65
 export const INVINCIBLE = BATTLE.invincibleMs / 1000;
 const SHARD = BATTLE.shard; // 조각이 나오는 거리와 간격(D66). 개수 상한은 spec이 정한다
-export const WAVE = 2.3; // 한 번의 회피는 세 물결
+export const WAVE = 2.3; // 물결 하나의 길이. 물결 수는 회피 시간이 정한다(D149)
 export const WARN = 0.45; // 물결이 시작되고 탄이 나오기까지
 const EDGE = 8; // 연필이 갈 수 있는 상자 안쪽 여백
 const SHARD_MARGIN = 12;
@@ -59,7 +59,7 @@ export interface Bullet {
 
 export interface PatternContext {
   t: number; // 회피 시작부터 흐른 초
-  wave: number; // 0~2
+  wave: number; // 0부터. 회피 시간이 길수록 많다
   dirs: Dir[]; // 이번 물결의 방향
   beat: number; // 이 물결에서 몇 번째 발사인지
   random: () => number;
@@ -148,7 +148,8 @@ export function createDodge(spec: DodgeSpec): Dodge {
   };
   // 방향은 시작할 때 정한다. 1단계의 첫 물결은 위에서만 온다(족보 안내)
   const pool = STAGES[spec.directions];
-  for (let w = 0; w < 3; w++) {
+  const waves = Math.max(1, Math.round(spec.durationMs / 1000 / WAVE));
+  for (let w = 0; w < waves; w++) {
     if (w === 0 && spec.directions === 1) {
       d.waves.push(['u']);
       continue;
@@ -165,7 +166,7 @@ export function createDodge(spec: DodgeSpec): Dodge {
 function prepare(d: Dodge): void {
   const { spec } = d;
   // 미리 보기가 없으면 한 발사 간격만큼만 앞선다(길어도 PREVIEW). 간격이 짧은 겨냥 탄이 옛 위치를 노리지 않게
-  const period = PATTERNS[spec.pattern].period / spec.bulletRate;
+  const period = PATTERNS[spec.pattern].period / (spec.bulletRate * BATTLE.bulletDensity);
   const due = (at: number) => at <= d.t + PREVIEW;
   while (d.cursor && (spec.preview ? due(d.cursor.at) : !d.pending.length && (period <= PREVIEW || due(d.cursor.at)))) {
     const { at, wave, beat } = d.cursor;
@@ -181,7 +182,7 @@ function prepare(d: Dodge): void {
     d.pending.push({ at, bullets });
     const next = at + period;
     // 물결이 끝나면 바로 다음 물결의 첫 발사로 옮긴다. 그래야 그 발사도 PREVIEW초 앞에서 만든다
-    d.cursor = next >= (wave + 1) * WAVE && wave < 2
+    d.cursor = next >= (wave + 1) * WAVE && wave < d.waves.length - 1
       ? { at: (wave + 1) * WAVE + WARN, wave: wave + 1, beat: 0 }
       : { at: next, wave, beat: beat + 1 };
   }
@@ -350,5 +351,6 @@ export function step(d: Dodge, input: Vec): void {
     if (d.shardWait <= 0) d.shard = placeShard(d);
   }
 
-  if (d.t >= end - DT / 2) d.done = true;
+  // 조각을 다 모으면 바로 끝난다(D149)
+  if (d.shards >= spec.maxShards || d.t >= end - DT / 2) d.done = true;
 }

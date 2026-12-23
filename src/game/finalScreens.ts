@@ -1,9 +1,10 @@
 // 최종 전형의 화면(D21, D22, D118, D119). 무엇을 고를 수 있는지는 코어의 availableActions를 따른다.
 import type Phaser from 'phaser';
 import {
-  availableActions, finalRounds, gpa, gradDocument, gradOutlook, jobDocument, jobOutlook, percentile, reduce, roundReadiness,
+  availableActions, canJoinEarly, finalRounds, gpa, gradDocument, gradOutlook, jobDocument, jobOutlook, percentile, reduce, roundReadiness,
 } from '../core';
 import type { Action, CompanySize, JobId, LabId, Outlook, RoundId } from '../core/types';
+import { EARLY_JOB } from '../data/balance';
 import { ENDINGS } from '../data/endings';
 import { GRAD, LABS, ROUND_NAMES, SIZES } from '../data/final';
 import { label, menu, panel, type MenuItem } from './menu';
@@ -52,6 +53,24 @@ export function finalScreen(scene: Phaser.Scene, data: SceneData): void {
     return menu(scene, items, 140, top + 16, 360, 40, 1, false, 356);
   }
 
+  if (run.step === 'hired') { // 상반기 공채 합격(D152)
+    const joinable = canJoinEarly(state);
+    const top = header(scene, data, '상반기 공채 합격!', [
+      `${SIZES[run.size!].name} · ${JOB[run.job!]}`,
+      joinable ? `지금 입사하면 4-2는 취업계로 인정받고(${EARLY_JOB.credits}학점) 졸업합니다.`
+        : '학점이 모자라 지금 입사하면 졸업할 수 없습니다. 4-2를 다니고 하반기에 다시 도전합니다.',
+      '사양하면 4-2를 마치고 하반기 공채를 새로 봅니다.',
+    ]);
+    const items = actions.map((a): MenuItem => (a.type === 'acceptHire'
+      ? { text: '입사하기\n조기 취업으로 4년을 마칩니다', help: '게임이 끝나고 조기 취업 엔딩을 봅니다.', run: run_(a) }
+      : { text: '사양하기\n4-2를 다니고 하반기에 도전합니다', help: '이번 합격은 사라집니다.', run: run_(a) }));
+    return menu(scene, items, 140, top + 16, 360, 40, 1, false, 356);
+  }
+  if (run.step === 'missed') {
+    header(scene, data, '상반기 공채 불합격', ['이번에는 여기까지입니다. 하반기 공채가 남아 있습니다.', '여름방학과 4-2에 모자란 것을 채우세요.']);
+    return menu(scene, [{ text: '계속', help: '여름방학으로 갑니다.', run: run_({ type: 'next' }) }], 250, 320, 140, 28);
+  }
+
   if (run.step === 'apply' && state.career === 'grad') {
     const doc = gradDocument(state);
     const top = header(scene, data, '대학원 지원', [
@@ -74,7 +93,7 @@ export function finalScreen(scene: Phaser.Scene, data: SceneData): void {
     const summary = `코딩 ${Math.round(state.exp.coding)} · 프로젝트 ${Math.round(state.exp.project)} · 협업 ${Math.round(state.exp.teamwork)} · 평점 ${gpa(state.history).toFixed(2)}`;
     if (sub.startsWith('job:')) {
       const job = sub.slice(4) as JobId;
-      const top = header(scene, data, `${JOB[job]} 지원`, [summary, '회사의 규모를 고르세요. 서류가 통과선에 못 미치면 한 번만 낮춰 다시 봅니다.']);
+      const top = header(scene, data, `${JOB[job]} 지원`, [summary, run.spring ? '회사의 규모를 고르세요. 상반기에는 한 곳만 지원합니다.' : '회사의 규모를 고르세요. 떨어지면 한 번만 낮춰 다시 봅니다.']);
       const items = (Object.keys(SIZES) as CompanySize[]).map((size): MenuItem => {
         const doc = jobDocument(state, job, size);
         return {
@@ -87,13 +106,15 @@ export function finalScreen(scene: Phaser.Scene, data: SceneData): void {
       scene.input.keyboard!.on('keydown-ESC', open(''));
       return menu(scene, items, 140, top + 12, 360, 40, 1, false, 356);
     }
-    const top = header(scene, data, '취업 지원', [summary, '어느 직군에 지원할까요?']);
+    const top = header(scene, data, run.spring ? '상반기 공채' : '하반기 공채', [summary,
+      run.spring ? '기회는 한 번이고, 떨어져도 하반기가 남습니다. 붙으면 조기 취업할 수 있습니다.' : '어느 직군에 지원할까요?']);
     const items = (Object.keys(JOB) as JobId[]).map((job): MenuItem => ({
       text: `${job === state.jobTrait ? '★' : ''}${JOB[job]}\n태그 ${Math.round(state.jobTags[job])}`,
       help: `${JOB[job]} 태그 ${Math.round(state.jobTags[job])}. 태그가 높을수록 서류 점수가 높습니다.\n★는 타고난 성향 직군.`,
       run: open(`job:${job}`),
     }));
-    return menu(scene, items, 120, top + 16, 196, 40, 2, false, 356);
+    if (run.spring) items.push({ text: '이번에는 넘기기\n여름방학으로', help: '지원하지 않습니다. 하반기 공채는 그대로 볼 수 있습니다.', run: run_({ type: 'skipRecruit' }) });
+    return menu(scene, items, 120, top + 12, 196, 40, 2, false, 356);
   }
 
   if (run.step === 'papers') {

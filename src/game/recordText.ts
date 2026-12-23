@@ -1,11 +1,11 @@
 // 선택 기록(D91)을 화면에 적는 글로 바꾼다.
 import { choiceLog, letterGrade } from '../core';
 import type { Choice, GameState, LogSlot } from '../core/types';
-import { SHOP } from '../data/balance';
+import { RETIRED_ITEMS, SHOP } from '../data/balance';
 import { COURSES } from '../data/courses';
 import { CLUB, JOB, PLACE_NAME, VACATION_NAME, WORK_NAME, shortName } from './names';
 
-const SLOT: Record<LogSlot, string> = { turn1: '행동 턴 1', turn2: '행동 턴 2', vacation: '방학' };
+const SLOT: Record<LogSlot, string> = { turn1: '중간고사 전', turn2: '기말고사 전', vacation: '방학' };
 const MODE = { direct: '직접', assist: 'AI 보조', delegate: '전적 위임' };
 
 export function choiceName(c: Choice): string {
@@ -23,7 +23,7 @@ export function choiceName(c: Choice): string {
     case 'rest': return '휴식';
     case 'caffeine': return '카페인';
     case 'assignment': return `과제 ${MODE[c.mode]}`;
-    case 'buy': return c.item === 'lecture' ? `${SHOP.lecture.name}(${JOB[c.job]})` : `${SHOP[c.item].name} 구입`;
+    case 'buy': return c.item === 'lecture' ? `${SHOP.lecture.name}(${JOB[c.job]})` : `${{ ...SHOP, ...RETIRED_ITEMS }[c.item].name} 구입`;
     case 'acceptOffer': return 'job' in c ? `친구와 팀 프로젝트(${JOB[c.job]})` : `친구와 스터디(${shortName(COURSES[c.course].name)})`;
     case 'vacation': return VACATION_NAME[c.card];
   }

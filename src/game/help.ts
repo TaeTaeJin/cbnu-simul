@@ -2,8 +2,8 @@
 // 수치는 data에 있는 것만 적는다. data에 없는 효과는 방향(↑↓)만 적는다.
 import type { AbilityId, ClubId, ExpId, Place, ShopItemId, WorkId } from '../core/types';
 import {
-  ASSIGNMENT, CAFFEINE, CHEATSHEET, CLUBS, CLUB_FATIGUE, COST, EFFECT, FATIGUE_STAGES, GROUP_STUDY,
-  LEISURE_MONEY, MENHERA, MOOD_STAGES, PLACE, READINESS, SHOP, TURN, TUTOR_NEEDS, WORK,
+  ASSIGNMENT, CAFFEINE, CHEATSHEET, CLUBS, CLUB_FATIGUE, COST, EFFECT, FATIGUE_STAGES, GEAR, GROUP_STUDY,
+  LEISURE_MONEY, MENHERA, MOOD_STAGES, PLACE, READINESS, SHOP, STUDY_DISCOUNT, TURN, TUTOR_NEEDS, WORK,
 } from '../data/balance';
 import { JOB_ROUNDS, ROUND_NAMES } from '../data/final';
 import { ABILITY, EXP, JOB, WORK_NAME } from './names';
@@ -20,9 +20,10 @@ export const ITEM_HELP: Record<ShopItemId, string> = {
   meal: `피로${SHOP.meal.fatigue}\n머니-${SHOP.meal.price} · 턴당 1번`,
   book: `다음 개발 공부의 성장 +${percent(SHOP.book.devBonus!)}\n머니-${SHOP.book.price} · 1권까지`,
   lecture: `고른 직군 태그+${SHOP.lecture.tag}, 코딩+${SHOP.lecture.coding}\n머니-${SHOP.lecture.price} · 턴당 1번 · 피로가 높으면 덜 오름`,
-  energyBar: `보스전에서 멘탈 +${SHOP.energyBar.hp} (턴을 쓰지 않음)\n머니-${SHOP.energyBar.price} · 1개까지, 쓰면 없어짐`,
-  earplugs: `보스전 회피 ${SHOP.earplugs.turns}번 동안 받는 피해 ${percent(1 - SHOP.earplugs.damage!)} 감소\n머니-${SHOP.earplugs.price} · 1개까지, 쓰면 없어짐`,
-  summary: `그 시험의 준비도 +${SHOP.summary.readiness}\n머니-${SHOP.summary.price} · 1개까지, 쓰면 없어짐`,
+  credit: `클라우드 태그+${SHOP.credit.tag}, 인프라+${SHOP.credit.infra}. 빌린 서버로 이것저것 띄워 봅니다.\n머니-${SHOP.credit.price} · 턴당 1번`,
+  arduino: `임베디드 태그+${GEAR.arduino.tagNow}. 그 뒤로 임베디드 활동의 성장 +${percent(GEAR.arduino.growth - 1)}\n머니-${SHOP.arduino.price} · 졸업할 때까지 남음`,
+  homelab: `인프라 성장 +${percent(GEAR.homelab.infra - 1)}, ${GEAR.homelab.jobs.map((j) => JOB[j]).join('·')} 태그 +${percent(GEAR.homelab.tag - 1)}\n머니-${SHOP.homelab.price} · 졸업할 때까지 남음`,
+  laptop: `오픈클로를 돌립니다. AI 활용+${GEAR.laptop.aiNow}, 그 뒤로 AI 활용 성장 +${percent(GEAR.laptop.ai - 1)}, AI에 맡긴 과제 점수+${GEAR.laptop.assignment}\n머니-${SHOP.laptop.price} · 졸업할 때까지 남음`,
 };
 
 /** 동아리방은 준비도에 배율이 곱해진다. 놀게 됐을 때의 값을 괄호에 적는다. */
@@ -48,7 +49,7 @@ export const VALUE_HELP = {
   ap: two('AP(행동력). 행동할 때마다 씁니다.', `체력이 높거나 멘탈이 ${MOOD_STAGES[1].at} 이상이면 더 받습니다. 카페인 AP+${CAFFEINE.ap}`),
   money: two('머니. 여가, 카페인, 상점에 씁니다.', `턴마다 용돈 +${TURN.allowance}, 생활비 -${TURN.living}. 못 내면 피로 +${TURN.unpaidFatigue}`),
   mental: two(`멘탈. ${GAUGE.menhera} 이하면 스트레스 과부하(성장 감소), ${MENHERA.off} 이상이면 풀립니다.`, `${MOOD_STAGES[0].at} 이상 컨디션 좋음(성장 ×${MOOD_STAGES[0].efficiency}), ${MOOD_STAGES[1].at} 이상 최상(×${MOOD_STAGES[1].efficiency}, 턴 시작 AP+${MOOD_STAGES[1].ap}). 휴식·여가·운동으로 회복`),
-  fatigue: two(`피로. ${GAUGE.fatigue.join('·')}부터 성장 효율이 떨어집니다.`, `휴식·여가로 줄고, 턴이 끝나면 -${TURN.fatigueRecovery}`),
+  fatigue: two(`피로. ${GAUGE.fatigue.join('·')}부터 성장 효율이 떨어집니다.`, `휴식·여가로 줄고, 턴이 끝나면 -${TURN.fatigueRecovery}(멘탈은 +${TURN.mentalRecovery})`),
   readiness: two('시험 준비도. 시험과 과제 점수의 바탕입니다.', `공부·과제로 ↑, 학기가 끝나면 사라집니다. 족보(기출 모음)는 시험에 +${CHEATSHEET.bonus}`),
 };
 
@@ -56,18 +57,18 @@ export const VALUE_HELP = {
 export function softNote(semester: number): string {
   const soft = READINESS.soft[semester];
   if (!soft) return '';
-  const library = libraryKeeps(semester) ? '(도서관 공부는 그대로)' : '';
+  const library = libraryKeeps(semester) ? `(도서관 공부는 ${percent(PLACE.library.softRate)})` : '';
   return `이번 학기는 ${soft.from}을 넘으면 ${percent(soft.rate)}만 오릅니다${library}.`;
 }
 
-/** 2-1부터 도서관 공부는 문턱을 넘어도 줄지 않는다(D124) */
-export const libraryKeeps = (semester: number): boolean => semester >= 2 && PLACE.library.softRate >= 1;
+/** 2-1부터 도서관 공부는 문턱을 넘어도 조금 덜 줄어든다(D124, D150) */
+export const libraryKeeps = (semester: number): boolean => semester >= 2 && PLACE.library.softRate > (READINESS.soft[semester]?.rate ?? 1);
 
 /** 장소를 고를 때 덧붙이는 준비도 차이 */
 export function placeNote(place: Place, semester: number): string {
   const soft = READINESS.soft[semester];
   if (!soft || !libraryKeeps(semester)) return '';
-  return place === 'library' ? `준비도 ${soft.from}을 넘어도 그대로 오릅니다.` : `준비도 ${soft.from}을 넘으면 ${percent(soft.rate)}만 오릅니다.`;
+  return place === 'library' ? `준비도 ${soft.from}을 넘으면 ${percent(PLACE.library.softRate)}만 오릅니다(다른 곳은 ${percent(soft.rate)}).` : `준비도 ${soft.from}을 넘으면 ${percent(soft.rate)}만 오릅니다.`;
 }
 
 export const ABILITY_HELP: Record<AbilityId, string> = {
@@ -99,16 +100,17 @@ export const JOB_HELP: Record<JobId, string> = {
   sys: '시스템: 운영체제·컴파일러 같은 바탕을 만듭니다.',
   emb: '임베디드: 기기 안에 들어가는 소프트웨어를 만듭니다.',
   ai: 'AI 엔지니어: AI 모델을 만들고 서비스에 붙입니다.',
+  cloud: '클라우드: 서버와 데이터를 클라우드에 올리고 규모를 조절합니다.',
 };
 
 export const ACTION_HELP = {
-  study: two('전공 과목을 공부합니다.', `과목 집중 AP-${COST.focusStudy} 준비도+${focus.main}, 전 과목 AP-${COST.studyAll} 준비도+${studyAll.readiness} (도서관 기준)`),
+  study: two('전공 과목을 공부합니다.', `과목 집중 AP-${COST.focusStudy} 준비도+${focus.main}, 전 과목 AP-${COST.studyAll} 준비도+${studyAll.readiness} (도서관 기준). 능력치가 ${STUDY_DISCOUNT.at} 이상이면 AP가 ${STUDY_DISCOUNT.off} 줄어듭니다.`),
   library: two('조용히 공부합니다.', `멘탈${PLACE.library.mental}`),
   clubRoom: two('동아리 사람들과 공부합니다. 족보를 얻을 수 있습니다.', `멘탈+${PLACE.clubRoom.mental} 인맥+${PLACE.clubRoom.network} · 준비도 ${PLACE.clubRoom.rate}배, ${percent(PLACE.clubRoom.slack)}는 놀게 되어 ${PLACE.clubRoom.slackRate}배`),
-  focus: (course: string, place: Place) => two(`${course}에 집중합니다.`,
-    `AP-${COST.focusStudy} · 준비도${gained(place, focus.main)}, 다른 전공${gained(place, focus.other)}, 피로+${focus.fatigue}, AI 활용+${focus.ai}`),
-  studyAll: (place: Place) => two('모든 전공을 한꺼번에 공부합니다.',
-    `AP-${COST.studyAll} · 전 과목 준비도${gained(place, studyAll.readiness)}, 피로+${studyAll.fatigue}, AI 활용+${studyAll.ai}`),
+  focus: (course: string, place: Place, ap: number) => two(`${course}에 집중합니다.`,
+    `AP-${ap} · 준비도${gained(place, focus.main)}, 다른 전공${gained(place, focus.other)}, 피로+${focus.fatigue}, AI 활용+${focus.ai}`),
+  studyAll: (place: Place, ap: number) => two('모든 전공을 한꺼번에 공부합니다.',
+    `AP-${ap} · 전 과목 준비도${gained(place, studyAll.readiness)}, 피로+${studyAll.fatigue}, AI 활용+${studyAll.ai}`),
   review: (course: string) => two(`${course}: 짧게 복습합니다.`,
     `AP-${COST.review} · 준비도+${EFFECT.review.readiness} 피로+${EFFECT.review.fatigue} (능력치는 오르지 않음)`),
   reviewMenu: two('고른 과목을 짧게 복습합니다.', `AP-${COST.review} · 준비도+${EFFECT.review.readiness} 피로+${EFFECT.review.fatigue}`),
@@ -123,7 +125,7 @@ export const ACTION_HELP = {
   club: two('가입한 동아리에서 활동합니다.', `AP-${COST.clubActivity} · 피로+${CLUB_FATIGUE}, 동아리별 효과`),
   clubActivity: (id: ClubId) => two(`동아리 활동 AP-${COST.clubActivity}, 턴당 한 번`, `${clubEffects(id)} 피로+${CLUB_FATIGUE}`),
   noClub: two('이 갈래의 동아리에 가입하지 않았습니다.', '학기를 시작할 때 가입할 수 있습니다.'),
-  assignmentMenu: two('이번 턴 과제를 냅니다. 내지 않으면 0점입니다.', '방식에 따라 AP, 성장, 시험 준비도가 달라집니다.'),
+  assignmentMenu: two('과제는 시험마다 하나입니다. 시험 전까지 내지 않으면 0점입니다.', '방식에 따라 AP, 성장, 시험 준비도가 달라집니다.'),
   assignment: (mode: keyof typeof ASSIGNMENT) => {
     const { ap, fatigue, ai, exam } = ASSIGNMENT[mode];
     const what = { direct: '직접 풉니다.', assist: 'AI의 도움을 받습니다.', delegate: 'AI에게 맡깁니다.' }[mode];
@@ -137,9 +139,9 @@ export const ACTION_HELP = {
   restMenu: two('쉬거나 놀거나 운동합니다.', '멘탈·피로·체력을 돌봅니다.'),
   rest: two('푹 쉽니다.', `AP-${COST.rest} · 멘탈${signed(rest.mental)} 피로${signed(rest.fatigue)}`),
   leisure: two(`놀러 갑니다. 동아리에 들었으면 함께 가서 인맥+${leisure.network}.`, `AP-${COST.leisure} 머니-${LEISURE_MONEY} · 멘탈${signed(leisure.mental)} 피로${signed(leisure.fatigue)}`),
-  exercise: two('운동합니다.', `AP-${COST.exercise} · 체력+${exercise.sta} 멘탈${signed(exercise.mental)} 피로${signed(exercise.fatigue)}`),
+  exercise: two('운동합니다.', `AP-${COST.exercise} · 체력${percent(exercise.sta)} 멘탈${signed(exercise.mental)} 피로${signed(exercise.fatigue)}`),
   caffeine: two('커피로 버팁니다. 턴당 한 번.', `머니-${CAFFEINE.money} · AP+${CAFFEINE.ap} 피로+${CAFFEINE.fatigue}`),
-  next: two('이번 턴을 끝냅니다.', '턴이 끝나면 시험을 봅니다. 남은 AP는 사라집니다.'),
+  next: two('이번 턴을 끝냅니다. 남은 AP는 사라집니다.', `두 턴이 지나면 시험을 봅니다. 턴이 끝나면 피로-${TURN.fatigueRecovery} 멘탈+${TURN.mentalRecovery}`),
   skipAssignment: two('과제를 내지 않고 턴을 끝냅니다.', '이번 과제는 0점입니다.'),
   offerMenu: two('친구의 제안을 확인합니다.', '턴이 끝나면 사라집니다.'),
   groupStudy: (course: string) => two(`${course} 스터디를 함께 합니다.`, `AP-${COST.offerStudy} · 준비도+${GROUP_STUDY.readiness} 멘탈+${GROUP_STUDY.mental} 인맥+${GROUP_STUDY.network}`),
@@ -153,9 +155,10 @@ export const SHOP_SHORT: Record<ShopItemId, string> = {
   meal: `피로${SHOP.meal.fatigue}`,
   book: `개발 +${percent(SHOP.book.devBonus!)}`,
   lecture: `코딩+${SHOP.lecture.coding}`,
-  energyBar: `멘탈+${SHOP.energyBar.hp}`,
-  earplugs: '피해 감소',
-  summary: `준비+${SHOP.summary.readiness}`,
+  credit: `인프라+${SHOP.credit.infra}`,
+  arduino: '임베디드 장비',
+  homelab: '서버 장비',
+  laptop: 'AI 장비',
 };
 
 /** 최종 전형마다 무엇이 준비도를 올리는지(D138) */

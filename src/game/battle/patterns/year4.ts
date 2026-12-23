@@ -78,7 +78,7 @@ export const audienceWaves: Pattern = {
 export const hackathonRush: Pattern = {
   period: 0.15,
   spawn: (c) => {
-    const count = 1 + Math.floor(c.t / 2.4);
+    const count = 1 + Math.min(2, Math.floor(c.t / 6));
     return Array.from({ length: count }, (_, i) => {
       const dir = dirOf(c, c.beat + i);
       const lane = i === 0 && c.beat % 4 === 0 ? laneOf(dir, c.pencil, c.box) : c.random() * 2 - 1;

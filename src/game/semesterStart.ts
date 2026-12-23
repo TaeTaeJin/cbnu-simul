@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import { activityBlock, activityNeeds, availableActions, bossOutlook, creditPlan } from '../core';
 import type { ActivityId, CareerId, GameState, TrackId } from '../core/types';
 import { ACTIVITIES, type ActivityDef } from '../data/activities';
+import { EARLY_JOB } from '../data/balance';
 import { METHODS } from '../data/methods';
 import { GRAD_TIPS, ROUND_TIPS } from './help';
 import { label, menu, panel, type MenuItem } from './menu';
@@ -57,10 +58,11 @@ function header(scene: Phaser.Scene, data: SceneData, lines: string[]): number {
 
 /** brief는 한 줄 자리가 좁은 화면(방학, 수강신청)의 짧은 꼴 */
 export function creditLine(state: GameState, brief = false): string {
-  const { earned, remaining, perSemester, semestersLeft } = creditPlan(state);
+  const { earned, remaining, perSemester, semestersLeft, reachable } = creditPlan(state);
   if (!remaining) return `이수 ${earned}학점, 졸업 학점을 채웠습니다.`;
   const left = semestersLeft === 1 ? '마지막 한 학기' : `남은 ${semestersLeft}학기, 학기당 ${perSemester}`;
-  return `졸업까지 ${remaining}학점 (${left})${brief ? '' : ' · 계절학기로도 채웁니다'}`;
+  const note = reachable ? '마지막 계절학기까지 쓰면 졸업할 수 있습니다' : '제때 졸업하려면 방학마다 계절학기가 필요합니다';
+  return `졸업까지 ${remaining}학점 (${left})${brief ? (reachable ? '' : ' · 계절학기 필요') : ` · ${note}`}`;
 }
 
 /** 하나를 골라야 다음으로 가는 화면 */
@@ -97,7 +99,7 @@ export function semesterStart(scene: Phaser.Scene, data: SceneData): void {
   const top = header(scene, data, [
     creditLine(state),
     clubs.length ? `가입한 동아리: ${clubs.join(', ')}` : '가입한 동아리가 없습니다.',
-    [state.career ? `진로: ${CAREER[state.career]}` : '', ongoing.length ? `참여 중: ${ongoing.join(', ')}` : ''].filter(Boolean).join(' · '),
+    [state.career ? `진로: ${CAREER[state.career]}${state.jobPrep && state.career === 'job' && state.semester <= EARLY_JOB.recruit ? ' (4-1 뒤 상반기 공채)' : ''}` : '', ongoing.length ? `참여 중: ${ongoing.join(', ')}` : ''].filter(Boolean).join(' · '),
   ]);
 
   const items: MenuItem[] = state.postings.map((id) => {
@@ -117,7 +119,12 @@ export function semesterStart(scene: Phaser.Scene, data: SceneData): void {
       run: run({ type: 'joinActivity', activity: id }),
     };
   });
-  careers.forEach((career) => items.push({
+  const early = state.semester === EARLY_JOB.prep && !state.jobPrep; // 3-2의 취업 준비(D152)
+  careers.forEach((career) => items.push(early ? {
+    text: '취업 준비 시작\n4-1 뒤 상반기 공채에 지원 가능',
+    help: '4-1이 끝나면 상반기 공채를 한 번 봅니다. 붙으면 조기 취업, 떨어져도 하반기가 남습니다.\n4-1에 진로를 대학원으로 바꾸면 사라집니다.',
+    run: run({ type: 'setCareer', career }),
+  } : {
     text: `진로를 ${CAREER[career]}(으)로`, help: CAREER_HELP[career], run: run({ type: 'setCareer', career }),
   }));
   items.push(

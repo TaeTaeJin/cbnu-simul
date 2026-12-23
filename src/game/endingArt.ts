@@ -1,4 +1,4 @@
-// 엔딩 11종의 그림(D121). 280×200 안에 배경과 인물을 그린다. 조롱하는 그림은 쓰지 않는다.
+// 엔딩 12종의 그림(D121). 280×200 안에 배경과 인물을 그린다. 조롱하는 그림은 쓰지 않는다.
 import type { EndingId } from '../core/types';
 import { blob, drawHero, noise, px, setFace, type G } from './art';
 import type { Face } from './look';
@@ -93,6 +93,24 @@ const SCENES: Record<EndingId, [Face, Draw]> = {
     px(g, '#9ee6a8', 106, 111, 10, 14);
     text(g, '합격!', 116, 98, '#ffd94f', 22);
     confetti(g, t);
+  }],
+  // 아침 출근길: 버스 정류장과 학교 정문이 멀어진다
+  jobEarly: ['proud', (g, t) => {
+    px(g, '#ffd9b0', 0, 0, 280, 90);
+    blob(g, '#fff3c4', 214, 40, 18);
+    for (let i = 0; i < 6; i++) px(g, i % 2 ? '#8fa0b8' : '#7487a3', i * 48, 44 + (i % 3) * 14, 40, 106);
+    px(g, '#7aa05a', 0, 146, 280, 8);
+    px(g, '#8b90a0', 0, 154, 280, 46);
+    const bus = Math.round(Math.sin(t * 6)) * 2;
+    px(g, '#b3213f', 160, 92 + bus, 108, 60);
+    for (let i = 0; i < 4; i++) px(g, '#cfe6f5', 168 + i * 25, 100 + bus, 19, 20);
+    text(g, '출근', 214, 140 + bus, '#fff0f2', 11);
+    blob(g, '#23202e', 184, 154, 9);
+    blob(g, '#23202e', 246, 154, 9);
+    drawHero(g, 92, 112, t, false);
+    px(g, '#b3213f', 90, 122, 2, 14);
+    px(g, '#fffdf3', 84, 134, 14, 18);
+    petals(g, t);
   }],
   // 연구실: 책장과 칠판
   grad: ['focus', (g, t) => {

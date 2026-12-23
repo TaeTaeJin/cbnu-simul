@@ -22,6 +22,7 @@ const AFTER: Partial<Record<EndingId, string>> = {
   jobFail: '이번에 막힌 문제는 다음에 아는 문제가 된다.',
   gradFail: '읽다 만 논문에는 아직 책갈피가 꽂혀 있다.',
   burnout: '푹 자고 나면 하고 싶은 것이 다시 보일 것이다.',
+  jobEarly: '졸업식 날에는 반차를 쓰기로 했다.',
   deferred: '남은 한 학기는 새 시간표를 짤 기회다.',
 };
 

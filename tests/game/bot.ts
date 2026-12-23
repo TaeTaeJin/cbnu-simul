@@ -64,6 +64,7 @@ export function specFor(pattern: string, directions: 1 | 2 | 3, ready: number, s
   const boss = BOSSES.find((b) => b.pattern === pattern)!;
   const { box, speed } = BATTLE;
   return {
+    mode: 'dodge',
     pattern,
     seed,
     boxWidth: Math.min(box.maxWidth, Math.round(box.width + ready * box.widthPer)),
@@ -73,8 +74,12 @@ export function specFor(pattern: string, directions: 1 | 2 | 3, ready: number, s
     directions,
     preview: false,
     durationMs: BATTLE.dodgeMs,
-    hitDamage: boss.damage,
-    maxHits: 9,
+    hitDamage: boss.damage * BATTLE.hitScale.dodge,
+    maxHits: Math.ceil(BATTLE.dodgeMs / 800) + 1,
     maxShards: BATTLE.shard.max,
+    zone: 0,
+    sweepMs: 0,
+    limitMs: 0,
+    hint: 0,
   };
 }

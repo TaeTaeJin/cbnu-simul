@@ -6,6 +6,7 @@ import { addCampus } from '../campus';
 import { label, menu, panel, type MenuItem } from '../menu';
 import { TRACK, semesterName } from '../names';
 import { act, type SceneData } from '../play';
+import { semesterReview } from '../review';
 import { openRecords } from './records';
 import { TRACK_HELP } from '../semesterStart';
 
@@ -32,7 +33,7 @@ export class Grades extends Phaser.Scene {
       const record = state.history.find((h) => h.course === p.course);
       return record ? [{ p, record }] : [];
     });
-    const gap = taken.length > 7 ? 18 : 20;
+    const gap = taken.length > 9 ? 14 : taken.length > 8 ? 16 : taken.length > 7 ? 18 : 20;
     taken.forEach(({ p, record: { course, score } }, i) => {
         const y = 80 + i * gap;
         const graded = score !== null;
@@ -42,8 +43,9 @@ export class Grades extends Phaser.Scene {
         cells.forEach((text, n) => right(COLUMNS[n][1], y, text, n >= 4 ? '#ffd94f' : undefined));
       });
     label(this, 24, 226, '평소 30% · 과제 20% · 중간 25% · 기말 25% · 과제 "평균"은 낸 과제의 평균', '#ffc4cf');
-    label(this, 24, 244, banner ?? '', '#ffd94f', 12, 592);
-    label(this, 24, 272, message ?? '', '#ffc4cf', 12, 592);
+    const review = label(this, 24, 243, [banner, ...semesterReview(state)].filter(Boolean).join('\n'), '#ffd94f', 12, 592);
+    // 2-2에는 아래에 전공 안내가 있어 자리가 있을 때만 적는다
+    if (message && review.height < 34 && state.semester !== 3) label(this, 24, 286, message, '#ffc4cf', 12, 592);
     // 2-2 끝에는 전공을 골라야 넘어간다(D14)
     const actions = availableActions(state);
     const tracks = state.semester === 3 ? (Object.keys(TRACK) as TrackId[]) : [];

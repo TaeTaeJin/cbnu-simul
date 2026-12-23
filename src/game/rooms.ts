@@ -192,15 +192,21 @@ function cafe(g: G, t: number, down: boolean): void {
   }
 }
 
+/** 칠판에 적는 것. 이번 과제의 과목에 맞춘다 */
+let board: [string, string, string] = ['과제', '', ''];
+export const setBoard = (title: string, first: string, second: string): void => {
+  board = [title, first, second];
+};
+
 function lecture(g: G, t: number, down: boolean): void {
   px(g, '#d9d2c0', 0, 0, 640, 410);
   px(g, '#2f5548', 40, 84, 370, 100);
   px(g, '#c9a77a', 34, 78, 382, 6);
   px(g, '#c9a77a', 34, 184, 382, 8);
-  text(g, '과제: 배열과 포인터', 326, 112, '#eaf5ea', 16);
+  text(g, board[0], 326, 127, '#eaf5ea', 16);
   const n = Math.floor(t * 8) % 60;
-  ['int *p = arr;', 'p[2] == *(p + 2)'].forEach((line, i) => {
-    text(g, line.slice(0, Math.max(0, n - i * 14)), 262, 142 + i * 24, '#ffe9a8', 11, 'left');
+  board.slice(1).forEach((line, i) => {
+    text(g, line.slice(0, Math.max(0, n - i * 14)), 262, 149 + i * 18, '#ffe9a8', 11, 'left');
   });
   px(g, '#b98a62', 0, 250, 640, 160);
   for (let j = 0; j < 2; j++) {

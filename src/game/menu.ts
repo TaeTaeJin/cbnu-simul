@@ -55,7 +55,7 @@ function colorSigns(scene: Phaser.Scene, text: Phaser.GameObjects.Text): Phaser.
   const lineHeight = text.height / lines.length;
   const top = text.y - text.height / 2;
   return lines.flatMap((line, row) => signs(line).map((sign) => {
-    const mark = label(scene, 0, 0, line.slice(0, sign.start), sign.good ? '#9ee6a8' : '#ffa3a3');
+    const mark = label(scene, 0, 0, line.slice(0, sign.start), sign.color ?? (sign.good ? '#9ee6a8' : '#ffa3a3'));
     const left = sign.start ? mark.width : 0;
     return mark.setText(sign.text).setPosition(text.x + left, top + row * lineHeight);
   }));

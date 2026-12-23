@@ -11,6 +11,12 @@ test('비용과 이득을 나눈다. 피로는 늘면 손해다', () => {
   expect(signs('객체지향 프로그래밍 (C++)')).toEqual([]);
 });
 
+test('보스전 버튼은 예상 피해, 상성, 조각을 강조한다', () => {
+  expect(signs('약 23 피해 ▲잘 먹힘').map((s) => s.text)).toEqual(['약 23 피해', '▲잘 먹힘']);
+  expect(signs('▼ 간파').map((s) => [s.text, s.good])).toEqual([['▼', false], ['간파', false]]);
+  expect(signs('조각 +24% · 강화 2배').map((s) => s.text)).toEqual(['조각 +24%', '강화 2배']);
+});
+
 test('같은 선택은 횟수로 묶는다', () => {
   expect(grouped(['휴식', '운동', '휴식'])).toBe('휴식 ×2, 운동');
 });

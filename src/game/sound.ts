@@ -1,7 +1,7 @@
 // 소리는 전부 여기서 Web Audio로 합성한다(D122). 파일이 없다. 곡을 바꾸려면 SONGS와 SFX만 고친다.
 import { readCookie, writeCookie } from '../platform/cookie';
 
-export type SongId = 'campus' | 'battle' | 'ending';
+export type SongId = 'campus1' | 'campus2' | 'campus3' | 'campus4' | 'dodge' | 'timing' | 'order' | 'ending';
 export type SfxId = 'click' | 'attack' | 'hit' | 'shard' | 'win' | 'lose';
 
 interface Song {
@@ -12,15 +12,42 @@ interface Song {
 }
 
 export const SONGS: Record<SongId, Song> = {
-  campus: {
+  // 학년마다 다른 곡(M6). 1학년은 밝게, 갈수록 차분하게
+  campus1: {
     beat: 0.27, wave: 'triangle',
     lead: 'E5 - G5 - A5 G5 E5 - D5 - E5 G5 E5 - - - C5 - E5 - G5 E5 D5 - C5 - D5 E5 C5 - - -',
     bass: 'C3 G3 A2 E3 F2 C3 G2 D3 C3 G3 A2 E3 F2 G2 C3 -',
   },
-  battle: {
+  campus2: {
+    beat: 0.25, wave: 'triangle',
+    lead: 'D5 - F5 A5 G5 - F5 E5 D5 - E5 F5 E5 C5 - - D5 - F5 A5 C6 - A5 G5 F5 E5 C5 E5 D5 - - -',
+    bass: 'D3 A2 G2 C3 D3 A2 C3 G2 D3 F3 A2 F3 G2 C3 D3 -',
+  },
+  campus3: {
+    beat: 0.23, wave: 'sine',
+    lead: 'F5 - A5 C6 B5 - G5 - E5 - G5 B5 A5 - - - D5 - F5 A5 G5 F5 E5 D5 C5 - E5 G5 F5 - - -',
+    bass: 'F2 C3 G2 D3 E3 B2 A2 E3 D3 A2 G2 D3 C3 G2 F2 -',
+  },
+  campus4: {
+    beat: 0.31, wave: 'triangle',
+    lead: 'A4 - C5 E5 G5 - E5 - F5 - E5 C5 D5 - - - A4 - C5 E5 A5 - G5 E5 D5 - E5 B4 C5 - - -',
+    bass: 'A2 E3 C3 G2 F2 C3 G2 D3 A2 E3 F2 C3 G2 B2 C3 -',
+  },
+  // 시험 방식마다 다른 곡
+  dodge: {
     beat: 0.17, wave: 'square',
     lead: 'A4 A4 C5 A4 E5 - D5 C5 A4 A4 C5 D5 E5 - G5 E5 F5 - E5 D5 C5 - D5 C5 B4 - C5 D5 E5 - - -',
     bass: 'A2 A2 A2 A2 F2 F2 G2 G2 F2 F2 D2 D2 E2 E2 E2 G2',
+  },
+  timing: {
+    beat: 0.19, wave: 'square',
+    lead: 'E4 - E5 - E4 - D5 - E4 - C5 - D5 E5 - - A4 - A5 - A4 - G5 - F5 - E5 - D5 B4 - -',
+    bass: 'E2 E2 E2 E2 C3 C3 D3 D3 A2 A2 A2 A2 F2 F2 E2 B2',
+  },
+  order: {
+    beat: 0.24, wave: 'triangle',
+    lead: 'A4 - - C5 E5 - D5 - B4 - - D5 F5 - E5 - C5 - - E5 G5 - F5 - E5 D5 C5 B4 A4 - - -',
+    bass: 'A2 - E3 - G2 - D3 - C3 - G2 - E3 D3 A2 -',
   },
   ending: {
     beat: 0.38, wave: 'triangle',
@@ -58,7 +85,7 @@ export const soundLabel = (): string => `소리: ${LEVELS[soundLevel()]}`;
 
 interface Player { ctx: AudioContext; master: GainNode; music: GainNode }
 let player: Player | undefined; // 첫 입력 전에는 만들지 않는다
-let wanted: SongId = 'campus';
+let wanted: SongId = 'campus1';
 let playing: { id: SongId; step: number; at: number } | undefined;
 
 export function cycleSound(): void {
