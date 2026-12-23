@@ -1,6 +1,6 @@
 export type AbilityId = 'ps' | 'log' | 'lrn' | 'com' | 'soc' | 'cre' | 'foc' | 'sta'; // 0~20
 export type ExpId = 'coding' | 'project' | 'teamwork' | 'research' | 'infra' | 'network' | 'ai'; // 0~100 (D34)
-export type JobId = 'fe' | 'be' | 'devops' | 'sys' | 'emb' | 'ai';
+export type JobId = 'fe' | 'be' | 'devops' | 'sys' | 'emb' | 'ai' | 'cloud'; // 뒤에만 추가한다(D146)
 export type DeptClubId = 'algo' | 'webapp' | 'ai' | 'secsys'; // 학부 학술 (D58)
 export type CentralClubId = 'sports' | 'reading' | 'hobby'; // 중앙 (D58)
 export type ClubId = DeptClubId | CentralClubId;
@@ -27,7 +27,7 @@ export type Choice =
   | { type: 'exercise' | 'leisure' | 'rest' | 'caffeine' }
   | { type: 'work'; work: WorkId }
   | { type: 'assignment'; mode: AssignmentMode }
-  | { type: 'buy'; item: Exclude<ShopItemId, 'lecture'> }
+  | { type: 'buy'; item: Exclude<ShopItemId, 'lecture'> | RetiredItemId }
   | { type: 'buy'; item: 'lecture'; job: JobId }
   | { type: 'acceptOffer'; job: JobId }
   | { type: 'acceptOffer'; course: number }
@@ -38,9 +38,11 @@ export type Phase =
   | 'turn2' | 'final' | 'grades' | 'vacation' | 'seasonal' | 'finalBoss' | 'ending';
 
 export type ExamId = 'midterm' | 'final';
-export type BattleItemId = 'energyBar' | 'earplugs' | 'summary';
-export type ShopItemId = 'meal' | 'book' | 'lecture' | BattleItemId; // D84
-export type ItemId = 'book' | BattleItemId; // 가지고 있을 수 있는 것. 종류마다 1개
+export type GearId = 'homelab' | 'laptop' | 'arduino'; // 졸업까지 남는 장비 (D147)
+export type ShopItemId = 'meal' | 'book' | 'lecture' | 'credit' | GearId; // D84
+export type RetiredItemId = 'energyBar' | 'earplugs' | 'summary'; // M6에서 없앤 소지품. 옛 선택 기록에만 나온다
+export type ItemId = 'book' | GearId; // 가지고 있을 수 있는 것. 종류마다 1개
+export type ExamMode = 'dodge' | 'timing' | 'order'; // 탄막, 타이밍, 순서 맞추기 (D148)
 export type SpecialId = // 전략 효과
   | 'debug' | 'weakness' | 'trace' | 'forwarding' | 'divide' | 'memo'
   | 'preempt' | 'prune' | 'ask' | 'normalize' | 'sprint' | 'earlyStop' | 'refactor' | 'demo' | 'backup' | 'showcase';
@@ -85,7 +87,7 @@ export interface EventDef {
 }
 export type EndingId = // D23, D49, D118
   | 'jobStartup' | 'jobMid' | 'jobBig' | 'grad' | 'founder' | 'professor' | 'clubLegend'
-  | 'jobFail' | 'gradFail' | 'burnout' | 'deferred';
+  | 'jobFail' | 'gradFail' | 'burnout' | 'deferred' | 'jobEarly'; // jobEarly: 상반기 공채 조기 취업 (D152)
 export type CompanySize = 'startup' | 'mid' | 'big';
 export type LabId = 'ai' | 'sys' | 'se' | 'sec'; // AI, 시스템, SW공학, 네트워크·보안 (D22)
 export type RoundId = 'coding' | 'technical' | 'personality' | 'oral' | 'interview';
@@ -95,13 +97,14 @@ export type SpecialEndingId = 'founder' | 'professor' | 'clubLegend';
  * → ready 다음 전형 앞 → battle 보스전 → (다음 ready 또는 ending)
  */
 export interface FinalRun {
-  step: 'offer' | 'apply' | 'papers' | 'ready' | 'battle';
+  step: 'offer' | 'apply' | 'papers' | 'ready' | 'battle' | 'hired' | 'missed'; // 뒤의 둘은 상반기 공채의 결과
   job: JobId | null;
   size: CompanySize | null;
   lab: LabId | null;
   round: number; // 이번(다음) 전형의 순번
   scores: number[]; // 끝낸 전형의 보스 점수
   retried: boolean; // 규모를 낮춰 다시 지원했다 (D21)
+  spring: boolean; // 4-1 뒤의 상반기 공채. 떨어져도 끝나지 않는다 (D152)
 }
 /** 서류 점수와 통과선 (D119) */
 export interface DocumentScore {
@@ -116,7 +119,9 @@ export interface CreditPlan {
   earned: number; // 이수 학점 (계절학기 포함)
   remaining: number; // 졸업까지 남은 학점
   semestersLeft: number; // 성적이 아직 안 나온 학기 수
-  perSemester: number; // 학기마다 필요한 학점
+  perSemester: number; // 학기마다 필요한 학점. 마지막 계절학기로 채울 몫은 뺀다
+  cap: number; // 이번 학기 학점 상한 (D145)
+  reachable: boolean; // 상한까지 듣고 마지막 계절학기를 쓰면 졸업할 수 있는가
   bySeasonal: boolean; // 남은 학점을 마지막 계절학기만으로 채울 수 있는가
 }
 export type BattleEndReason = 'cleared' | 'turns' | 'down' | 'blank'; // 만점, 턴 소진, HP 0, 백지 제출
@@ -144,14 +149,17 @@ export interface Battle {
   last: SolveStyle | null; // 직전 턴의 풀이 방식. 전략 턴 뒤에는 null (D135 간파)
   errorBoost: number; // 오답 노트로 쌓은 다음 풀이 가산
   special: SpecialId | null; // 이번 회피에 걸린 전략 효과
-  earplugs: number; // 귀마개가 남은 적 턴 수
-  used: BattleItemId[]; // 이번 보스전에서 쓴 소지품. 끝날 때 없어진다
   practice: boolean; // 1-1 모의시험(D101). 1턴, 피해 없음, 아무것도 남지 않는다
   revived: boolean; // 기사회생을 썼다(D128)
 }
 
-/** 화면이 탄막을 실행할 조건(D83) */
+/** 화면이 시험 방식(탄막·타이밍·순서)을 실행할 조건(D83, D148). 결과는 모두 틀린 수(hits)와 조각 수(shards)로 돌아온다 */
 export interface DodgeSpec {
+  mode: ExamMode;
+  zone: number; // 타이밍: 맞는 칸의 너비(막대 전체가 1)
+  sweepMs: number; // 타이밍: 막대가 한쪽 끝에서 다른 끝까지 가는 시간
+  limitMs: number; // 순서: 제한 시간
+  hint: number; // 순서: 처음부터 놓여 있는 줄 수
   pattern: string;
   seed: number;
   boxWidth: number;
@@ -192,6 +200,7 @@ export interface GameState {
   rng: number;
   semester: number; // 0(1-1) ~ 7(4-2)
   phase: Phase;
+  half: 1 | 2; // turn1·turn2 안의 몇 번째 턴인가. 시험마다 2턴이다 (D140)
   abilities: Record<AbilityId, number>;
   exp: Record<ExpId, number>;
   jobTags: Record<JobId, number>;
@@ -208,7 +217,7 @@ export interface GameState {
   menhera: boolean;
   ap: number;
   usedCaffeine: boolean;
-  assignmentDone: AssignmentMode | null; // 이번 행동 턴의 과제를 한 방식
+  assignmentDone: AssignmentMode | null; // 이번 시험 구간(2턴)의 과제를 한 방식
   offer: OfferId | null; // 친구의 제안. 턴이 끝나면 사라진다
   vacationCards: VacationId[]; // 방학 후보. vacation phase에서만 채워진다
   vacationPicked: VacationId[]; // 이번 방학에 이미 고른 카드
@@ -217,7 +226,7 @@ export interface GameState {
   cheatsheets: number[]; // 족보를 가진 과목 index. 그 과목의 다음 시험에서 쓴다
   courses: CourseProgress[];
   items: ItemId[];
-  bought: { meal: boolean; lecture: boolean }; // 이번 턴에 산 것
+  bought: { meal: boolean; lecture: boolean; credit: boolean }; // 이번 턴에 산 것
   battle: Battle | null;
   mockDone: boolean; // 모의시험을 끝냈거나 건너뛰었다(D101)
   track: TrackId | null; // 2-2 성적에서 고른다
@@ -232,6 +241,7 @@ export interface GameState {
   hackathonWon: boolean; // 해커톤 90점 이상 (창업 엔딩)
   labContact: boolean; // 4-1에 학부연구생을 했다 (대학원 가산)
   ending: EndingId | null; // phase가 ending일 때
+  jobPrep: boolean; // 3-2 시작에 취업 준비를 시작했다. 상반기 공채의 조건 (D152)
   finalRun: FinalRun | null; // phase가 finalBoss일 때
   delegated: number; // 과제를 AI에 전부 맡긴 횟수 (D54)
   history: CourseRecord[];
@@ -265,9 +275,10 @@ export type Action =
   | { type: 'joinActivity'; activity: ActivityId } // 학기 시작의 공고
   | { type: 'acceptSpecial'; ending: SpecialEndingId } // 특별 제안을 받아들이면 바로 엔딩 (D118)
   | { type: 'declineSpecial' }
+  | { type: 'acceptHire' } // 상반기 공채 합격을 받아들여 조기 취업 (D152)
+  | { type: 'skipRecruit' } // 상반기 공채를 넘기거나 합격을 사양하고 하반기를 준비
   | { type: 'applyJob'; job: JobId; size: CompanySize }
   | { type: 'applyGrad'; lab: LabId }
-  | { type: 'battleItem'; item: BattleItemId }
   | { type: 'dodge'; hits: number; shards: number }
   | { type: 'skipPractice' } // 모의시험 건너뛰기
   | { type: 'acceptOffer'; job: JobId } // 팀 프로젝트 제안
@@ -282,6 +293,7 @@ export type Action =
 
 export type GameEvent =
   | { type: 'phase'; phase: Phase }
+  | { type: 'turn' } // 시험 구간의 둘째 턴이 시작됐다. 저장 시점
   | { type: 'menhera'; on: boolean }
   | { type: 'buddy' } // 좋은 동료를 만났다
   | { type: 'award'; card: VacationId; money: number; soc: number } // 방학 카드의 확률 보상

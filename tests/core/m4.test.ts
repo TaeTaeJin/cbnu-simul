@@ -4,12 +4,13 @@ import { BUDDY, EVENT_REWARD, EXP_SOFT, GRADUATION, GRADUATION_CREDITS } from '.
 import { COURSES } from '../../src/data/courses';
 import { assignmentCourse, availableActions, creditPlan, creditsOf, decodeSave, encodeSave, newGame, reduce } from '../../src/core';
 import type { Action, CourseRecord, GameEvent, GameState, TrackId } from '../../src/core';
+import { settled } from './helpers';
 
 const act = (s: GameState, ...actions: Action[]) =>
   actions.reduce((state, a) => {
     const result = reduce(state, a).state;
     expect(result, JSON.stringify(a)).not.toBe(state);
-    return result.event ? { ...result, event: null } : result; // 랜덤 카드는 치우고 간다
+    return settled(result);
   }, s);
 const load = (raw: string) => {
   const result = decodeSave(raw);
@@ -62,8 +63,9 @@ describe('세부전공과 진로 (D4, D14)', () => {
   test('타 전공 전필은 전선으로 들을 수 있다. 3학년부터 전선은 21학점까지', () => {
     let s = act(at(4, { track: 'sw' }), next);
     s = act(s, { type: 'toggleElective', course: index('artificial_intelligence') });
+    const graded = (x: Action) => x.type === 'toggleElective' && !COURSES[x.course].pass; // P/NP 세미나는 상한에 들지 않는다(D145)
     for (;;) {
-      const add = availableActions(s).find((a) => a.type === 'toggleElective' && !s.courses.some((p) => p.course === a.course));
+      const add = availableActions(s).find((a) => graded(a) && a.type === 'toggleElective' && !s.courses.some((p) => p.course === a.course));
       if (!add) break;
       s = act(s, add);
     }
@@ -122,9 +124,9 @@ describe('계절학기와 졸업 (D99, D108)', () => {
   const vacation = (overrides: Partial<GameState>): GameState =>
     ({ ...newGame(1), semester: 2, phase: 'vacation', vacationCards: ['rest', 'work'], money: 100, ...overrides });
 
-  test('방학의 계절학기: 30머니, 피로 +10. F가 없으면 교양 6학점, 있으면 2개까지 재수강', () => {
+  test('방학의 계절학기: 30머니, 피로 +10(2학년 내성 ×0.9). F가 없으면 교양 6학점, 있으면 2개까지 재수강', () => {
     const none = act(vacation({ fatigue: 0 }), { type: 'vacation', card: 'seasonal' });
-    expect(none).toMatchObject({ money: 70, fatigue: 10, seasonalCredits: 6, vacationPicked: ['seasonal'] });
+    expect(none).toMatchObject({ money: 70, fatigue: 9, seasonalCredits: 6, vacationPicked: ['seasonal'] });
     const history = [record('discrete_math', 10), record('data_structures', 20), record('computer_arch', 30)];
     const { state, events } = reduce(vacation({ history }), { type: 'vacation', card: 'seasonal' });
     expect(state.seasonalCredits).toBe(0);
@@ -152,7 +154,7 @@ describe('계절학기와 졸업 (D99, D108)', () => {
     const s = at(4, { history: passed(66) });
     const plan = creditPlan(s);
     expect(plan.remaining).toBe(GRADUATION_CREDITS - creditsOf(s));
-    expect(plan).toMatchObject({ semestersLeft: 4, perSemester: Math.ceil(plan.remaining / 4), bySeasonal: false });
+    expect(plan).toMatchObject({ semestersLeft: 4, perSemester: Math.ceil((plan.remaining - GRADUATION.lastSeasonal) / 4), reachable: true, bySeasonal: false });
   });
 
   test('캡스톤Ⅰ이 F면 여름방학은 보완 발표로 고정되고 C+로 통과한다 (D44)', () => {

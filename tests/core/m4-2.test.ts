@@ -5,12 +5,13 @@ import { BOSSES } from '../../src/data/bosses';
 import { METHODS } from '../../src/data/methods';
 import { activityBlock, availableActions, decodeSave, encodeSave, newGame, reduce, reservedAp } from '../../src/core';
 import type { Action, GameEvent, GameState } from '../../src/core';
+import { settled } from './helpers';
 
 const act = (s: GameState, ...actions: Action[]) =>
   actions.reduce((state, a) => {
     const result = reduce(state, a).state;
     expect(result, JSON.stringify(a)).not.toBe(state);
-    return result.event ? { ...result, event: null } : result; // 랜덤 카드는 치우고 간다
+    return settled(result);
   }, s);
 const load = (raw: string) => {
   const result = decodeSave(raw);
@@ -25,7 +26,7 @@ function semesterStart(overrides: Partial<GameState> = {}): GameState {
   return s;
 }
 const turn = (overrides: Partial<GameState>): GameState =>
-  ({ ...newGame(1), semester: 2, phase: 'turn1', ap: 7, ...overrides });
+  ({ ...newGame(1), semester: 2, phase: 'turn1', half: 2, ap: 7, ...overrides });
 const finishBattle = (s: GameState) => {
   const events: GameEvent[] = [];
   while (s.battle) {

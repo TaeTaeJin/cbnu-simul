@@ -5,6 +5,7 @@ import { BOSSES } from '../../src/data/bosses';
 import { COURSES } from '../../src/data/courses';
 import { EVENTS } from '../../src/data/events';
 import type { Action, EventId, GameState } from '../../src/core';
+import { v8Data } from './helpers';
 
 const act = (s: GameState, a: Action): GameState => {
   const result = reduce(s, a);
@@ -17,7 +18,7 @@ const load = (s: GameState) => {
   return result.state;
 };
 const card = (id: EventId, over: Partial<GameState> = {}): GameState =>
-  ({ ...newGame(1), semester: 2, phase: 'turn1', ap: 6, money: 30, mental: 50, fatigue: 20, event: id, seenEvents: [id], ...over });
+  ({ ...newGame(1), semester: 1, phase: 'turn1', half: 2, ap: 6, money: 30, mental: 50, fatigue: 20, event: id, seenEvents: [id], ...over });
 /** 학기 중간의 동아리 화면에서 둘째 턴으로 (여름·겨울) */
 const nextTurn = (rng: number, over: Partial<GameState> = {}) =>
   act({ ...newGame(1), semester: 2, phase: 'clubFair', rng, ...over }, { type: 'next' });
@@ -32,7 +33,7 @@ describe('랜덤 이벤트 (D131)', () => {
     }
   });
 
-  test('턴이 시작될 때 절반 가까이 뜨고, 친구의 제안과 겹치지 않으며, 저장해도 남는다', () => {
+  test('턴이 시작될 때 30%쯤 뜨고, 친구의 제안과 겹치지 않으며, 저장해도 남는다', () => {
     let shown = 0;
     for (let rng = 0; rng < 300; rng++) {
       const s = nextTurn(rng);
@@ -42,8 +43,8 @@ describe('랜덤 이벤트 (D131)', () => {
       expect(s.seenEvents).toEqual([s.event]);
       if (shown === 1) expect(load(s)).toEqual(s);
     }
-    expect(shown / 300).toBeGreaterThan(0.35);
-    expect(shown / 300).toBeLessThan(0.55);
+    expect(shown / 300).toBeGreaterThan(0.2);
+    expect(shown / 300).toBeLessThan(0.4);
   });
 
   test('1-1에는 없고, 나온 카드는 다시 나오지 않고, 조건이 안 맞는 카드는 빠진다', () => {
@@ -99,7 +100,7 @@ describe('랜덤 이벤트 (D131)', () => {
 });
 
 test('저장 버전 7은 카드 없이 읽힌다', () => {
-  const data = JSON.parse(atob(encodeSave(newGame(3)).split('.')[2].replace(/-/g, '+').replace(/_/g, '/')));
+  const data = v8Data(newGame(3));
   delete data.ev;
   delete data.se;
   const body = btoa(JSON.stringify(data)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -118,7 +119,7 @@ test('탄 방향: 3학년 2·3·3, 4학년과 전형 3·3·3 (D132)', () => {
 test('외향 보너스는 대외활동 경험에도 붙는다 (D133)', () => {
   const run = (personality: 'intro' | 'extro') => {
     for (let rng = 0; ; rng++) {
-      const s = act({ ...newGame(1), semester: 4, track: 'sw', phase: 'turn1', ap: 6, rng, personality,
+      const s = act({ ...newGame(1), semester: 4, track: 'sw', phase: 'turn1', half: 2, ap: 6, rng, personality,
         activities: [{ id: 'openSource', turns: 1 }], exp: { ...newGame(1).exp, coding: 100 } }, { type: 'next' });
       if (s.exp.infra > 0) return s.exp.infra;
     }

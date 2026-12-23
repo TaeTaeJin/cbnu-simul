@@ -25,7 +25,7 @@ const semesterStart = (semester: number, over: Partial<GameState> = {}): GameSta
 };
 /** 선택 보스(해커톤) 앞 */
 const inBattle = (methods: MethodId[] = [], over: Partial<GameState> = {}): GameState => {
-  const s: GameState = { ...newGame(3), semester: 2, phase: 'turn1', methods, mental: 80, ...over };
+  const s: GameState = { ...newGame(3), semester: 2, phase: 'turn1', half: 2, methods, mental: 80, ...over };
   s.activities = [{ id: 'hackathon', turns: 1 }];
   let now = act(s, { type: 'next' });
   if (!now.battle) now = act(now, { type: 'next' });
@@ -105,7 +105,7 @@ describe('D128 공부법', () => {
   });
 
   test('기사회생은 보스전마다 한 번 10으로 버틴다', () => {
-    const down: Action = { type: 'dodge', hits: 9, shards: 0 };
+    const down: Action = { type: 'dodge', hits: 5, shards: 0 }; // 해커톤은 타이밍이라 다섯 번까지 틀린다
     const weak = (methods: MethodId[]) => {
       const s = dodge(inBattle(methods));
       s.battle!.hp = 3;

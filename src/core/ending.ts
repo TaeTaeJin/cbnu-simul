@@ -11,6 +11,10 @@ export function finishGame(s: GameState, ending: EndingId, events: GameEvent[]) 
 /** 대학원은 재도전이 없다. 취업은 한 단계 낮은 규모의 서류부터 한 번 더 */
 export function failFinal(s: GameState, events: GameEvent[]) {
   const run = s.finalRun!;
+  if (run.spring) { // 상반기 공채는 떨어져도 4-2와 하반기가 남는다(D152)
+    run.step = 'missed';
+    return;
+  }
   if (run.lab) return finishGame(s, 'gradFail', events);
   const sizes = Object.keys(SIZES) as CompanySize[];
   const lower = sizes[sizes.indexOf(run.size!) - 1];

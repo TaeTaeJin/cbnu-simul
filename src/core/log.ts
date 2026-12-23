@@ -1,18 +1,18 @@
 // 선택 기록(D91). 한 건은 종류 글자 하나와, 대상이 있으면 대상 글자 하나다.
-import { CLUBS, SHOP, VACATION, WORK } from '../data/balance';
+import { CLUBS, VACATION, WORK } from '../data/balance';
 import { COURSES } from '../data/courses';
 import type {
-  Action, AssignmentMode, Choice, ClubId, GameState, JobId, LogSlot, Place, ShopItemId, VacationId, WorkId,
+  Action, AssignmentMode, Choice, ClubId, GameState, JobId, LogSlot, Place, RetiredItemId, ShopItemId, VacationId, WorkId,
 } from './types';
 
 const SLOTS: LogSlot[] = ['turn1', 'turn2', 'vacation'];
 // 아래 목록은 번호로 저장한다. 뒤에만 추가한다.
-const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+/'; // 과목이 64개다
-const JOB_IDS: JobId[] = ['fe', 'be', 'devops', 'sys', 'emb', 'ai'];
+const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+/'; // P/NP 과목은 공부할 수 없어 64개를 넘는 과목은 나오지 않는다
+const JOB_IDS: JobId[] = ['fe', 'be', 'devops', 'sys', 'emb', 'ai', 'cloud'];
 const CLUB_IDS = Object.keys(CLUBS) as ClubId[];
 const WORK_IDS = Object.keys(WORK) as WorkId[];
 const MODE_IDS: AssignmentMode[] = ['direct', 'assist', 'delegate'];
-const SHOP_IDS = Object.keys(SHOP) as ShopItemId[];
+const SHOP_IDS: (ShopItemId | RetiredItemId)[] = ['meal', 'book', 'lecture', 'energyBar', 'earplugs', 'summary', 'credit', 'arduino', 'homelab', 'laptop'];
 const VACATION_IDS = Object.keys(VACATION) as VacationId[];
 
 interface Kind {
@@ -43,7 +43,7 @@ const KINDS: Record<string, Kind> = {
   s: { targets: MODE_IDS.length, make: (i) => ({ type: 'assignment', mode: MODE_IDS[i] }) },
   b: {
     targets: SHOP_IDS.length,
-    make: (i) => ({ type: 'buy', item: SHOP_IDS[i] as Exclude<ShopItemId, 'lecture'> }),
+    make: (i) => ({ type: 'buy', item: SHOP_IDS[i] as Exclude<ShopItemId, 'lecture'> | RetiredItemId }),
   },
   L: { targets: JOB_IDS.length, make: (i) => ({ type: 'buy', item: 'lecture', job: JOB_IDS[i] }) },
   T: { targets: JOB_IDS.length, make: (i) => ({ type: 'acceptOffer', job: JOB_IDS[i] }) },

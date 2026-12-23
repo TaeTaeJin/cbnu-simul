@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { COURSES } from '../../src/data/courses';
 
 test('02의 전 과목이 있고 id가 겹치지 않는다', () => {
-  expect(COURSES).toHaveLength(64);
+  expect(COURSES).toHaveLength(68);
   expect(new Set(COURSES.map((c) => c.id)).size).toBe(COURSES.length);
 });
 

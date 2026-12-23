@@ -1,5 +1,5 @@
 // docs/03-balance.md의 수치
-import type { ClubId, ClubSlot, ExpId, AbilityId, ShopItemId, VacationId, WorkId } from '../core/types';
+import type { ClubId, ClubSlot, ExpId, AbilityId, RetiredItemId, ShopItemId, VacationId, WorkId } from '../core/types';
 
 /** abilitySum: 성향 보너스 전 능력치 8개의 합. 배분만 무작위다 (D107) */
 export const START = { mental: 70, money: 30, ai: 10, abilityMin: 3, abilityMax: 7, abilitySum: 40 };
@@ -11,7 +11,20 @@ export const TRAIT_BONUS = {
   sys: ['log', 'foc'],
   emb: ['foc', 'ps'],
   ai: ['lrn', 'log'],
+  cloud: ['lrn', 'ps'],
 } as const;
+
+/**
+ * 행동 턴이 16번에서 32번으로 늘어(D140) 행동 한 번의 성장을 줄이는 배율 (D150).
+ * 턴 수와 함께 늘지 않는 것(과제, 대외활동, 방학, 이벤트 카드)에는 곱하지 않는다.
+ * 준비도도 시험마다 공부할 턴이 두 배라 STUDY배로 줄인다.
+ */
+export const GROWTH = 0.6;
+const STUDY = 0.55;
+const learn = (base: number): number => Math.round(base * STUDY);
+const grow = (base: number): number => Math.round(base * GROWTH * 10) / 10;
+/** 동아리는 턴마다 두 번이라 인맥이 가장 빨리 찬다. 4년이면 상한에 닿을 만큼만 준다 */
+const social = (base: number): number => Math.round(base * 0.3 * 10) / 10;
 
 /** 턴 시작 AP = clamp(base + floor(체력/staPer), base, max) - 피로, 최소 floor. 컨디션 보너스는 그 뒤에 더한다 (D88) */
 export const AP = { base: 7, max: 11, staPer: 4, floor: 5 };
@@ -22,7 +35,13 @@ export const MOOD_STAGES = [
   { id: 'best', at: 90, efficiency: 1.15, ap: 1 },
 ] as const;
 
-export const TURN = { allowance: 20, living: 10, unpaidFatigue: 10, fatigueRecovery: 10 };
+export const TURN = { allowance: 20, living: 10, unpaidFatigue: 10, fatigueRecovery: 15, mentalRecovery: 5 }; // D141
+/** 짬이 차서 생기는 내성: 학년(0~3)별로 늘어나는 피로와 줄어드는 멘탈에 곱한다 (D142) */
+export const TOLERANCE = [1, 0.9, 0.8, 0.7] as const;
+/** 능력치가 at 이상이면 공부의 AP가 off만큼 준다. 집중 공부는 그 과목의 핵심 능력치, 전 과목 공부는 학습 능력 (D143) */
+export const STUDY_DISCOUNT = { at: 14, off: 1 };
+/** 전선은 전필보다 가볍다: 시작 준비도 가산, 다른 과목을 집중 공부할 때 따라 오르는 양의 배율 (D144) */
+export const ELECTIVE_EASE = { start: 10, other: 2 };
 
 export const COST = {
   focusStudy: 2, studyAll: 4, review: 1, devStudy: 2, project: 3, teamProject: 3, clubActivity: 2,
@@ -40,8 +59,8 @@ export const TUTOR_NEEDS = { lrn: 8, gpa: 3.5 }; // 둘 중 하나
 
 export const PLACE = {
   // softRate: 문턱(READINESS.soft)을 넘은 뒤에 공부가 오르는 비율의 최솟값. 1이면 감속이 없다. 높은 점수는 도서관, 관계와 멘탈은 동아리방
-  library: { mental: -8, network: 0, softRate: 1 },
-  clubRoom: { mental: 8, network: 3, slack: 0.3, slackRate: 0.3, rate: 0.65, softRate: 0 },
+  library: { mental: -8, network: 0, softRate: 0.4 },
+  clubRoom: { mental: 8, network: grow(3), slack: 0.3, slackRate: 0.3, rate: 0.65, softRate: 0 },
 } as const;
 /** 족보 확률 = base + 인맥×perNetwork. 중앙 동아리만 가입했으면 절반(D58) */
 export const CHEATSHEET = { base: 0.15, perNetwork: 0.0025, bonus: 15 };
@@ -54,23 +73,25 @@ interface ClubDef {
   ability: [AbilityId, number][]; // [능력치, 확률]
 }
 export const CLUBS: Record<ClubId, ClubDef> = {
-  algo: { slot: 'dept', network: 5, exp: ['coding', 3], ability: [['ps', 0.5]] },
-  webapp: { slot: 'dept', network: 5, exp: ['project', 4], ability: [['cre', 0.4]] },
-  ai: { slot: 'dept', network: 5, exp: ['research', 4], ability: [['lrn', 0.4]] },
-  secsys: { slot: 'dept', network: 5, exp: ['infra', 4], ability: [['foc', 0.4]] },
-  sports: { slot: 'central', network: 7, mental: 5, ability: [['sta', 0.6], ['soc', 0.3]] },
-  reading: { slot: 'central', network: 7, ability: [['com', 0.6], ['log', 0.3], ['soc', 0.3]] },
-  hobby: { slot: 'central', network: 7, mental: 12, ability: [['cre', 0.4], ['soc', 0.3]] },
+  algo: { slot: 'dept', network: social(5), exp: ['coding', grow(3)], ability: [['ps', 0.3]] },
+  webapp: { slot: 'dept', network: social(5), exp: ['project', grow(4)], ability: [['cre', 0.25]] },
+  ai: { slot: 'dept', network: social(5), exp: ['research', grow(4)], ability: [['lrn', 0.25]] },
+  secsys: { slot: 'dept', network: social(5), exp: ['infra', grow(4)], ability: [['foc', 0.25]] },
+  sports: { slot: 'central', network: social(7), mental: 5, ability: [['sta', 0.35], ['soc', 0.2]] },
+  reading: { slot: 'central', network: social(7), ability: [['com', 0.35], ['log', 0.2], ['soc', 0.2]] },
+  hobby: { slot: 'central', network: social(7), mental: 12, ability: [['cre', 0.25], ['soc', 0.2]] },
 };
 export const CLUB_FATIGUE = 5;
 
 /** 인연 점수와 좋은 동료·제안 확률 (D59) */
 export const BOND = { network: 0.6, soc: 2, buddyBase: 0.1, buddyPer: 0.006, offerBase: 0.1, offerPer: 0.006 };
 export const BUDDY = { costRate: 0.5, growthRate: 1.3, assignmentBonus: 5 };
-export const GROUP_STUDY = { readiness: 15, mental: 5, network: 3 };
+export const GROUP_STUDY = { readiness: 15, mental: 5, network: grow(3) };
 
 /** max는 1·2학년만. 3학년부터는 21학점이 허락하는 만큼 듣는다(D108) */
 export const ELECTIVES = { min: 2, max: 4, maxCredits: 21 };
+/** 직전 학기 평점이 gpa 이상이면 상한이 credits로, 1·2학년의 전선 개수도 extra만큼 는다 (D145) */
+export const OVERLOAD = { gpa: 3.5, credits: 24, extra: 1 };
 
 /** 공고 (D25): 학기 시작에 1장, 인맥이 network 이상이거나 동아리원이면 2장 */
 export const POSTINGS = { network: 40 };
@@ -95,8 +116,10 @@ export const GRADUATION = {
   /** 계절학기 재수강 점수 = base + 핵심 능력치×ability + U(±spread), min~retakeCap */
   retake: { base: 55, ability: 2, spread: 5, min: 50 },
 };
+/** 상반기 공채 (D152): prep 학기 시작에 취업 준비를 시작하면 recruit 학기 성적 뒤에 지원한다. 붙으면 4-2를 취업계로 credits학점까지 인정받는다 */
+export const EARLY_JOB = { prep: 5, recruit: 6, credits: 18 };
 /** 번아웃: 학기가 끝날 때 스트레스 과부하이고 피로가 fatigue 이상인 학기가 semesters번 이어지면 (D31) */
-export const BURNOUT = { fatigue: 80, semesters: 2 };
+export const BURNOUT = { fatigue: 85, semesters: 2 };
 
 /**
  * 행동별 증감량(성장 효율·성향 보너스·좋은 동료를 곱하기 전 값). 화면 설명(D72)도 이 값을 읽는다.
@@ -104,29 +127,29 @@ export const BURNOUT = { fatigue: 80, semesters: 2 };
  * 과제의 AP·피로·AI는 ASSIGNMENT, 동아리·그룹 스터디·장소는 CLUBS·GROUP_STUDY·PLACE.
  */
 export const EFFECT = {
-  focusStudy: { main: 25, other: 5, ability: 1, ai: 1, fatigue: 5 }, // main·other는 준비도, ability는 확정
-  studyAll: { readiness: 20, ai: 1, fatigue: 10 },
-  review: { readiness: 10, fatigue: 3 }, // 장소 효과와 능력치 없음(D107)
-  devStudy: { coding: 4, infra: 3, ai: 1, tag: 4, readiness: 5, chance: { lrn: 0.3 }, fatigue: 5 }, // infra는 be·devops·sys·emb만
-  project: { project: 7, coding: 3, infra: 3, tag: 6, readiness: 5, chance: { ps: 0.5, cre: 0.3 }, fatigue: 10 },
+  focusStudy: { main: learn(25), other: learn(5), ability: 0.6, ai: grow(1), fatigue: 5 }, // main·other는 준비도, ability는 능력치 +1 확률
+  studyAll: { readiness: learn(20), ai: grow(1), fatigue: 10 },
+  review: { readiness: learn(10), fatigue: 3 }, // 장소 효과와 능력치 없음(D107)
+  devStudy: { coding: grow(4), infra: grow(3), ai: grow(1), tag: grow(4), readiness: learn(5), chance: { lrn: 0.2 }, fatigue: 5 }, // infra는 INFRA_JOBS만
+  project: { project: grow(7), coding: grow(3), infra: grow(3), tag: grow(6), readiness: learn(5), chance: { ps: 0.3, cre: 0.2 }, fatigue: 10 },
   teamProject: {
-    project: 5, teamwork: 8, coding: 2, network: 4, tag: 4, readiness: 5, chance: { com: 0.4 },
+    project: grow(5), teamwork: grow(8), coding: grow(2), network: grow(4), tag: grow(4), readiness: learn(5), chance: { com: 0.25 },
     fatigue: 10, mental: -6,
   },
   /** share: 직접 수행 대비 성장 비율(능력치 +1 확률이기도 하다). 위임은 min~max 무작위 */
-  assignment: { readiness: 15, coding: 3, share: { direct: 1, assist: 0.5, delegate: { min: 0.1, max: 0.2 } } },
-  exercise: { sta: 1, fatigue: 5, mental: 3 },
+  assignment: { readiness: 15, coding: 3, share: { direct: 1, assist: 0.3, delegate: { min: 0.1, max: 0.2 } } },
+  exercise: { sta: 0.6, fatigue: 5, mental: 3 }, // sta는 체력 +1 확률
   rest: { fatigue: -20, mental: 20 },
-  leisure: { fatigue: -10, mental: 15, network: 3 }, // network는 동아리에 들었을 때만
+  leisure: { fatigue: -10, mental: 15, network: grow(3) }, // network는 동아리에 들었을 때만
 } as const;
 
 /** 멘탈 on 이하면 켜지고 off 이상이면 풀린다. efficiency: 성장 효율, leisure: 여가 회복 배율 (D31) */
 export const MENHERA = { on: 20, off: 50, efficiency: 0.7, leisure: 0.5 };
 /** 피로 at 이상: 성장 효율, 턴 시작 AP 감소. 낮은 단계부터 (D30, D31) */
 export const FATIGUE_STAGES = [
-  { at: 40, efficiency: 0.9, ap: 0 },
-  { at: 60, efficiency: 0.85, ap: 1 },
-  { at: 80, efficiency: 0.75, ap: 2 },
+  { at: 50, efficiency: 0.9, ap: 0 }, // D141
+  { at: 70, efficiency: 0.85, ap: 1 },
+  { at: 85, efficiency: 0.75, ap: 2 },
 ] as const;
 
 /** exam: 그 과목의 이번 턴 시험에서 빼는 준비도(D68) */
@@ -142,7 +165,7 @@ export const ASSIGNMENT = {
  */
 export const READINESS: { start: number[]; soft: { from: number; rate: number }[] } = {
   // 2-1부터의 문턱은 학업형의 보스전 시작 준비도 90 이상을 25% 아래로 두는 값이다(D114)
-  start: [25, 0], soft: [{ from: 80, rate: 0.2 }, { from: 75, rate: 0.4 }, ...Array(6).fill({ from: 70, rate: 0.35 })],
+  start: [25, 0], soft: [{ from: 80, rate: 0.2 }, { from: 75, rate: 0.4 }, ...Array(6).fill({ from: 60, rate: 0.3 })],
 };
 
 export interface VacationEffect {
@@ -254,7 +277,9 @@ export const BATTLE = {
    * 거리는 px, 연필 기준
    */
   shard: { bonus: 0.08, check: 2, max: 5, minDistance: 46, maxDistance: 96, pickRadius: 16, respawnMs: 300 },
-  dodgeMs: 7000,
+  bulletDensity: 0.75, // 발사 간격을 이만큼 늘려 탄을 25% 줄인다 (D149)
+  dodgeMs: 20000, // 조각을 다 모으면 바로 끝난다 (D149)
+  hitScale: { dodge: 0.7, timing: 1, order: 1 }, // 시험 방식별 피격 피해 배율 (D149)
   invincibleMs: 800,
   hitRadius: 7,
   playerSpeed: 150,
@@ -275,17 +300,38 @@ export const STYLES = {
  * favored는 잘 먹힐 때의 방식별 피해 배율(STYLES의 damage를 대신한다). 그 보스에서는 늘 가장 센 피해가 된다.
  * resisted는 안 먹힐 때 곱하는 값. scale은 상성을 따라도 D85의 평균 난이도가 유지되게 모든 피해에 곱한다.
  */
-export const MATCHUP = { favored: { solve: 1.22, rush: 1.32, check: 1.22 }, resisted: 0.75, scale: 0.89 };
+export const MATCHUP = { favored: { solve: 1.22, rush: 1.32, check: 1.22 }, resisted: 0.75, scale: 0.83 };
 /** 간파 (D135): from 학기부터 직전 턴과 같은 풀이 방식이면 피해 damage배 */
 export const SEEN = { from: 4, damage: 0.8 };
 /** 기세 (D112): 보스 점수와 그 과목 준비도의 차이의 rate를 같은 시험의 다른 과목에 더한다 */
 export const MOMENTUM = { rate: 0.3, max: 5 };
-/** 경험 지표의 상한 (D114). 직무 태그는 100 */
+/** 경험 지표의 상한 (D114). 직무 태그는 TAG_MAX */
 export const EXP_MAX = 200;
+export const TAG_MAX = 100;
 /** 경험이 from을 넘은 뒤로는 오르는 양이 rate배 (D114) */
 export const EXP_SOFT = { from: 160, rate: 0.2 };
 /** 능력치 상한 (D114) */
 export const ABILITY = { max: 25 };
+
+/**
+ * 타이밍 시험 (D148): 칸 너비 = (zone + 준비도×zonePer) × 전략·공부법, 막대는 방향 단계가 오를수록, 맞힐 때마다 faster배 빨라진다.
+ * passes번 오가도록 누르지 않으면 틀린 것으로 친다. near는 스치기가 봐주는 거리 */
+export const TIMING = { zone: 0.09, zonePer: 0.001, maxZone: 0.4, sweepMs: [1500, 1300, 1150], faster: 1.08, passes: 4, pauseMs: 450, near: 0.03 };
+/** 순서 시험 (D148): 제한 시간 = base + 준비도×per. 줄 수는 문제마다 5 */
+export const ORDER = { lines: 5, baseMs: 22000, perMs: 120, maxMs: 45000, maxHits: 10, lockMs: 900 };
+
+/** 장비의 효과 (D147). 산 뒤로 졸업까지 남는다 */
+export const GEAR = {
+  homelab: { infra: 1.3, tag: 1.2, jobs: ['be', 'devops', 'cloud'] },
+  laptop: { aiNow: 10, ai: 1.5, assignment: 5 },
+  arduino: { tagNow: 8, growth: 1.3, job: 'emb' },
+} as const;
+/** M6에서 없앤 소지품. 옛 저장에 남아 있으면 산 값을 돌려준다 */
+export const RETIRED_ITEMS: Record<RetiredItemId, { name: string; price: number }> = {
+  energyBar: { name: '에너지바', price: 8 },
+  earplugs: { name: '귀마개', price: 10 },
+  summary: { name: '요약 노트', price: 15 },
+};
 
 /** 상점 (D84). 행동 턴에 AP 없이 산다. */
 export const SHOP: Record<ShopItemId, {
@@ -295,17 +341,15 @@ export const SHOP: Record<ShopItemId, {
   devBonus?: number; // 다음 개발 공부 성장 배율 가산
   tag?: number;
   coding?: number;
-  hp?: number;
-  turns?: number; // 적 턴 수
-  damage?: number; // 받는 피해 배율
-  readiness?: number; // 이번 시험
+  infra?: number;
 }> = {
   meal: { name: '좋은 식사', price: 8, fatigue: -10 },
   book: { name: '개발 서적', price: 20, devBonus: 0.5 },
   lecture: { name: '유료 강의', price: 30, tag: 8, coding: 4 },
-  energyBar: { name: '에너지바', price: 8, hp: 20 },
-  earplugs: { name: '귀마개', price: 10, turns: 2, damage: 0.7 },
-  summary: { name: '요약 노트', price: 15, readiness: 5 },
+  credit: { name: '클라우드 크레딧', price: 25, tag: 6, infra: 4 },
+  arduino: { name: '아두이노 키트', price: 30 },
+  homelab: { name: '홈랩 서버', price: 60 },
+  laptop: { name: '새 노트북+오픈클로', price: 80 },
 };
 
 /** 졸업이수기준 학점(D98). 화면 표시용이며 졸업 조건으로 쓰지 않는다. */

@@ -27,7 +27,7 @@ function fight(seed: number, over: Partial<GameState> = {}): GameState {
       bossHp: 100, hp: 100, startHp: 100, readiness: roll(40, 100), cheatsheet: false,
       rng: roll(0, 1_000_000), seed: 0, directions: 1, shards: roll(0, 5), boost: roll(0, 1) ? 1.5 : 1,
       planUsed: true, plans: 1, revived: false, style: 'solve', last: null, errorBoost: roll(0, 2) / 10,
-      special: null, earplugs: 0, used: [], practice: false,
+      special: null, practice: false,
     },
     ...over,
   };

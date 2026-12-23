@@ -1,6 +1,6 @@
-// 보스전 (D63~D66, D82~D86). 진행 중에는 battle만 바꾸고, 멘탈·소지품·족보·state.rng는 끝날 때 한 번에 반영한다.
+// 보스전 (D63~D66, D82~D86). 진행 중에는 battle만 바꾸고, 멘탈·족보·state.rng는 끝날 때 한 번에 반영한다.
 // 그래서 진입 시점의 저장으로 같은 보스전을 다시 만들 수 있다.
-import { BATTLE, BUDDY, CHEATSHEET, EVENT_REWARD, MATCHUP, MOMENTUM, SEEN, SHOP, STYLES } from '../../data/balance';
+import { BATTLE, BUDDY, CHEATSHEET, EVENT_REWARD, MATCHUP, MOMENTUM, ORDER, SEEN, STYLES, TIMING } from '../../data/balance';
 import { ACTIVITIES } from '../../data/activities';
 import { METHODS } from '../../data/methods';
 import { assignmentPenalty, crunch } from '../method';
@@ -10,13 +10,14 @@ import { failFinal, finishGame } from '../ending';
 import { BOSSES, PLAN, PRACTICE, SPECIALS } from '../../data/bosses';
 import { COURSES, type Course } from '../../data/courses';
 import { next } from '../rng';
-import { changeMental, gainExp } from '../stats';
+import { changeMental, gainExp, gainTag } from '../stats';
 import type {
-  Action, Battle, BattleCommand, SolveStyle, BattleEndReason, EventBossId, MethodId, CourseProgress, BattleItemId, DodgeSpec, ExamId, GameEvent, GameState,
+  Action, Battle, BattleCommand, SolveStyle, BattleEndReason, EventBossId, MethodId, CourseProgress, DodgeSpec, ExamId, ExamMode, GameEvent, GameState,
 } from '../types';
 
 const clamp = (x: number, min: number, max: number) => Math.min(max, Math.max(min, x));
 const round = (x: number) => Math.round(x * 100) / 100;
+const round4 = (x: number) => Math.round(x * 1e4) / 1e4;
 
 /** 그 수강 과목의 시험에 보스가 있으면 BOSSES의 index, 없으면 -1. 재수강과 타 전공 전필은 자동 판정이다. */
 export function bossOf(s: GameState, p: CourseProgress, exam: ExamId): number {
@@ -57,8 +58,6 @@ function open(s: GameState, boss: number, course: number, exam: ExamId, readines
     style: 'solve', last: null,
     errorBoost: 0,
     special: null,
-    earplugs: 0,
-    used: [],
     practice: false,
   };
 }
@@ -99,7 +98,7 @@ function practiceBattle(s: GameState): Battle | null {
     boss: PRACTICE.boss, course: p.course, exam: 'final', turn: 1, step: 'command',
     bossHp: BATTLE.bossHp, hp: 100, startHp: 100, readiness: round(p.readiness!), cheatsheet: false,
     rng: next((s.rng ^ 0x5eed) >>> 0)[1], seed: 0, directions: 1, shards: 0, boost: 1, planUsed: false,
-    plans: 0, revived: false, style: 'solve', last: null, errorBoost: 0, special: null, earplugs: 0, used: [], practice: true,
+    plans: 0, revived: false, style: 'solve', last: null, errorBoost: 0, special: null, practice: true,
   };
 }
 
@@ -112,20 +111,24 @@ export function battleActions(s: GameState): Action[] {
   if (b.practice) {
     return [{ type: 'battle', command: 'solve' }, ...(plan ? [{ type: 'battle', command: 'plan' } as const] : []), ...skip];
   }
-  const items = s.items.filter((item): item is BattleItemId => item !== 'book' && !b.used.includes(item));
   return [
     ...(['solve', 'rush', 'check'] as const).map((command): Action => ({ type: 'battle', command })),
     ...(plan ? [{ type: 'battle', command: 'plan' } as const] : []),
     { type: 'battle', command: 'giveUp' },
-    ...items.map((item): Action => ({ type: 'battleItem', item })),
   ];
 }
 
-const maxHits = () => Math.floor(BATTLE.dodgeMs / BATTLE.invincibleMs) + 1;
+/** 이번 보스전의 시험 방식(D148). 모의시험은 늘 탄막이다 */
+export const examMode = (b: Battle): ExamMode => (b.practice ? 'dodge' : BOSSES[b.boss].mode);
+
+/** 한 번의 회피에서 틀릴 수 있는 최댓값. 타이밍은 누를 기회마다 맞히거나 틀린다 */
+const maxHits = (s: GameState): number => ({
+  dodge: Math.floor(BATTLE.dodgeMs / BATTLE.invincibleMs) + 1, timing: maxShards(s), order: ORDER.maxHits,
+})[examMode(s.battle!)];
 
 /** dodge의 값이 가능한 범위인가 (D83) */
 export const validDodge = (s: GameState, hits: number, shards: number) =>
-  Number.isInteger(hits) && hits >= 0 && hits <= maxHits()
+  Number.isInteger(hits) && hits >= 0 && hits <= maxHits(s)
   // 스치기(D128)가 있으면 먹은 조각과 스친 조각을 더해 보낼 수 있다. 상한 위는 버린다
   && Number.isInteger(shards) && shards >= 0 && shards <= maxShards(s) * (has(s, 'graze') ? 2 : 1);
 
@@ -136,7 +139,7 @@ const bossStats = (s: GameState, b: Battle) => (BOSSES[b.boss].round ? roundStat
 
 const hitDamage = (s: GameState, b: Battle) => // 모의시험의 피격은 표시만 한다
   b.practice ? 0
-    : round(bossStats(s, b).damage * STYLES[b.style].hitDamage * (b.earplugs > 0 ? SHOP.earplugs.damage! : 1));
+    : round(bossStats(s, b).damage * STYLES[b.style].hitDamage * BATTLE.hitScale[examMode(b)]);
 
 export function dodgeSpec(s: GameState): DodgeSpec | null {
   const b = s.battle;
@@ -146,7 +149,16 @@ export function dodgeSpec(s: GameState): DodgeSpec | null {
   const desk = has(s, 'bigDesk') ? METHODS.bigDesk.value : 1;
   const box = (effect?.box ?? 1) * desk;
   const style = STYLES[b.style];
+  const duration = effect?.duration ?? 1;
+  // 탄막의 효과를 타이밍·순서에 맞게 옮긴다(D148). 탄이 많을수록 칸이 좁고 시간이 짧다
+  const density = (effect?.bulletRate ?? 1) * style.bulletRate;
+  const pace = (effect?.bulletSpeed ?? 1) * style.bulletSpeed * duration;
   return {
+    mode: examMode(b),
+    zone: round4(Math.min(TIMING.maxZone, ((TIMING.zone + b.readiness * TIMING.zonePer) * box) / Math.sqrt(density))),
+    sweepMs: Math.round(TIMING.sweepMs[b.directions - 1] / pace),
+    limitMs: Math.round(Math.min(ORDER.maxMs, ((ORDER.baseMs + b.readiness * ORDER.perMs) * box) / style.bulletRate)),
+    hint: effect?.preview ? 2 : (effect?.bulletRate ?? 1) < 1 ? 1 : 0,
     pattern: boss.pattern,
     seed: b.seed,
     boxWidth: round(Math.min(BATTLE.box.maxWidth * desk, (BATTLE.box.width + b.readiness * BATTLE.box.widthPer) * box)),
@@ -158,9 +170,9 @@ export function dodgeSpec(s: GameState): DodgeSpec | null {
     preview: effect?.preview === true,
     ...(effect?.calm ? { calm: true } : {}),
     ...(effect?.shield ? { shield: effect.shield } : {}),
-    durationMs: Math.round(BATTLE.dodgeMs * (effect?.duration ?? 1)),
+    durationMs: Math.round(BATTLE.dodgeMs * duration),
     hitDamage: hitDamage(s, b),
-    maxHits: maxHits(),
+    maxHits: maxHits(s),
     maxShards: maxShards(s),
     ...(has(s, 'graze') ? { graze: true as const } : {}),
     ...(has(s, 'eraser') ? { eraser: true as const } : {}),
@@ -237,7 +249,6 @@ export function battleDodge(s: GameState, hits: number, got: number, events: Gam
   if (amount > 0) events.push({ type: 'damaged', amount });
   b.shards = Math.min(maxShards(s), b.shards + shards);
   if (has(s, 'errorNote')) b.errorBoost = round(b.errorBoost + taken * METHODS.errorNote.value);
-  b.earplugs = Math.max(0, b.earplugs - 1);
   if (b.hp <= 0 && has(s, 'secondWind') && !b.revived && !b.practice) {
     b.revived = true;
     b.hp = METHODS.secondWind.value;
@@ -261,15 +272,6 @@ function endTurn(s: GameState, events: GameEvent[], shards = 0) {
   b.step = 'command';
 }
 
-export function useItem(s: GameState, item: BattleItemId) {
-  const b = s.battle!;
-  const def = SHOP[item];
-  b.used.push(item);
-  if (def.hp) b.hp = Math.min(100, b.hp + def.hp);
-  if (def.turns) b.earplugs = def.turns;
-  if (def.readiness) b.readiness = Math.min(100, b.readiness + def.readiness);
-}
-
 export function endPractice(s: GameState, skipped: boolean, events: GameEvent[]) {
   const score = skipped ? 0 : round(BATTLE.bossHp - s.battle!.bossHp);
   s.battle = null;
@@ -277,13 +279,12 @@ export function endPractice(s: GameState, skipped: boolean, events: GameEvent[])
   events.push({ type: 'practiceEnd', score, skipped });
 }
 
-/** 점수를 기록하고 멘탈·소지품·족보를 반영한다. */
+/** 점수를 기록하고 멘탈·족보를 반영한다. */
 function finish(s: GameState, reason: BattleEndReason, events: GameEvent[]) {
   const b = s.battle!;
   if (b.practice) return endPractice(s, false, events);
   const score = reason === 'blank' ? 0 : round(BATTLE.bossHp - b.bossHp);
   changeMental(s, -Math.max(0, b.startHp - b.hp) * BATTLE.mentalLoss);
-  s.items = s.items.filter((item) => !(b.used as string[]).includes(item));
   s.rng = next(s.rng)[1];
   s.battle = null;
   events.push({ type: 'battleEnd', course: b.course, exam: b.exam, score, reason });
@@ -314,7 +315,7 @@ function finishEvent(s: GameState, id: EventBossId, score: number, events: GameE
   const exp = growth * (s.personality === 'extro' ? 1.1 : 1); // D133
   if (success) {
     gainExp(s, 'project', r.project * exp);
-    s.jobTags[s.jobTrait] = Math.min(100, s.jobTags[s.jobTrait] + r.tag * growth);
+    gainTag(s, s.jobTrait, r.tag * growth);
     s.money += r.money;
   } else {
     gainExp(s, 'project', r.failExp * exp);
@@ -341,6 +342,10 @@ function finishRound(s: GameState, score: number, reason: BattleEndReason, event
   run.round += 1;
   if (run.round < finalRounds(s).length) {
     run.step = 'ready';
+    return;
+  }
+  if (run.spring) {
+    run.step = 'hired';
     return;
   }
   if (run.lab) return finishGame(s, gradTotal(s) >= GRAD.pass ? 'grad' : 'gradFail', events);

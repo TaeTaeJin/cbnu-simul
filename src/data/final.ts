@@ -8,19 +8,19 @@ export const SIZES: Record<CompanySize, {
   speed: number; // 탄 속도 px/s
   damage: number; // 피격 피해 (D87 비율)
 }> = {
-  startup: { name: '스타트업', papersCut: 30, pass: { coding: 58, technical: 53, personality: 46 }, speed: 90, damage: 5 },
-  mid: { name: '중견기업', papersCut: 50, pass: { coding: 72, technical: 68, personality: 55 }, speed: 105, damage: 6 },
-  big: { name: '대기업', papersCut: 67, pass: { coding: 76, technical: 80, personality: 60 }, speed: 120, damage: 7 },
+  startup: { name: '스타트업', papersCut: 30, pass: { coding: 56, technical: 52, personality: 46 }, speed: 90, damage: 5 },
+  mid: { name: '중견기업', papersCut: 50, pass: { coding: 70, technical: 68, personality: 55 }, speed: 105, damage: 6 },
+  big: { name: '대기업', papersCut: 67, pass: { coding: 80, technical: 82, personality: 60 }, speed: 120, damage: 7 },
 };
 
 /** 서류 = 가중치의 합, 최대 100. 경험은 expScale배(최대 100), AI 활용은 가산 */
-export const DOCUMENT = { tag: 0.35, project: 0.25, coding: 0.15, gpa: 0.15, teamwork: 0.1, ai: 0.05, expScale: 0.625 };
+export const DOCUMENT = { tag: 0.35, project: 0.25, coding: 0.15, gpa: 0.15, teamwork: 0.1, ai: 0.05, expScale: 0.55 };
 
-/** 취업 전형의 준비도 = 경험(여러 개면 평균) × scale, 최대 100. ai면 AI 위임 벌점(D54)을 뺀다 */
-export const JOB_ROUNDS: { round: 'coding' | 'technical' | 'personality'; exps: ExpId[]; scale: number; ai: boolean }[] = [
-  { round: 'coding', exps: ['coding'], scale: 0.55, ai: true },
-  { round: 'technical', exps: ['project', 'infra'], scale: 0.8, ai: true },
-  { round: 'personality', exps: ['teamwork'], scale: 1.2, ai: false },
+/** 취업 전형의 준비도 = base + 경험(여러 개면 평균) × scale, 최대 100. base는 방침에 따른 차이를 좁힌다(D150). ai면 AI 위임 벌점(D54)을 뺀다 */
+export const JOB_ROUNDS: { round: 'coding' | 'technical' | 'personality'; exps: ExpId[]; base: number; scale: number; ai: boolean }[] = [
+  { round: 'coding', exps: ['coding'], base: 20, scale: 0.3, ai: true },
+  { round: 'technical', exps: ['project', 'infra'], base: 20, scale: 0.28, ai: true },
+  { round: 'personality', exps: ['teamwork'], base: 10, scale: 0.8, ai: false },
 ];
 
 /** AI 전적 위임 한 번마다 코딩테스트·기술면접의 준비도 -per, 최대 max (D54, D120) */
@@ -30,7 +30,7 @@ export const LABS: Record<LabId, { name: string; tags: JobId[] }> = {
   ai: { name: '인공지능 연구실', tags: ['ai'] },
   sys: { name: '시스템 연구실', tags: ['sys', 'emb'] },
   se: { name: '소프트웨어공학 연구실', tags: ['be', 'fe'] },
-  sec: { name: '네트워크·보안 연구실', tags: ['devops'] },
+  sec: { name: '네트워크·보안 연구실', tags: ['devops', 'cloud'] },
 };
 
 /**
@@ -38,8 +38,8 @@ export const LABS: Record<LabId, { name: string; tags: JobId[] }> = {
  * 합산 = 서류 + 구술×part + 면접×part + 컨택. 면접에서 HP가 0이면 과락.
  */
 export const GRAD = {
-  doc: 0.4, docMax: 40, researchMax: 5, part: 0.3, contact: 3, pass: 92,
-  interviewOffset: 30, // 면접의 준비도 = 백분율 - 이 값
+  doc: 0.4, docMax: 40, researchMax: 5, part: 0.3, contact: 3, pass: 95,
+  interviewOffset: 40, // 면접의 준비도 = 백분율 - 이 값
   speed: 110, damage: 6,
 };
 
@@ -48,8 +48,8 @@ export const ROUND_RECOVER = 20;
 
 /** 특별 제안의 조건 (03 §9, D49) */
 export const SPECIAL_OFFERS = {
-  founder: { project: 170 }, // D125: 개발 방침의 20~40%
-  professor: { gpa: 3.7, research: 50 }, // D23의 4.3은 실제 플레이로 닿지 않아 낮췄다(3~4학년의 감속, D114)
+  founder: { project: 187 }, // 개발 방침의 20~40% (D125, D150)
+  professor: { gpa: 4.3, research: 140 }, // 연구 방침의 20~40%. 턴이 두 배가 돼 D23의 4.3으로 돌아왔다(D150)
   clubLegend: { network: 196, clubSemesters: 6 }, // D125: 인맥 방침의 20~40%
 };
 

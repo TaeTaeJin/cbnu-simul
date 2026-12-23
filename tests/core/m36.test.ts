@@ -1,17 +1,18 @@
 import { describe, expect, test } from 'vitest';
-import { EFFECT, READINESS, START } from '../../src/data/balance';
+import { EFFECT, PLACE, READINESS, START } from '../../src/data/balance';
 import { PRACTICE } from '../../src/data/bosses';
 import { COURSES } from '../../src/data/courses';
 import { availableActions, choiceLog, decodeSave, dodgeSpec, encodeSave, newGame, reduce } from '../../src/core';
 import { ABILITIES } from '../../src/core/game';
 import { checksum } from '../../src/core/save';
 import type { Action, GameEvent, GameState } from '../../src/core';
+import { settled, v8Data } from './helpers';
 
 const act = (s: GameState, ...actions: Action[]) =>
   actions.reduce((state, a) => {
     const result = reduce(state, a).state;
     expect(result, JSON.stringify(a)).not.toBe(state);
-    return result.event ? { ...result, event: null } : result; // 랜덤 카드는 치우고 간다
+    return settled(result);
   }, s);
 const load = (raw: string) => {
   const result = decodeSave(raw);
@@ -23,7 +24,7 @@ const solve: Action = { type: 'battle', command: 'solve' };
 const hit: Action = { type: 'dodge', hits: 9, shards: 5 };
 const turn1 = (): GameState => ({ ...act(newGame(1), next), offer: null });
 /** 1-1 기말 직전의 모의시험 */
-const mock = (): GameState => act({ ...turn1(), items: ['energyBar', 'book'], cheatsheets: [0], mental: 40 }, next, next, next, next);
+const mock = (): GameState => act({ ...turn1(), items: ['book', 'homelab'], cheatsheets: [0], mental: 40 }, next, next, next, next);
 
 test('1-1: turn1 → 중간 결과 → 박람회 → turn2 → 모의시험 → 기말 결과 → 성적 (D100)', () => {
   const mid = act(turn1(), next);
@@ -47,11 +48,10 @@ describe('모의시험 (D101)', () => {
     expect(availableActions(state)).toEqual([next]);
   });
 
-  test('건너뛰기는 명령·회피 어느 단계에서도 된다. 소지품과 백지 제출은 없다', () => {
+  test('건너뛰기는 명령·회피 어느 단계에서도 된다. 백지 제출은 없다', () => {
     const s = mock();
     expect(availableActions(s).map((a) => a.type)).toEqual(['battle', 'battle', 'skipPractice']);
     expect(reduce(s, { type: 'battle', command: 'giveUp' }).state).toBe(s);
-    expect(reduce(s, { type: 'battleItem', item: 'energyBar' }).state).toBe(s);
     expect(act(act(s, solve), { type: 'skipPractice' }).battle).toBeNull();
   });
 
@@ -74,7 +74,7 @@ describe('모의시험 (D101)', () => {
 
   test('저장 버전 4의 1-1 판도 이어진다 (D100)', () => {
     const s = act(turn1(), next, next);
-    const data = JSON.parse(atob(encodeSave(s).split('.')[2].replace(/-/g, '+').replace(/_/g, '/')));
+    const data = v8Data(s);
     delete data.md;
   data.cu = data.cu.map((row: unknown[]) => row.slice(0, 7)); // 8번째(재수강)는 버전 6부터
     const body = btoa(JSON.stringify(data)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -119,13 +119,14 @@ test('문턱을 넘은 준비도는 덜 오른다. 2학년부터의 문턱은 D1
     return act(s, { type: 'review', course: target.course }).courses.find((p) => p.course === target.course)!.readiness;
   };
   const { from, rate } = READINESS.soft[0];
-  expect(study(0, from - 4)).toBeCloseTo(from + 6 * rate);
-  expect(study(0, from + 2)).toBeCloseTo(from + 2 + 10 * rate);
+  const { readiness } = EFFECT.review;
+  expect(study(0, from - 4)).toBeCloseTo(from + (readiness - 4) * rate);
+  expect(study(0, from + 2)).toBeCloseTo(from + 2 + readiness * rate);
   const later = READINESS.soft[2];
-  expect(study(2, 90)).toBeCloseTo(90 + 10 * later.rate);
+  expect(study(2, 90)).toBeCloseTo(90 + readiness * later.rate);
 });
 
-test('도서관의 문턱 면제는 2-1부터다. 1학년은 장소와 상관없이 덜 오른다', () => {
+test('도서관 공부는 2-1부터 문턱 위에서도 더 오른다. 1학년은 장소와 상관없다', () => {
   const study = (semester: number) => {
     const s = turn1();
     s.semester = semester;
@@ -134,7 +135,8 @@ test('도서관의 문턱 면제는 2-1부터다. 1학년은 장소와 상관없
     const after = act(s, { type: 'focusStudy', course: target.course, place: 'library' });
     return after.courses.find((p) => p.course === target.course)!.readiness!;
   };
-  expect(study(0)).toBeLessThan(100);
-  expect(study(1)).toBeLessThan(100);
-  expect(study(2)).toBe(100);
+  const over = (rate: number) => 80 + EFFECT.focusStudy.main * rate;
+  expect(study(0)).toBeCloseTo(over(READINESS.soft[0].rate));
+  expect(study(1)).toBeCloseTo(over(READINESS.soft[1].rate));
+  expect(study(2)).toBeCloseTo(over(PLACE.library.softRate));
 });

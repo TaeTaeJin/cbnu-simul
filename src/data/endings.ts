@@ -1,4 +1,4 @@
-// 엔딩 11종 (D23, D49, D118, D121). 저장과 도감이 순서를 쓰므로 뒤에만 추가한다.
+// 엔딩 12종 (D23, D49, D118, D121, D152). 저장과 도감이 순서를 쓰므로 뒤에만 추가한다.
 import type { EndingId, JobId, LabId } from '../core/types';
 
 export const ENDINGS: { id: EndingId; name: string; hint: string; text: string }[] = [
@@ -13,6 +13,7 @@ export const ENDINGS: { id: EndingId; name: string; hint: string; text: string }
   { id: 'gradFail', name: '재지원 준비', hint: '연구실의 문턱은 높다', text: '합격자 명단에 이름이 없었다. 다음 학기에 다시 지원한다.' },
   { id: 'burnout', name: '번아웃 휴학', hint: '쉬지 않고 달리면', text: '더는 책상 앞에 앉을 수 없었다. 잠시 학교를 떠난다.' },
   { id: 'deferred', name: '졸업 유예', hint: '학점은 미리 세어 두자', text: '졸업 학점이 모자랐다. 한 학기를 더 다닌다.' },
+  { id: 'jobEarly', name: '조기 취업', hint: '3-2부터 준비해 상반기 공채에 도전하자', text: '4-2 개강 날, 강의실 대신 사무실로 출근했다. 사원증이 학생증보다 먼저 나왔다.' },
 ];
 
 /** 취업 엔딩에 덧붙이는 직군별 한 줄 */
@@ -23,6 +24,7 @@ export const JOB_LINES: Record<JobId, string> = {
   sys: '로그 한 줄에서 원인을 찾아낸다.',
   emb: '납땜 자국이 남은 보드가 드디어 깜빡였다.',
   ai: '학습 곡선이 내려갈 때까지 커피를 마신다.',
+  cloud: '리전 하나가 멈춘 밤에도 서비스는 살아 있었다.',
 };
 
 /** 대학원 엔딩에 덧붙이는 분야별 한 줄 */

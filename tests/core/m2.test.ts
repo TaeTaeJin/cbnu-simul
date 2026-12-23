@@ -1,17 +1,17 @@
 import { describe, expect, test } from 'vitest';
-import { CLUBS } from '../../src/data/balance';
+import { CLUBS, EFFECT, GROUP_STUDY, PLACE } from '../../src/data/balance';
 import { COURSES } from '../../src/data/courses';
 import {
   assignmentCourse, availableActions, bond, buddyChance, isTeamAssignment, newGame, reduce,
 } from '../../src/core';
 import type { Action, ClubId, GameEvent, GameState } from '../../src/core';
-import { fight } from './helpers';
+import { fight, settled } from './helpers';
 
 const act = (s: GameState, ...actions: Action[]) =>
   actions.reduce((state, a) => {
     const result = reduce(state, a).state;
     expect(result, JSON.stringify(a)).not.toBe(state); // 거부된 행동이 섞이면 실패
-    return result.event ? { ...result, event: null } : result; // 랜덤 카드는 치우고 간다
+    return settled(result);
   }, s);
 
 const index = (id: string) => COURSES.findIndex((c) => c.id === id);
@@ -55,8 +55,8 @@ const semesterStart = (semester: number): GameState => ({ ...newGame(5), semeste
 describe('자원 (M2-1)', () => {
   test('생활비를 먼저 내고 용돈을 받는다. 미납이면 피로 +10 (D56)', () => {
     const end = (money: number) => act(turn1({ money, fatigue: 30, assignmentDone: 'direct' }), { type: 'next' });
-    expect(end(10)).toMatchObject({ money: 20, fatigue: 20 });
-    expect(end(9)).toMatchObject({ money: 20, fatigue: 30 });
+    expect(end(10)).toMatchObject({ money: 20, fatigue: 15 });
+    expect(end(9)).toMatchObject({ money: 20, fatigue: 25 });
   });
 
   test('AP: 체력 3, 피로 80이면 5 (D88)', () => {
@@ -68,25 +68,26 @@ describe('자원 (M2-1)', () => {
   test('개발 공부: 코딩·태그, 인프라는 해당 직군만', () => {
     const s = turn1({ personality: 'extro' });
     const be = act(s, { type: 'devStudy', job: 'be' });
-    expect(be).toMatchObject({ ap: 4, fatigue: 5, exp: { coding: 4, infra: 3, ai: 11 } });
-    expect(be.jobTags.be).toBe(4);
+    expect(be).toMatchObject({ ap: 4, fatigue: 5, exp: { coding: EFFECT.devStudy.coding, infra: EFFECT.devStudy.infra, ai: 10 + EFFECT.devStudy.ai } });
+    expect(be.jobTags.be).toBe(EFFECT.devStudy.tag);
     expect(act(s, { type: 'devStudy', job: 'fe' }).exp.infra).toBe(0);
   });
 
   test('운동·알바·여가', () => {
     const s = turn1({ money: 30, fatigue: 20, mental: 50 });
-    expect(act(s, { type: 'exercise' })).toMatchObject({ fatigue: 25, mental: 53, abilities: { sta: 6 } });
+    expect(act(s, { type: 'exercise' })).toMatchObject({ fatigue: 25, mental: 53 });
+    expect(ratio(s, { type: 'exercise' }, (_, after) => after.abilities.sta === 6)).toBeCloseTo(EFFECT.exercise.sta, 1);
     expect(act(s, { type: 'work', work: 'cafe' })).toMatchObject({ money: 60, fatigue: 30 });
     expect(act(s, { type: 'leisure' })).toMatchObject({ money: 20, fatigue: 10, mental: 65, exp: { network: 0 } });
     const club = act({ ...s, clubs: { dept: null, central: 'hobby' } }, { type: 'leisure' });
-    expect(club.exp.network).toBe(3);
+    expect(club.exp.network).toBe(EFFECT.leisure.network);
   });
 
   test('멘헤라면 여가의 회복이 절반이고 인맥에는 효율이 붙는다 (D31)', () => {
     const s = turn1({ clubs: { dept: null, central: 'hobby' }, menhera: true, mental: 10, fatigue: 20 });
     const after = act(s, { type: 'leisure' });
     expect(after).toMatchObject({ fatigue: 15, mental: 17.5 });
-    expect(after.exp.network).toBeCloseTo(3 * 0.7);
+    expect(after.exp.network).toBeCloseTo(EFFECT.leisure.network * 0.7);
   });
 
   test('과외는 학습 8 또는 평점 3.5 이상', () => {
@@ -123,9 +124,9 @@ describe('동아리 (D58)', () => {
 
   test('동아리 활동: 2AP, 피로 +5, 동아리마다 턴당 1회', () => {
     const s = act(turn1({ clubs: { dept: 'algo', central: 'hobby' }, mental: 50 }), { type: 'clubActivity', slot: 'dept' });
-    expect(s).toMatchObject({ ap: 4, fatigue: 5, exp: { network: 5, coding: 3 } });
+    expect(s).toMatchObject({ ap: 4, fatigue: 5, exp: { network: CLUBS.algo.network, coding: CLUBS.algo.exp![1] } });
     expect(reduce(s, { type: 'clubActivity', slot: 'dept' }).state).toBe(s);
-    expect(act(s, { type: 'clubActivity', slot: 'central' })).toMatchObject({ mental: 62, exp: { network: 12 } });
+    expect(act(s, { type: 'clubActivity', slot: 'central' })).toMatchObject({ mental: 62, exp: { network: CLUBS.algo.network + CLUBS.hobby.network } });
   });
 
   test.each(Object.keys(CLUBS) as ClubId[])('%s: 인맥과 확률 능력치', (id) => {
@@ -148,7 +149,7 @@ describe('동아리 (D58)', () => {
 
   test('외향은 동아리·팀 프로젝트에서 경험 +10%, 피로 -3 (D35)', () => {
     const s = act(turn1({ personality: 'extro', clubs: { dept: 'algo', central: null } }), { type: 'clubActivity', slot: 'dept' });
-    expect(s.exp).toMatchObject({ network: 5.5, coding: 3.3 });
+    expect(s.exp).toMatchObject({ network: Math.round(CLUBS.algo.network * 1.1 * 100) / 100, coding: 1.98 });
     expect(s.fatigue).toBe(2);
   });
 });
@@ -163,17 +164,18 @@ describe('공부 장소와 족보 (D27)', () => {
     expect(reduce(s, room).state).toBe(s);
   });
 
-  test('동아리방: 멘탈 +8, 인맥 +3, 30%는 놀아서 30%, 아니면 80%', () => {
+  test('동아리방: 멘탈 +8, 인맥, 30%는 놀아서 준비도가 덜 오른다', () => {
     const before = course(member, 'discrete_math').readiness!;
     const gain = (after: GameState) => course(after, 'discrete_math').readiness! - before;
     const s = act(member, room);
-    expect(s).toMatchObject({ mental: 58, exp: { network: 3 } });
-    expect([6, 13]).toContain(gain(s));
-    expect(ratio(member, room, (_, after) => gain(after) === 6)).toBeCloseTo(0.3, 1);
+    expect(s).toMatchObject({ mental: 58, exp: { network: PLACE.clubRoom.network } });
+    const gains = [PLACE.clubRoom.slackRate, PLACE.clubRoom.rate].map((rate) => Math.round(EFFECT.studyAll.readiness * rate * 100) / 100);
+    expect(gains.some((g) => Math.abs(g - gain(s)) < 0.01)).toBe(true);
+    expect(ratio(member, room, (_, after) => Math.abs(gain(after) - gains[0]) < 0.01)).toBeCloseTo(0.3, 1);
   });
 
   test('동아리방의 인맥에도 내향 +10% (D35)', () => {
-    expect(act({ ...member, personality: 'intro' }, room).exp.network).toBe(3.3);
+    expect(act({ ...member, personality: 'intro' }, room).exp.network).toBe(1.98);
   });
 
   test('족보 확률 15% + 인맥/4, 중앙만이면 절반', () => {
@@ -208,10 +210,10 @@ describe('좋은 동료와 제안 (D59)', () => {
     const alone = roll(s, team, (e) => !met(e) && !e.some((x) => x.type === 'freeRider'));
     const together = roll(s, team, met);
     expect(alone).toMatchObject({ ap: 3, mental: 54, fatigue: 10 });
-    expect(alone.exp).toMatchObject({ project: 5, teamwork: 8, coding: 2, network: 4 });
+    expect(alone.exp).toMatchObject({ project: 3, teamwork: 4.8, coding: 1.2, network: 2.4 });
     expect(together).toMatchObject({ mental: 57, fatigue: 5 });
-    expect(together.exp).toMatchObject({ project: 6.5, teamwork: 10.4 });
-    expect(together.jobTags.be).toBe(5.2);
+    expect(together.exp).toMatchObject({ project: 3.9, teamwork: 6.24 });
+    expect(together.jobTags.be).toBe(3.12);
   });
 
   test('팀 과목 과제에서 동료를 만나면 점수 +5, 팀 과목이 아니면 없다', () => {
@@ -236,7 +238,7 @@ describe('좋은 동료와 제안 (D59)', () => {
     const offered = { ...s, offer: 'teamProject' as const };
     const after = act(offered, { type: 'acceptOffer', job: 'be' });
     expect(after).toMatchObject({ ap: 4, mental: 57, offer: null });
-    expect(after.exp.project).toBe(6.5);
+    expect(after.exp.project).toBe(3.9);
     expect(reduce(offered, { type: 'acceptOffer', course: 0 }).state).toBe(offered);
   });
 
@@ -245,7 +247,7 @@ describe('좋은 동료와 제안 (D59)', () => {
     const id = index('discrete_math');
     const after = act(offered, { type: 'acceptOffer', course: id });
     expect(course(after, 'discrete_math').readiness).toBe(course(s, 'discrete_math').readiness! + 15);
-    expect(after).toMatchObject({ ap: 5, mental: 65, exp: { network: 3 } });
+    expect(after).toMatchObject({ ap: 5, mental: 65, exp: { network: GROUP_STUDY.network } });
     // 동료 보너스가 없는 활동이라 buddy 알림도 없다(D62)
     expect(reduce(offered, { type: 'acceptOffer', course: id }).events).toEqual([]);
   });
@@ -291,7 +293,7 @@ describe('수강신청과 성적 (M2-3)', () => {
     expect(ids(act(s, toggle('oss_intro')))).toContain('oss_intro');
   });
 
-  test('2-1은 전선 2~4개, 21학점까지', () => {
+  test('2-1은 전선 2~4개, 21학점까지. P/NP 세미나는 따로다(D145)', () => {
     let s = register(2);
     expect(can(s, 'next')).toBe(false);
     s = act(s, toggle('oop_cpp'));
@@ -300,7 +302,7 @@ describe('수강신청과 성적 (M2-3)', () => {
     expect(can(s, 'next')).toBe(true);
     expect(s.courses.reduce((sum, p) => sum + COURSES[p.course].credits, 0)).toBe(21);
     // 5개째는 거부, 빼는 것은 가능
-    expect(availableActions(s).filter((a) => a.type === 'toggleElective')).toHaveLength(4);
+    expect(availableActions(s).filter((a) => a.type === 'toggleElective' && !COURSES[a.course].pass)).toHaveLength(4);
     expect(ids(act(s, toggle('oop_cpp')))).not.toContain('oop_cpp');
   });
 

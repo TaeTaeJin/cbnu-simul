@@ -1,13 +1,15 @@
 import { describe, expect, test } from 'vitest';
+import { EFFECT } from '../../src/data/balance';
 import { COURSES } from '../../src/data/courses';
 import { availableActions, gpa, letterGrade, newGame, reduce } from '../../src/core';
 import type { Action, AssignmentMode, GameState, Phase } from '../../src/core';
 import { next } from '../../src/core/rng';
+import { settled } from './helpers';
 
 const act = (s: GameState, ...actions: Action[]) =>
   actions.reduce((state, a) => {
     const result = reduce(state, a).state;
-    return result.event ? { ...result, event: null } : result; // 랜덤 카드는 치우고 간다
+    return settled(result);
   }, s);
 
 /** 1-1 첫 행동 턴. 값은 테스트가 계산하기 쉽게 고정한다. */
@@ -69,7 +71,7 @@ describe('phase 순서', () => {
       const actions = availableActions(s);
       // 세부전공·진로를 고르고, 전선은 넣을 수 있는 만큼 넣는다
       const a = actions.find((x) => x.type === 'chooseTrack' && s.track === null)
-        ?? actions.find((x) => x.type === 'setCareer' && s.career === null)
+        ?? actions.find((x) => x.type === 'setCareer' && s.career === null && s.semester === 6)
         ?? actions.find((x) => x.type === 'event')
         ?? actions.find((x) => x.type === 'pickMethod')
         ?? actions.find((x) => x.type === 'toggleElective' && !s.courses.some((p) => p.course === x.course))
@@ -110,43 +112,45 @@ describe('행동', () => {
     expect(s.ap).toBeGreaterThanOrEqual(5);
   });
 
-  test('집중 공부: 고른 과목 +25, 나머지 +5, 능력치 +1, 도서관 멘탈 -8', () => {
+  test('집중 공부: 고른 과목과 나머지의 준비도, 능력치는 60%로 +1, 도서관 멘탈 -8', () => {
     const low = turn1(); // 문턱(80) 아래에서 잰다
     for (const c of low.courses) if (c.readiness !== null) c.readiness = 40;
     const s = act(low, { type: 'focusStudy', course: index('discrete_math'), place: 'library' });
-    expect(course(s, 'discrete_math').readiness).toBe(course(low, 'discrete_math').readiness! + 25);
-    expect(course(s, 'basic_prog').readiness).toBe(course(low, 'basic_prog').readiness! + 5);
+    expect(course(s, 'discrete_math').readiness).toBe(course(low, 'discrete_math').readiness! + EFFECT.focusStudy.main);
+    expect(course(s, 'basic_prog').readiness).toBe(course(low, 'basic_prog').readiness! + EFFECT.focusStudy.other);
     expect(course(s, 'math_1').readiness).toBeNull();
     expect(s).toMatchObject({ ap: 4, fatigue: 5, mental: 62 });
-    expect(s.abilities.log).toBe(6);
-    expect(s.exp.ai).toBe(11);
+    const raised = Array.from({ length: 1000 }, (_, rng) => act({ ...low, rng }, { type: 'focusStudy', course: index('discrete_math'), place: 'library' }).abilities.log);
+    expect(new Set(raised)).toEqual(new Set([5, 6]));
+    expect(raised.filter((v) => v === 6).length / 1000).toBeCloseTo(EFFECT.focusStudy.ability, 1);
+    expect(s.exp.ai).toBeCloseTo(10 + EFFECT.focusStudy.ai);
   });
 
-  test('전 과목 공부: 4AP, 전공 +20 (D107)', () => {
+  test('전 과목 공부: 4AP로 전공 전부 (D107)', () => {
     const s = act(turn1(), { type: 'studyAll', place: 'library' });
-    expect(course(s, 'basic_prog').readiness).toBe(course(turn1(), 'basic_prog').readiness! + 20);
+    expect(course(s, 'basic_prog').readiness).toBe(course(turn1(), 'basic_prog').readiness! + EFFECT.studyAll.readiness);
     expect(s).toMatchObject({ ap: 2, fatigue: 10, mental: 62 });
   });
 
-  test('개인 프로젝트: 경험·태그, 태그가 맞는 과목 +5', () => {
+  test('개인 프로젝트: 경험·태그, 태그가 맞는 과목의 준비도', () => {
     const before = turn1();
     const s = act(before, { type: 'project', job: 'ai' });
-    expect(s.exp).toMatchObject({ project: 7, coding: 3, infra: 3 });
-    expect(s.jobTags.ai).toBe(6);
-    expect(course(s, 'discrete_math').readiness).toBe(course(before, 'discrete_math').readiness! + 5);
+    expect(s.exp).toMatchObject({ project: EFFECT.project.project, coding: EFFECT.project.coding, infra: EFFECT.project.infra });
+    expect(s.jobTags.ai).toBe(EFFECT.project.tag);
+    expect(course(s, 'discrete_math').readiness).toBe(course(before, 'discrete_math').readiness! + EFFECT.project.readiness);
     expect(s).toMatchObject({ ap: 3, fatigue: 10 });
   });
 
   test('내향은 피로 -3, 경험 +10% (D35)', () => {
     const s = act(turn1({ personality: 'intro' }), { type: 'project', job: 'ai' });
     expect(s.fatigue).toBe(7);
-    expect(s.exp.project).toBeCloseTo(7.7);
-    expect(s.jobTags.ai).toBe(6);
+    expect(s.exp.project).toBeCloseTo(EFFECT.project.project * 1.1);
+    expect(s.jobTags.ai).toBe(EFFECT.project.tag);
   });
 
   test('피로·멘헤라는 성장을 줄인다', () => {
-    const s = act(turn1({ fatigue: 60, menhera: true, mental: 15 }), { type: 'project', job: 'fe' });
-    expect(s.exp.project).toBeCloseTo(7 * 0.85 * 0.7);
+    const s = act(turn1({ fatigue: 70, menhera: true, mental: 15 }), { type: 'project', job: 'fe' });
+    expect(s.exp.project).toBeCloseTo(EFFECT.project.project * 0.85 * 0.7, 1);
   });
 
   test('휴식: 피로 -20, 멘탈 +20', () => {
@@ -169,13 +173,13 @@ describe('행동', () => {
     expect(act(turn1({ mental: 30, menhera: true }), { type: 'rest' }).menhera).toBe(false);
   });
 
-  test('AP: 체력 16이면 11, 피로 80이면 -2 (D30, D88)', () => {
+  test('AP: 체력 16이면 11, 피로 85면 -2 (D30, D88, D141)', () => {
     const ap = (sta: number, fatigue: number) => {
       const s = turn1({ phase: 'clubFair', fatigue });
       s.abilities.sta = sta;
       return act(s, { type: 'next' }).ap;
     };
-    expect([ap(5, 0), ap(16, 0), ap(20, 0), ap(5, 60), ap(5, 80)]).toEqual([8, 11, 11, 7, 6]);
+    expect([ap(5, 0), ap(16, 0), ap(20, 0), ap(5, 70), ap(5, 85)]).toEqual([8, 11, 11, 7, 6]);
   });
 });
 
@@ -190,12 +194,12 @@ describe('과제', () => {
     expect(s.exp).toMatchObject({ coding: 3, ai: 11 });
   });
 
-  test('AI 보조: 1AP, 성장 절반', () => {
+  test('AI 보조: 1AP, 성장 30%', () => {
     const before = turn1();
     const s = act(before, assign('assist'));
     const r = course(before, 'basic_prog').readiness!;
-    expect(course(s, 'basic_prog')).toMatchObject({ assignment: 60 + r * 0.2 + 2, readiness: r + 7.5 });
-    expect(s).toMatchObject({ ap: 5, exp: { coding: 1.5, ai: 13 } });
+    expect(course(s, 'basic_prog')).toMatchObject({ assignment: 60 + r * 0.2 + 2, readiness: r + 4.5 });
+    expect(s).toMatchObject({ ap: 5, exp: { coding: 0.9, ai: 13 } });
   });
 
   test('전적 위임: 0AP, 55 + 준비도×0.1 + AI×0.2, 성장 10~20%', () => {
@@ -209,7 +213,7 @@ describe('과제', () => {
   });
 
   test('피로·멘헤라면 AI 활용 증가도 줄어든다 (D55)', () => {
-    const s = act(turn1({ fatigue: 80, menhera: true, mental: 15 }), assign('delegate'));
+    const s = act(turn1({ fatigue: 85, menhera: true, mental: 15 }), assign('delegate'));
     expect(s.exp.ai).toBeCloseTo(10 + 4 * 0.75 * 0.7);
   });
 

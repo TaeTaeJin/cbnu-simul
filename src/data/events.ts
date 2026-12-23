@@ -2,7 +2,7 @@
 import type { EventDef } from '../core/types';
 
 /** 행동 턴이 시작될 때 카드가 뜰 확률. 1-1은 없다 */
-export const EVENT_CHANCE = 0.45;
+export const EVENT_CHANCE = 0.3; // 턴이 두 배라 낮췄다 (D140)
 
 export const EVENTS: readonly EventDef[] = [
   {

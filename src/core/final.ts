@@ -58,7 +58,7 @@ export function roundReadiness(s: GameState, id: RoundId): number {
   const def = JOB_ROUNDS.find((r) => r.round === id)!;
   const exp = def.exps.reduce((sum, e) => sum + s.exp[e], 0) / def.exps.length;
   const penalty = def.ai ? Math.min(DELEGATED.max, s.delegated * DELEGATED.per) : 0;
-  return round(clamp(exp * def.scale - penalty, 0, 100));
+  return round(clamp(def.base + exp * def.scale - penalty, 0, 100));
 }
 
 /** 전형 보스의 탄 속도와 피격 피해 (규모별) */

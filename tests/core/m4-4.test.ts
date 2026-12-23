@@ -4,10 +4,11 @@ import { BOSSES, SPECIALS } from '../../src/data/bosses';
 import { COURSES } from '../../src/data/courses';
 import { decodeSave, dodgeSpec, encodeSave, newGame, reduce } from '../../src/core';
 import type { Action, CourseProgress, GameState } from '../../src/core';
+import { settled } from './helpers';
 
 const act = (s: GameState, ...actions: Action[]) => actions.reduce((state, a) => {
   const result = reduce(state, a).state;
-  return result.event ? { ...result, event: null } : result; // 랜덤 카드는 치우고 간다
+  return settled(result);
 }, s);
 const solve: Action = { type: 'battle', command: 'solve' };
 const plan: Action = { type: 'battle', command: 'plan' };
@@ -21,7 +22,7 @@ function battle(pattern: string, extra: Partial<GameState> = {}): GameState {
   const boss = BOSSES.find((b) => b.pattern === pattern)!;
   const course = COURSES.find((c) => c.id === boss.course)!;
   const s: GameState = {
-    ...newGame(5), semester: course.semester, track: course.reqFor ?? 'sw', phase: boss.exam === 'midterm' ? 'turn1' : 'turn2',
+    ...newGame(5), semester: course.semester, track: course.reqFor ?? 'sw', phase: boss.exam === 'midterm' ? 'turn1' : 'turn2', half: 2,
     courses: [progress(course.id, 60)], ...extra,
   };
   const opened = act(s, next);
@@ -40,7 +41,7 @@ describe('풀이 방식 (D110)', () => {
     expect(dodgeSpec(rush)!.bulletSpeed).toBeGreaterThan(dodgeSpec(a)!.bulletSpeed);
     const hurt = act(a, { type: 'dodge', hits: 3, shards: 0 });
     const healed = act(hurt, { type: 'battle', command: 'check' });
-    expect(healed.battle!.hp).toBe(Math.min(80, hurt.battle!.hp + STYLES.check.heal));
+    expect(healed.battle!.hp).toBe(Math.min(85, hurt.battle!.hp + STYLES.check.heal));
   });
 });
 
@@ -55,7 +56,7 @@ describe('특수 규칙', () => {
   });
 
   test('선점은 회피가 짧고, 데모는 협업 경험만큼 더 깎는다', () => {
-    expect(dodgeSpec(act(battle('deadlockWalls'), plan))!.durationMs).toBe(4900);
+    expect(dodgeSpec(act(battle('deadlockWalls'), plan))!.durationMs).toBe(14000);
     const none = act(battle('questionVolley'), plan);
     const team = act(battle('questionVolley', { exp: { ...newGame(5).exp, teamwork: 150 } }), plan);
     expect(none.battle!.bossHp - team.battle!.bossHp).toBeCloseTo(150 * SPECIALS.demo.bonus!.per);
@@ -65,7 +66,7 @@ describe('특수 규칙', () => {
 describe('기세 (D112)', () => {
   test('보스 점수와 준비도의 차이가 같은 시험의 다른 과목에 붙는다', () => {
     const courses = [progress('data_structures', 40), progress('computer_systems', 50)];
-    let s = act({ ...newGame(2), semester: 2, phase: 'turn1', courses }, next);
+    let s = act({ ...newGame(2), semester: 2, phase: 'turn1', half: 2, courses }, next);
     const other = () => s.courses.find((p) => p.course === courses[1].course)!.midterm!;
     const before = other();
     while (s.battle) s = act(s, s.battle.step === 'command' ? solve : { type: 'dodge', hits: 0, shards: 5 });
@@ -76,7 +77,7 @@ describe('기세 (D112)', () => {
 });
 
 test('경험은 200까지 오르고 저장된다 (D114)', () => {
-  const s: GameState = { ...newGame(1), semester: 2, phase: 'turn1', ap: 7, exp: { ...newGame(1).exp, project: 199 } };
+  const s: GameState = { ...newGame(1), semester: 2, phase: 'turn1', half: 2, ap: 7, exp: { ...newGame(1).exp, project: 199 } };
   const after = act(s, { type: 'project', job: 'be' });
   expect(after.exp.project).toBeGreaterThan(199);
   expect(after.exp.project).toBeLessThanOrEqual(EXP_MAX);

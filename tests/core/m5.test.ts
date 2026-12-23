@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { GRAD, ROUND_RECOVER, SIZES } from '../../src/data/final';
+import { BATTLE } from '../../src/data/balance';
 import { BOSSES } from '../../src/data/bosses';
 import { COURSES } from '../../src/data/courses';
 import { ENDINGS } from '../../src/data/endings';
@@ -8,6 +9,7 @@ import {
   gradTotal, jobDocument, jobOutlook, newGame, percentile, reduce, roundReadiness, specialOffers,
 } from '../../src/core';
 import type { Action, CourseRecord, EndingId, GameEvent, GameState } from '../../src/core';
+import { settled, v8Data } from './helpers';
 
 const next: Action = { type: 'next' };
 const solve: Action = { type: 'battle', command: 'solve' };
@@ -15,7 +17,7 @@ const act = (s: GameState, ...actions: Action[]) =>
   actions.reduce((state, a) => {
     const result = reduce(state, a).state;
     expect(result, JSON.stringify(a)).not.toBe(state);
-    return result.event ? { ...result, event: null } : result; // 랜덤 카드는 치우고 간다
+    return settled(result);
   }, s);
 const load = (raw: string) => {
   const result = decodeSave(raw);
@@ -43,15 +45,18 @@ function graduate(overrides: Partial<GameState> = {}, score = 90): GameState {
 const strong: Partial<GameState> = {
   abilities: { ps: 25, log: 25, lrn: 25, com: 25, soc: 25, cre: 25, foc: 25, sta: 25 },
   exp: { coding: 180, project: 180, teamwork: 100, research: 40, infra: 100, network: 0, ai: 80 },
-  jobTags: { fe: 0, be: 100, devops: 0, sys: 0, emb: 0, ai: 0 },
+  jobTags: { fe: 0, be: 100, devops: 0, sys: 0, emb: 0, ai: 0, cloud: 0 },
 };
 /** 보스전 하나를 끝낸다 */
-function fight(s: GameState, hits: number, shards = 5) {
+function fight(s: GameState, hits: number, shards = 5, plan = false) {
   const events: GameEvent[] = [];
   while (s.battle) {
+    const spec = dodgeSpec(s);
     // 화면의 안내를 따라 잘 먹히는 방식을 쓴다(D127)
-    const command: Action = { type: 'battle', command: BOSSES[s.battle.boss].favors };
-    const result = reduce(s, s.battle.step === 'command' ? command : { type: 'dodge', hits, shards });
+    const usePlan = plan && availableActions(s).some((a) => a.type === 'battle' && a.command === 'plan');
+    const command: Action = { type: 'battle', command: usePlan ? 'plan' : BOSSES[s.battle.boss].favors };
+    const result = reduce(s, s.battle.step === 'command' ? command : { type: 'dodge', hits: Math.min(hits, spec!.maxHits), shards });
+    expect(result.state).not.toBe(s);
     events.push(...result.events);
     s = result.state;
   }
@@ -63,7 +68,7 @@ describe('취업 전형 (D21, D119)', () => {
   test('서류 → 코딩테스트 → 기술면접 → 인성면접 → 규모의 엔딩. 전형마다 저장이 이어지고 멘탈을 되찾는다', () => {
     let s = graduate({ ...strong, mental: 40 });
     expect(s.finalRun).toMatchObject({ step: 'apply' });
-    expect(availableActions(s)).toHaveLength(18);
+    expect(availableActions(s)).toHaveLength(21);
     expect(jobOutlook(s, 'be', 'startup')).toBe('easy');
     const sent = reduce(s, apply);
     expect(sent.events.find((e) => e.type === 'papers')).toMatchObject({ cut: SIZES.big.papersCut, pass: true });
@@ -76,8 +81,8 @@ describe('취업 전형 (D21, D119)', () => {
       expect(load(encodeSave(s))).toEqual(s); // 보스전은 처음부터 다시
       const mental = s.mental;
       s = act(s, solve);
-      expect(dodgeSpec(s)!.hitDamage).toBe(SIZES.big.damage);
-      const done = fight(s, 0);
+      expect(dodgeSpec(s)!.hitDamage).toBeCloseTo(SIZES.big.damage * BATTLE.hitScale[BOSSES[s.battle!.boss].mode]);
+      const done = fight(s, 0, 5, true);
       expect(done.events.find((e) => e.type === 'stageEnd')).toMatchObject({ round, pass: true });
       expect(done.s.mental).toBe(Math.min(100, mental + ROUND_RECOVER));
       s = done.s;
@@ -131,12 +136,12 @@ describe('대학원 전형 (D22, D45)', () => {
     let s = graduate({ ...grad, history: [] });
     const history = [{ course: index('discrete_math'), score: 80, retake: false }, { course: index('writing_speech'), score: null, retake: false }];
     expect(percentile({ ...s, history })).toBe(80);
-    s = act(graduate(grad), lab);
+    s = act(graduate({ ...grad, labContact: true }), lab);
     expect(gradDocument(s).score).toBeCloseTo(90 * GRAD.doc + 4);
     s = fight(act(s, next), 0).s;
     expect(s.finalRun).toMatchObject({ step: 'ready', round: 1 });
     expect(load(encodeSave(s))).toEqual(s);
-    const last = fight(act(s, next), 0);
+    const last = fight(act(s, next), 0, 5, true);
     expect(last.s.ending).toBe('grad');
   });
 
@@ -161,8 +166,8 @@ describe('대학원 전형 (D22, D45)', () => {
 
 describe('특별 제안 (D23, D49, D118)', () => {
   test.each<[EndingId, Partial<GameState>, number]>([
-    ['founder', { hackathonWon: true, exp: { ...newGame(1).exp, project: 170 } }, 70],
-    ['professor', { exp: { ...newGame(1).exp, research: 60 } }, 98],
+    ['founder', { hackathonWon: true, exp: { ...newGame(1).exp, project: 190 } }, 70],
+    ['professor', { exp: { ...newGame(1).exp, research: 150 } }, 98],
     ['clubLegend', { exp: { ...newGame(1).exp, network: 198 }, clubSemesters: 6 }, 70],
   ])('%s: 받아들이면 그 엔딩, 거절하면 지원', (ending, overrides, score) => {
     const s = graduate(overrides, score);
@@ -175,11 +180,11 @@ describe('특별 제안 (D23, D49, D118)', () => {
 });
 
 describe('도감 (D37, D121)', () => {
-  test('엔딩은 11종이고 도감은 왕복한다', () => {
-    expect(ENDINGS).toHaveLength(11);
+  test('엔딩은 12종이고 도감은 왕복한다', () => {
+    expect(ENDINGS).toHaveLength(12);
     const dex = ENDINGS.reduce((d, e) => addEnding(d, e.id), emptyDex());
     expect(decodeDex(encodeDex(dex))).toEqual(dex);
-    expect(addEnding(dex, 'grad')).toEqual({ ...dex, clears: 12 });
+    expect(addEnding(dex, 'grad')).toEqual({ ...dex, clears: 13 });
     expect(decodeDex(null)).toEqual(emptyDex());
     expect(decodeDex(encodeDex(dex).replace(/\.\d+$/, '.999'))).toEqual(emptyDex());
   });
@@ -187,14 +192,13 @@ describe('도감 (D37, D121)', () => {
 
 test('M4 저장(버전 6)의 전형 직전 판이 지원 화면으로 이어진다', () => {
   const s = graduate(strong);
-  const body = encodeSave(s).split('.')[2].replace(/-/g, '+').replace(/_/g, '/');
-  const data = JSON.parse(atob(body));
+  const data = v8Data(s);
   delete data.fr;
   delete data.dg;
   const old = btoa(JSON.stringify(data)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
   let hash = 0x811c9dc5;
   for (const ch of `cbnu-simul6.${old}`) hash = Math.imul(hash ^ ch.charCodeAt(0), 0x01000193);
-  expect(load(`6.${(hash >>> 0).toString(16).padStart(8, '0')}.${old}`)).toEqual(s);
+  expect(load(`6.${(hash >>> 0).toString(16).padStart(8, '0')}.${old}`)).toEqual({ ...s, half: 2 });
 });
 
 test('서류가 통과선에 모자라면 전망은 어려움이다', () => {

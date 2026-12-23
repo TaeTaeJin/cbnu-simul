@@ -4,7 +4,7 @@ import { next } from '../../src/core/rng';
 import type { Action, GameState } from '../../src/core';
 
 // random-*.test.ts가 나눠 돌린다. 한 파일이면 1분이 넘는다.
-const ENDS = ['jobStartup', 'jobMid', 'jobBig', 'grad', 'founder', 'professor', 'clubLegend', 'jobFail', 'gradFail', 'burnout', 'deferred'];
+const ENDS = ['jobStartup', 'jobMid', 'jobBig', 'grad', 'founder', 'professor', 'clubLegend', 'jobFail', 'gradFail', 'burnout', 'deferred', 'jobEarly'];
 
 /** 키 순서에 상관없이 견주기 위한 정렬 */
 const sorted = (x: unknown): unknown => (Array.isArray(x) ? x.map(sorted)
@@ -40,7 +40,7 @@ export function playRandom(seed: number) {
     if (result.events.some((e) => e.type === 'phase') || step % 97 === 0) {
       const loaded = decodeSave(encodeSave(s));
       const b = s.battle;
-      const fresh = !b || (b.turn === 1 && b.step === 'command' && !b.used.length);
+      const fresh = !b || (b.turn === 1 && b.step === 'command');
       const want = fresh ? s : { ...s, battle: null };
       const got = loaded.ok && !fresh ? { ...loaded.state, battle: null } : loaded.ok ? loaded.state : null;
       if (JSON.stringify(sorted(got)) !== JSON.stringify(sorted(want))) expect(got).toEqual(want);
@@ -57,8 +57,8 @@ export function checkRandom(from: number, count: number) {
     expect(ENDS).toContain(result.s.ending ?? result.s.phase);
     longest = Math.max(longest, result.longest);
   }
-  expect(longest).toBeLessThanOrEqual(3500);
+  expect(longest).toBeLessThanOrEqual(7000);
 }
 
-/** 평소에는 파일당 50판(모두 200판), FULL=1이면 250판(모두 1000판) */
-export const COUNT = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.FULL ? 250 : 50;
+/** 평소에는 파일당 25판(모두 200판), FULL=1이면 125판(모두 1000판) */
+export const COUNT = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.FULL ? 125 : 25;

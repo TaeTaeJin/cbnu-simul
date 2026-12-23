@@ -4,13 +4,13 @@ import { BOSSES, SPECIALS } from '../../src/data/bosses';
 import { COURSES } from '../../src/data/courses';
 import { availableActions, decodeSave, dodgeSpec, encodeSave, newGame, reduce } from '../../src/core';
 import type { Action, GameEvent, GameState } from '../../src/core';
-import { fight } from './helpers';
+import { fight, settled } from './helpers';
 
 const act = (s: GameState, ...actions: Action[]) =>
   actions.reduce((state, a) => {
     const result = reduce(state, a).state;
     expect(result, JSON.stringify(a)).not.toBe(state);
-    return result.event ? { ...result, event: null } : result; // 랜덤 카드는 치우고 간다
+    return settled(result);
   }, s);
 const rejected = (s: GameState, a: Action) => expect(reduce(s, a).state, JSON.stringify(a)).toBe(s);
 const load = (raw: string) => {
@@ -57,7 +57,7 @@ describe('보스전 흐름 (D82, D83)', () => {
   test('보스가 없는 학기는 자동 판정만 한다', () => {
     expect(turn1(0).battle).toBeNull();
     expect(act(turn1(0), { type: 'next' }).battle).toBeNull();
-    const late = act({ ...newGame(1), semester: 4, phase: 'turn1' }, { type: 'next' });
+    const late = act({ ...newGame(1), semester: 4, phase: 'turn1', half: 2 }, { type: 'next' });
     expect(late).toMatchObject({ phase: 'midterm', battle: null });
     expect(availableActions(late)).toEqual([{ type: 'next' }]);
   });
@@ -88,7 +88,7 @@ describe('보스전 흐름 (D82, D83)', () => {
   test('dodge는 가능한 범위만 받는다', () => {
     const s = act(midterm(), solve);
     const max = dodgeSpec(s)!.maxHits;
-    expect(max).toBe(9);
+    expect(max).toBe(26); // 20초 / 0.8초
     for (const [hits, shards] of [[-1, 0], [max + 1, 0], [0.5, 0], [0, -1], [0, 6], [0, 1.5], [NaN, 0]]) {
       rejected(s, dodge(hits, shards));
     }
@@ -104,18 +104,18 @@ describe('보스전 흐름 (D82, D83)', () => {
   });
 
   test('HP = max(30, 멘탈). 잃은 HP의 30%가 멘탈에서 빠지고, 0이면 그 점수로 끝난다', () => {
-    const low = midterm(2, { mental: 10 });
+    const low = midterm(2, { mental: 5 });
     expect(low.battle).toMatchObject({ hp: 30, startHp: 30 });
-    const s = midterm(2, { mental: 70 });
+    const s = midterm(2, { mental: 65 }); // 턴이 끝나며 +5 (D141)
     const after = act(s, solve, dodge(2));
-    const damage = BOSSES[s.battle!.boss].damage;
+    const damage = dodgeSpec(act(s, solve))!.hitDamage;
     expect(after.battle!.hp).toBe(70 - 2 * damage);
     expect(after.mental).toBe(70); // 끝날 때 반영
-    expect(act(after, solve, dodge(), solve, dodge()).mental).toBeCloseTo(70 - 2 * damage * 0.3);
+    expect(act(after, solve, dodge(), solve, dodge()).mental).toBeCloseTo(70 - 2 * damage * 0.3 * 0.9);
     const dead = act(low, solve);
-    const { state, events } = reduce(dead, dodge(9));
+    const { state, events } = reduce(dead, dodge(26));
     expect(events.find((e) => e.type === 'battleEnd')).toMatchObject({ reason: 'down', score: Math.round((100 - dead.battle!.bossHp) * 100) / 100 });
-    expect(state).toMatchObject({ battle: null, mental: 1, menhera: true });
+    expect(state).toMatchObject({ battle: null, mental: 1.9, menhera: true });
   });
 
   test('피해 공식: 핵심 능력치·준비도가 높을수록 크다', () => {
@@ -206,7 +206,7 @@ describe('dodgeSpec (D1, D64)', () => {
     expect(high.boxWidth).toBeGreaterThan(low.boxWidth);
     expect(high.boxHeight).toBeGreaterThan(low.boxHeight);
     expect(high.bulletSpeed).toBeLessThan(low.bulletSpeed);
-    expect(low).toMatchObject({ durationMs: 7000, bulletRate: 1, preview: false, pattern: 'stackQueue' });
+    expect(low).toMatchObject({ durationMs: 20000, bulletRate: 1, preview: false, pattern: 'stackQueue' });
   });
 
   test('박스는 150+준비도×1.1, 110+준비도×0.3이고 넓혀도 340×250을 넘지 않는다', () => {
@@ -293,12 +293,12 @@ describe('전략 6종 (D63, D82)', () => {
 
 describe('저장과 보스전 (D83)', () => {
   test('시작은 state.rng를 쓰지 않고, 불러오면 같은 보스전이 처음부터', () => {
-    const start = midterm(2, { money: 50, items: ['energyBar', 'earplugs'], cheatsheets: [index('data_structures')] });
+    const start = midterm(2, { money: 50, items: ['book'], cheatsheets: [index('data_structures')] });
     expect(load(encodeSave(start))).toEqual(start);
-    let s = act(start, { type: 'battleItem', item: 'energyBar' }, plan, dodge(3, 2), solve);
+    let s = act(start, plan, dodge(3, 2), solve);
     expect(load(encodeSave(s))).toEqual(start);
     // 다시 해도 같은 결과
-    expect(act(load(encodeSave(s)), { type: 'battleItem', item: 'energyBar' }, plan, dodge(3, 2), solve)).toEqual(s);
+    expect(act(load(encodeSave(s)), plan, dodge(3, 2), solve)).toEqual(s);
     s = fight(s);
     expect(s.rng).not.toBe(start.rng);
     expect(load(encodeSave(s))).toEqual(s);
@@ -306,25 +306,25 @@ describe('저장과 보스전 (D83)', () => {
 });
 
 describe('상점 (D84)', () => {
-  const buy = (item: 'meal' | 'book' | 'energyBar' | 'earplugs' | 'summary'): Action => ({ type: 'buy', item });
-  const rich = (overrides: Partial<GameState> = {}) => turn1(2, { money: 200, fatigue: 50, ap: 6, ...overrides });
+  const buy = (item: 'meal' | 'book' | 'credit' | 'homelab' | 'laptop' | 'arduino'): Action => ({ type: 'buy', item });
+  const rich = (overrides: Partial<GameState> = {}) => turn1(2, { money: 300, fatigue: 50, ap: 6, ...overrides });
 
   test('행동 턴에 AP 없이 산다. 돈이 모자라면 못 산다', () => {
     const s = act(rich({ ap: 0 }), buy('meal'));
-    expect(s).toMatchObject({ ap: 0, money: 192, fatigue: 40 });
+    expect(s).toMatchObject({ ap: 0, money: 292, fatigue: 40 });
     rejected(rich({ money: 7 }), buy('meal'));
     rejected(midterm(), buy('meal'));
     rejected({ ...newGame(1), money: 100 }, buy('meal'));
   });
 
-  test('식사·강의는 턴당 한 번, 서적·보스 아이템은 하나씩', () => {
+  test('식사·강의·크레딧은 턴당 한 번, 서적·장비는 하나씩', () => {
     const lecture: Action = { type: 'buy', item: 'lecture', job: 'be' };
-    const s = act(rich(), buy('meal'), lecture, buy('summary'), buy('book'), buy('earplugs'), buy('energyBar'));
-    expect(s.items).toEqual(['book', 'energyBar', 'earplugs', 'summary']);
-    expect(s.money).toBe(200 - Object.values(SHOP).reduce((sum, item) => sum + item.price, 0));
-    for (const a of [buy('meal'), lecture, buy('book'), buy('summary')]) rejected({ ...s, money: 200 }, a);
+    const s = act(rich(), buy('meal'), lecture, buy('credit'), buy('laptop'), buy('book'), buy('arduino'), buy('homelab'));
+    expect(s.items).toEqual(['book', 'homelab', 'laptop', 'arduino']);
+    expect(s.money).toBe(300 - Object.values(SHOP).reduce((sum, item) => sum + item.price, 0));
+    for (const a of [buy('meal'), lecture, buy('credit'), buy('book'), buy('homelab')]) rejected({ ...s, money: 200 }, a);
     const later = act(fight(act(s, { type: 'next' })), { type: 'next' });
-    expect(later.bought).toEqual({ meal: false, lecture: false });
+    expect(later.bought).toEqual({ meal: false, lecture: false, credit: false });
     act({ ...later, money: 200 }, buy('meal'), lecture);
     rejected({ ...later, money: 200 }, buy('book'));
   });
@@ -332,30 +332,14 @@ describe('상점 (D84)', () => {
   test('유료 강의: 태그 +8, 코딩 +4 (성장 효율 적용)', () => {
     const lecture: Action = { type: 'buy', item: 'lecture', job: 'ai' };
     expect(act(rich({ fatigue: 0 }), lecture)).toMatchObject({ jobTags: { ai: 8 }, exp: { coding: 4 } });
-    expect(act(rich({ fatigue: 80 }), lecture).jobTags.ai).toBe(6);
+    expect(act(rich({ fatigue: 85 }), lecture).jobTags.ai).toBe(6);
   });
 
   test('개발 서적: 다음 개발 공부 한 번만 +50%', () => {
     const dev: Action = { type: 'devStudy', job: 'be' };
     const s = act(rich({ fatigue: 0, items: ['book'] }), dev);
-    expect(s).toMatchObject({ exp: { coding: 6 }, jobTags: { be: 6 }, items: [] });
-    expect(act(s, dev).jobTags.be).toBe(10);
-  });
-
-  test('보스 아이템: 턴을 쓰지 않고 보스전당 한 번, 끝나면 없어진다', () => {
-    const start = midterm(2, { mental: 60, items: ['book', 'energyBar', 'earplugs', 'summary'] });
-    const use = (item: 'energyBar' | 'earplugs' | 'summary'): Action => ({ type: 'battleItem', item });
-    let s = act(start, use('energyBar'), use('earplugs'), use('summary'));
-    expect(s.battle).toMatchObject({ turn: 1, step: 'command', hp: 80, readiness: start.battle!.readiness + 5 });
-    for (const item of ['energyBar', 'earplugs', 'summary'] as const) rejected(s, use(item));
-    const damage = BOSSES[s.battle!.boss].damage;
-    s = act(s, solve);
-    expect(dodgeSpec(s)!.hitDamage).toBeCloseTo(damage * 0.7);
-    s = act(s, dodge(), solve);
-    expect(dodgeSpec(s)!.hitDamage).toBeCloseTo(damage * 0.7);
-    s = act(s, dodge(), solve);
-    expect(dodgeSpec(s)!.hitDamage).toBe(damage);
-    expect(fight(s).items).toEqual(['book']);
+    expect(s).toMatchObject({ exp: { coding: 3.6 }, jobTags: { be: 3.6 }, items: [] });
+    expect(act(s, dev).jobTags.be).toBe(6);
   });
 });
 
@@ -366,11 +350,11 @@ describe('저장 버전 2 → 3', () => {
 
   test('행동 턴 저장이 이어지고, 다음 시험부터 보스전이 열린다', () => {
     const s = load(TURN1);
-    expect(s).toMatchObject({ phase: 'turn1', gender: 'f', items: [], bought: { meal: false, lecture: false }, battle: null });
+    expect(s).toMatchObject({ phase: 'turn1', gender: 'f', items: [], bought: { meal: false, lecture: false, credit: false }, half: 2, battle: null });
     expect(s.courses.every((p) => !p.blank)).toBe(true);
     expect(act(s, { type: 'next' }).battle).not.toBeNull();
     expect(load(encodeSave(s))).toEqual(s);
-    expect(encodeSave(s).startsWith('8.')).toBe(true);
+    expect(encodeSave(s).startsWith('9.')).toBe(true);
   });
 
   test('이미 판정한 시험 단계의 저장은 보스전 없이 이어진다', () => {

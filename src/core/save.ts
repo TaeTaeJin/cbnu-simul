@@ -4,14 +4,14 @@ import { COURSES } from '../data/courses';
 import { ACTIVITIES } from '../data/activities';
 import { ENDINGS } from '../data/endings';
 import { LABS, SIZES } from '../data/final';
-import { ABILITY, CLUBS, EXP_MAX } from '../data/balance';
+import { ABILITY, CLUBS, EXP_MAX, RETIRED_ITEMS, TAG_MAX } from '../data/balance';
 import { METHODS } from '../data/methods';
 import { parseChoices } from './log';
 import { ABILITIES, drawVacation, EXPS, ITEMS, JOBS, MODES, startBattle, startFinal, VACATIONS } from './game';
 import type {
   ActivityId, CareerId, CompanySize, EndingId, FinalRun, LabId, MethodId, TrackId, CentralClubId, ClubId, DeptClubId, GameState, OfferId, Phase } from './types';
 
-const VERSION = 8; // 2: 성별(gn), 방학 후보(vc). 3: 소지품(iv), 이번 턴 구매(bt), 백지 제출(cu의 7번째). 4: 고른 방학 카드(vp), 선택 기록(lg). 5: 모의시험(md). 6: M4(tr, cr, sc, bn, mt, mc, pt, ac, af, fl, en, cu의 8번째). 7: M5(fr, dg). 8: 랜덤 이벤트(ev, se)
+const VERSION = 9; // 2: 성별(gn), 방학 후보(vc). 3: 소지품(iv), 이번 턴 구매(bt), 백지 제출(cu의 7번째). 4: 고른 방학 카드(vp), 선택 기록(lg). 5: 모의시험(md). 6: M4(tr, cr, sc, bn, mt, mc, pt, ac, af, fl, en, cu의 8번째). 7: M5(fr, dg). 8: 랜덤 이벤트(ev, se). 9: M6(hf, jp, fr의 8번째, 태그 7개, 장비 iv, bt의 3번째)
 const SALT = 'cbnu-simul';
 // 아래 배열은 번호로 저장한다. 뒤에만 추가한다.
 const PHASES: Phase[] = [
@@ -36,6 +36,7 @@ export function encodeSave(s: GameState): string {
     rs: s.rng,
     sm: s.semester,
     st: PHASES.indexOf(s.phase),
+    hf: s.half,
     ab: ABILITIES.map((id) => s.abilities[id]),
     ex: EXPS.map((id) => s.exp[id]),
     tg: JOBS.map((id) => s.jobTags[id]),
@@ -59,8 +60,9 @@ export function encodeSave(s: GameState): string {
     fr: s.finalRun ? [
       STEPS.indexOf(s.finalRun.step), s.finalRun.job ? JOBS.indexOf(s.finalRun.job) : -1,
       s.finalRun.size ? SIZE_IDS.indexOf(s.finalRun.size) : -1, s.finalRun.lab ? LAB_IDS.indexOf(s.finalRun.lab) : -1,
-      s.finalRun.round, s.finalRun.scores, Number(s.finalRun.retried),
+      s.finalRun.round, s.finalRun.scores, Number(s.finalRun.retried), Number(s.finalRun.spring),
     ] : 0,
+    jp: Number(s.jobPrep),
     dg: s.delegated,
     ev: s.event ? EVENT_IDS.indexOf(s.event) : -1,
     se: s.seenEvents.map((id) => EVENT_IDS.indexOf(id)),
@@ -79,7 +81,7 @@ export function encodeSave(s: GameState): string {
     of: s.offer ? OFFERS.indexOf(s.offer) : -1,
     cs: s.cheatsheets,
     iv: s.items.map((item) => ITEMS.indexOf(item)),
-    bt: [s.bought.meal, s.bought.lecture].map(Number),
+    bt: [s.bought.meal, s.bought.lecture, s.bought.credit].map(Number),
     cu: s.courses.map((p) => [p.course, p.readiness, p.prep, p.assignment, p.midterm, p.final, Number(p.blank), Number(p.retake)]),
     hs: s.history.map((h) => [h.course, h.score, Number(h.retake)]),
   };
@@ -126,15 +128,16 @@ function read(d: Record<string, unknown>): GameState {
   const [deptDone, centralDone] = list(d.cd, 2);
   const offer = int(d.of, -1, OFFERS.length - 1);
   const done = int(d.ad, 0, MODES.length);
-  const [meal, lecture] = list(d.bt, 2);
+  const [meal, lecture, credit] = list(d.bt, 3);
   return {
     seed: int(d.sd, 0, 0xffffffff),
     rng: int(d.rs, 0, 0xffffffff),
     semester: int(d.sm, 0, 7),
     phase: PHASES[int(d.st, 0, PHASES.length - 1)],
+    half: int(d.hf, 1, 2) as 1 | 2,
     abilities: record(ABILITIES, d.ab, (v) => int(v, 0, ABILITY.max)),
     exp: record(EXPS, d.ex, (v) => num(v, 0, EXP_MAX)),
-    jobTags: record(JOBS, d.tg, (v) => num(v, 0, 100)),
+    jobTags: record(JOBS, d.tg, (v) => num(v, 0, TAG_MAX)),
     jobTrait: JOBS[int(d.jt, 0, JOBS.length - 1)],
     gender: flag(d.gn) ? 'f' : 'm',
     personality: flag(d.ps) ? 'intro' : 'extro',
@@ -146,7 +149,7 @@ function read(d: Record<string, unknown>): GameState {
     mental: num(d.mn, 0, 100),
     money: int(d.gd, 0, 1_000_000),
     menhera: flag(d.mh),
-    ap: int(d.ap, 0, 14), // 11 + 컨디션 1 + 카페인 2
+    ap: int(d.ap, 0, 20), // 11 + 컨디션 1 + 올빼미 1 + 카페인 2 + 이벤트 카드
     usedCaffeine: flag(d.cf),
     assignmentDone: done ? MODES[done - 1] : null,
     offer: offer < 0 ? null : OFFERS[offer],
@@ -172,7 +175,7 @@ function read(d: Record<string, unknown>): GameState {
       };
     }),
     items: list(d.iv, 0, ITEMS.length).map((i) => ITEMS[int(i, 0, ITEMS.length - 1)]),
-    bought: { meal: flag(meal), lecture: flag(lecture) },
+    bought: { meal: flag(meal), lecture: flag(lecture), credit: flag(credit) },
     battle: null,
     mockDone: flag(d.md),
     track: optional(TRACKS, d.tr),
@@ -190,6 +193,7 @@ function read(d: Record<string, unknown>): GameState {
     hackathonWon: flag(list(d.fl, 2)[0]),
     labContact: flag(list(d.fl, 2)[1]),
     ending: optional(ENDING_IDS, d.en),
+    jobPrep: flag(d.jp),
     finalRun: d.fr === 0 ? null : finalRun(d.fr),
     delegated: int(d.dg, 0, 100),
     history: list(d.hs, 0, 100).map((row) => {
@@ -207,12 +211,12 @@ const METHOD_IDS = Object.keys(METHODS) as MethodId[];
 const ACTIVITY_IDS = Object.keys(ACTIVITIES) as ActivityId[];
 const ENDING_IDS = ENDINGS.map((e) => e.id);
 const EVENT_IDS = EVENTS.map((e) => e.id);
-const STEPS: FinalRun['step'][] = ['offer', 'apply', 'papers', 'ready', 'battle'];
+const STEPS: FinalRun['step'][] = ['offer', 'apply', 'papers', 'ready', 'battle', 'hired', 'missed'];
 const SIZE_IDS = Object.keys(SIZES) as CompanySize[];
 const LAB_IDS = Object.keys(LABS) as LabId[];
 
 function finalRun(x: unknown): FinalRun {
-  const [step, job, size, lab, round, scores, retried] = list(x, 7);
+  const [step, job, size, lab, round, scores, retried, spring] = list(x, 8);
   return {
     step: pick(STEPS, step),
     job: optional(JOBS, job),
@@ -221,14 +225,39 @@ function finalRun(x: unknown): FinalRun {
     round: int(round, 0, 3),
     scores: list(scores, 0, 3).map((v) => num(v, 0, 100)),
     retried: flag(retried),
+    spring: flag(spring),
   };
 }
 
 /** 옛 버전의 JSON을 지금 형식으로 채운다. 1: 성별·방학 후보 없음, 2: 소지품·백지 제출 없음, 3: 고른 방학 카드·선택 기록 없음, 4: 모의시험 없음. */
 function migrate(version: number, d: Record<string, unknown>): Record<string, unknown> {
+  return version >= 9 ? d : toM6(older(version, d));
+}
+
+/**
+ * 8 → 9 (D151). 시험 전 턴이 두 번이 되기 전의 턴이라 둘째 턴으로 보고, 없앤 소지품은 산 값을 돌려준다.
+ * 형식이 틀린 값은 그대로 두어 read가 거부하게 한다.
+ */
+function toM6(d: Record<string, unknown>): Record<string, unknown> {
+  const items = Array.isArray(d.iv) ? d.iv : [];
+  const old = Object.values(RETIRED_ITEMS); // 옛 번호: 0 서적, 1~3 없앤 소지품
+  const refund = items.reduce((sum: number, i) => sum + (old[(i as number) - 1]?.price ?? 0), 0);
+  return {
+    ...d,
+    hf: 2,
+    jp: 0,
+    fr: Array.isArray(d.fr) ? [...d.fr, 0] : d.fr,
+    tg: Array.isArray(d.tg) ? [...d.tg, 0] : d.tg,
+    iv: Array.isArray(d.iv) ? items.filter((i) => i === 0 || !old[(i as number) - 1]) : d.iv,
+    bt: Array.isArray(d.bt) ? [...d.bt, 0] : d.bt,
+    gd: typeof d.gd === 'number' ? Math.min(1_000_000, d.gd + refund) : d.gd,
+  };
+}
+
+function older(version: number, d: Record<string, unknown>): Record<string, unknown> {
   const v2 = version === 1 ? { ...d, gn: 0, vc: [] } : d;
   const m5 = { fr: 0, dg: 0 };
-  if (version >= 8) return v2;
+  if (version === 8) return v2;
   Object.assign(v2, { ev: -1, se: [] });
   if (version === 7) return v2;
   const widen = (rows: unknown, ...values: number[]) =>
@@ -259,7 +288,7 @@ export function decodeSave(raw: string): DecodeResult {
   if (!match) return { ok: false, reason: 'format' };
   const [, version, sum, body] = match;
   if (checksum(`${SALT}${version}.${body}`) !== sum) return { ok: false, reason: 'checksum' };
-  if (!['1', '2', '3', '4', '5', '6', '7', String(VERSION)].includes(version)) return { ok: false, reason: 'version' };
+  if (!['1', '2', '3', '4', '5', '6', '7', '8', String(VERSION)].includes(version)) return { ok: false, reason: 'version' };
   try {
     const data = JSON.parse(atob(body.replace(/-/g, '+').replace(/_/g, '/')));
     return { ok: true, state: load(Number(version), data) };

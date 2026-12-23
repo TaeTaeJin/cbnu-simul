@@ -7,12 +7,13 @@ import {
 import { checksum } from '../../src/core/save';
 import { COURSES } from '../../src/data/courses';
 import type { Action, GameState, VacationId } from '../../src/core';
+import { settled, v8Data } from './helpers';
 
 const act = (s: GameState, ...actions: Action[]) =>
   actions.reduce((state, a) => {
     const result = reduce(state, a).state;
     expect(result, JSON.stringify(a)).not.toBe(state);
-    return result.event ? { ...result, event: null } : result; // 랜덤 카드는 치우고 간다
+    return settled(result);
   }, s);
 const load = (raw: string) => {
   const result = decodeSave(raw);
@@ -50,7 +51,7 @@ describe('컨디션 보상 (D89)', () => {
     expect(at(90)).toEqual(['best', MOOD_STAGES[1].efficiency]);
   });
   test('피로 효율과 곱하고, 성장에 지금 멘탈이 적용된다', () => {
-    expect(efficiency(turn1({ mental: 80, fatigue: 40 }))).toBeCloseTo(0.9 * 1.1);
+    expect(efficiency(turn1({ mental: 80, fatigue: 50 }))).toBeCloseTo(0.9 * 1.1);
     const gain = (mental: number) => act(turn1({ mental }), { type: 'project', job: 'be' }).jobTags.be;
     expect(gain(90)).toBeCloseTo(gain(70) * 1.15);
   });
@@ -163,13 +164,13 @@ test('이수 학점은 F를 빼고 같은 과목은 한 번 센다 (D98)', () =>
 test('저장 버전 3 → 5: 기록과 고른 카드 없이 이어진다. 방학 후보 3장은 그대로', () => {
   // 버전 3은 vp와 lg가 없다
   const s = vacation(0, ['work', 'rest', 'books']);
-  const data = JSON.parse(atob(encodeSave(s).split('.')[2].replace(/-/g, '+').replace(/_/g, '/')));
+  const data = v8Data(s);
   delete data.vp;
   delete data.lg;
   delete data.md;
   data.cu = data.cu.map((row: unknown[]) => row.slice(0, 7)); // 8번째(재수강)는 버전 6부터
   const body = btoa(JSON.stringify(data)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const loaded = load(`3.${checksum(`cbnu-simul3.${body}`)}.${body}`);
-  expect(loaded).toEqual(s);
+  expect(loaded).toEqual({ ...s, half: 2 });
   expect(vacationPicksLeft(loaded)).toBe(2);
 });

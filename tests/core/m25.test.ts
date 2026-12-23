@@ -2,12 +2,13 @@ import { describe, expect, test } from 'vitest';
 import { SPECIAL_CARDS, VACATION } from '../../src/data/balance';
 import { availableActions, decodeSave, encodeSave, newGame, reduce } from '../../src/core';
 import type { Action, GameState, VacationId } from '../../src/core';
+import { settled } from './helpers';
 
 const act = (s: GameState, ...actions: Action[]) =>
   actions.reduce((state, a) => {
     const result = reduce(state, a).state;
     expect(result, JSON.stringify(a)).not.toBe(state);
-    return result.event ? { ...result, event: null } : result; // 랜덤 카드는 치우고 간다
+    return settled(result);
   }, s);
 
 /** 고정값을 준 방학 상태 */
@@ -126,7 +127,7 @@ describe('저장 버전 1 → 2', () => {
     expect(s.courses[4]).toMatchObject({ readiness: 42.5, assignment: 69.2 });
     expect(act(s, { type: 'next' }, { type: 'next' }).phase).toBe('clubFair');
     expect(load(encodeSave(s))).toEqual(s);
-    expect(encodeSave(s).startsWith('8.')).toBe(true);
+    expect(encodeSave(s).startsWith('9.')).toBe(true);
   });
 
   test('방학 중이던 저장은 후보를 뽑아 다음 학기로 갈 수 있다', () => {
